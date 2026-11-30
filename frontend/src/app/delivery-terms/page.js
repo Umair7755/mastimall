@@ -45,7 +45,7 @@ const SECTIONS = [
   },
   {
     title: "10. Contact for delivery help",
-    body: "For shipping questions, delayed parcels, or address updates before dispatch, email support@mastimall.store or WhatsApp / call 0304-4471631 and include your order number. Also see our Terms of Service for returns and general shopping rules.",
+    body: "For shipping questions, delayed parcels, or address updates before dispatch, email support@mastimall.pk or WhatsApp / call 0304-4471631 and include your order number. Also see our Terms of Service for returns and general shopping rules.",
   },
 ];
 
@@ -55,7 +55,7 @@ export default function DeliveryTermsPage() {
       <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-muted">Shipping</p>
       <h1 className="mt-1 font-display text-[32px] font-semibold lg:text-[40px]">Delivery Terms</h1>
       <p className="mt-2 text-sm text-ink-muted">
-        Last updated 15 Nov 2026 · Fees, partners (TCS, PostEx, local), and timelines for mastimall.store.
+        Last updated 15 Nov 2026 · Fees, partners (TCS, PostEx, local), and timelines for mastimall.pk.
       </p>
 
       <div className="mt-6 grid gap-4">

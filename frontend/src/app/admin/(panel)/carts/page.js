@@ -37,7 +37,7 @@ function storeBaseUrl() {
   }
   const fromEnv = String(process.env.NEXT_PUBLIC_SITE_URL || "").replace(/\/$/, "");
   if (fromEnv && !/placeholder/i.test(fromEnv)) return fromEnv;
-  return "https://mastimall.store";
+  return "https://mastimall.pk";
 }
 
 function cartResumeUrl(cart) {

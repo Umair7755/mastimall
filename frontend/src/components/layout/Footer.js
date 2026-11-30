@@ -25,11 +25,11 @@ import { AGE_BANDS, AUDIENCES, BUDGETS } from "@/lib/constants";
 import { formatPkr } from "@/lib/format";
 import { CONTAINER } from "@/lib/layout";
 
-const SUPPORT_EMAIL = "support@mastimall.store";
+const SUPPORT_EMAIL = "support@mastimall.pk";
 const SUPPORT_PHONE = "03044471631";
 const SUPPORT_PHONE_DISPLAY = "0304-4471631";
-const SITE_DOMAIN = "mastimall.store";
-const SITE_URL = "https://mastimall.store";
+const SITE_DOMAIN = "mastimall.pk";
+const SITE_URL = "https://mastimall.pk";
 
 function FootLink({ href, icon: Icon, children, external = false }) {
   const className =
