@@ -127,6 +127,7 @@ export const productSchema = z.object({
   salePrice: z.number().positive().nullable().optional(),
   stock: z.number().int().min(0).optional(),
   images: z.array(z.object({ url: z.string(), alt: z.string().optional() })).optional(),
+  videos: z.array(z.object({ url: z.string(), alt: z.string().optional() })).optional(),
   model3d: z.object({ glbUrl: z.string().optional(), posterUrl: z.string().optional() }).optional(),
   departmentId: z.string().min(1),
   categoryId: z.string().min(1),

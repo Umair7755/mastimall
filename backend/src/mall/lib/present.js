@@ -29,6 +29,7 @@ export function presentProduct(product, { detail = false } = {}) {
     stock: doc.stock,
     inStock: doc.stock > 0,
     images: doc.images || [],
+    videos: doc.videos || [],
     model3d: doc.model3d?.glbUrl ? doc.model3d : null,
     department: ref(doc.department, ['themeKey']),
     category: leafCategory,

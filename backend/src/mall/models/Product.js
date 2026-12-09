@@ -14,6 +14,7 @@ const productSchema = new Schema(
     effectivePrice: { type: Number, index: true },
     stock: { type: Number, default: 0 },
     images: [{ url: String, alt: String }],
+    videos: [{ url: String, alt: String }],
     model3d: { glbUrl: String, posterUrl: String },
     department: { type: Schema.Types.ObjectId, ref: 'Department', required: true },
     /** Leaf category used for filtering (subcategory if assigned, otherwise parent). */

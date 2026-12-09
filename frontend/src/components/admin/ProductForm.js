@@ -11,6 +11,7 @@ import {
   AdminTextarea,
   Card,
 } from "@/components/admin/ui";
+import { ProductMediaFields } from "@/components/admin/ProductMediaFields";
 
 function emptyForm() {
   return {
@@ -31,7 +32,8 @@ function emptyForm() {
     isNew: true,
     isFeatured: false,
     fragile: false,
-    imageUrl: "",
+    images: [],
+    videos: [],
   };
 }
 
@@ -93,7 +95,8 @@ export function ProductForm({ productId = null }) {
           isNew: !!product.isNew,
           isFeatured: !!product.isFeatured,
           fragile: !!product.fragile,
-          imageUrl: product.images?.[0]?.url || "",
+          images: product.images || [],
+          videos: product.videos || [],
         });
         setSlugTouched(true);
       })
@@ -161,9 +164,10 @@ export function ProductForm({ productId = null }) {
       isNew: form.isNew,
       isFeatured: form.isFeatured,
       fragile: form.fragile,
-      images: form.imageUrl
-        ? [{ url: form.imageUrl, alt: form.title }]
+      images: form.images?.length
+        ? form.images.map((item) => ({ url: item.url, alt: item.alt || form.title }))
         : [{ url: `/art/${form.slug || "product"}.svg`, alt: form.title }],
+      videos: (form.videos || []).map((item) => ({ url: item.url, alt: item.alt || form.title })),
     };
 
     try {
@@ -268,13 +272,12 @@ export function ProductForm({ productId = null }) {
         <AdminField label="SKU">
           <AdminInput value={form.sku} onChange={(e) => setField("sku", e.target.value)} />
         </AdminField>
-        <AdminField label="Image URL" className="md:col-span-2">
-          <AdminInput
-            value={form.imageUrl}
-            onChange={(e) => setField("imageUrl", e.target.value)}
-            placeholder="/art/my-toy.svg"
-          />
-        </AdminField>
+        <ProductMediaFields
+          images={form.images || []}
+          videos={form.videos || []}
+          disabled={pending}
+          onChange={({ images, videos }) => setForm((prev) => ({ ...prev, images, videos }))}
+        />
         <AdminField label="Description" className="md:col-span-2">
           <AdminTextarea value={form.description} onChange={(e) => setField("description", e.target.value)} rows={4} />
         </AdminField>

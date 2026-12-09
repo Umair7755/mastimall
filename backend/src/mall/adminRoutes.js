@@ -14,6 +14,7 @@ import { Review } from './models/Review.js';
 import { Notify } from './models/Notify.js';
 import { presentCategory, presentDepartment, presentProduct } from './lib/present.js';
 import { nestCategories, resolveProductCategoryIds } from './lib/categoryTree.js';
+import { createProductUploadUrl, r2Configured } from './lib/r2.js';
 import { presentReview, refreshProductRating } from './lib/reviews.js';
 import { pingRevalidate } from './lib/revalidate.js';
 import { bumpOrdersRevision } from './lib/catalogRevision.js';
@@ -606,6 +607,29 @@ admin.delete(
     const rating = await refreshProductRating(productId);
     if (product?.slug) pingRevalidate(['products', `product:${product.slug}`]);
     res.json({ ok: true, rating });
+  })
+);
+
+admin.get(
+  '/admin/uploads/status',
+  requireMallAdmin,
+  asyncHandler(async (_req, res) => {
+    res.json({ configured: r2Configured() });
+  })
+);
+
+admin.post(
+  '/admin/uploads/sign',
+  requireMallAdmin,
+  writeLimit,
+  asyncHandler(async (req, res) => {
+    const signed = await createProductUploadUrl({
+      filename: req.body?.filename,
+      contentType: req.body?.contentType,
+      kind: req.body?.kind === 'video' ? 'video' : 'image',
+      size: req.body?.size,
+    });
+    res.json(signed);
   })
 );
 
