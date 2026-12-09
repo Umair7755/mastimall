@@ -7,6 +7,7 @@ import {
   BookOpen,
   CheckCircle2,
   ChevronRight,
+  Headphones,
   MessageCircle,
   Package,
   Send,
@@ -640,24 +641,46 @@ export function HelpChat() {
       </AnimatePresence>
 
       {!open ? (
-        <button
+        <motion.button
           type="button"
-          aria-label="Open help chat"
+          aria-label="Need help? Open support"
+          initial={{ opacity: 0, y: 12, scale: 0.96 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          whileHover={{ scale: 1.03, y: -2 }}
+          whileTap={{ scale: 0.97 }}
           onClick={() => {
             setOpen(true);
             if (unread > 0 || messages.some((m) => m.from === "admin")) {
               setTab("chat");
             }
           }}
-          className="pointer-events-auto relative grid h-14 w-14 place-items-center rounded-full bg-[#1e1b4b] text-[#fbbf24] shadow-[0_14px_30px_-12px_rgba(30,27,75,0.85)] transition hover:scale-[1.03] active:scale-95"
+          className="pointer-events-auto group relative flex items-center gap-2.5 rounded-full border border-white/15 bg-[#1e1b4b] py-1.5 pl-3.5 pr-1.5 text-left shadow-[0_16px_36px_-14px_rgba(30,27,75,0.9)]"
         >
-          <MessageCircle size={22} />
+          <span className="pointer-events-none absolute inset-0 overflow-hidden rounded-full">
+            <span className="absolute -left-4 top-0 h-full w-10 -skew-x-12 bg-white/10 opacity-0 transition duration-500 group-hover:translate-x-28 group-hover:opacity-100" />
+          </span>
+          <span className="relative min-w-0 pr-0.5">
+            <span className="block font-display text-[13px] font-semibold leading-none tracking-tight text-white">
+              Need help?
+            </span>
+            <span className="mt-1 block text-[10px] font-medium leading-none tracking-wide text-[#fbbf24]/90">
+              Live chat · WhatsApp
+            </span>
+          </span>
+          <span className="relative grid h-11 w-11 shrink-0 place-items-center rounded-full bg-gradient-to-br from-[#fbbf24] via-[#f59e0b] to-[#ea580c] text-[#1e1b4b] shadow-[0_4px_0_0_#b45309]">
+            <Headphones size={20} strokeWidth={2.35} aria-hidden="true" />
+            <span className="absolute -bottom-0.5 -right-0.5 grid h-4 w-4 place-items-center rounded-full bg-[#25D366] text-white ring-2 ring-[#1e1b4b]">
+              <WhatsAppIcon size={9} />
+            </span>
+          </span>
           {unread > 0 ? (
-            <span className="absolute -right-0.5 -top-0.5 grid h-5 min-w-5 place-items-center rounded-full bg-coral px-1 text-[10px] font-bold text-white">
+            <span className="absolute -right-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full bg-coral px-1 text-[10px] font-bold text-white ring-2 ring-white">
               {unread > 9 ? "9+" : unread}
             </span>
-          ) : null}
-        </button>
+          ) : (
+            <span className="absolute right-1 top-1 h-2 w-2 rounded-full bg-[#22c55e] ring-2 ring-[#1e1b4b]" aria-hidden="true" />
+          )}
+        </motion.button>
       ) : null}
     </div>
   );

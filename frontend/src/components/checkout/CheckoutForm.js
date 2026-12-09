@@ -235,7 +235,12 @@ export function CheckoutForm() {
   function selectAdvance(planId) {
     if (!ALLOWED_ADVANCE.has(planId)) return;
     setValue("advancePlan", planId, { shouldDirty: true, shouldTouch: true, shouldValidate: true });
-    if (planId !== "none" && paymentMethod === "cod") {
+    if (planId === "none") {
+      // Pay on delivery → Cash on delivery
+      setValue("paymentMethod", "cod", { shouldDirty: true, shouldValidate: true });
+      return;
+    }
+    if (paymentMethod === "cod") {
       setValue("paymentMethod", "jazzcash", { shouldDirty: true, shouldValidate: true });
     }
   }
