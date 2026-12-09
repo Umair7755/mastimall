@@ -7,7 +7,6 @@ import {
   BookOpen,
   CheckCircle2,
   ChevronRight,
-  Headphones,
   MessageCircle,
   Package,
   Send,
@@ -25,6 +24,49 @@ const STORAGE_KEY = "mastimall-support-thread";
 const POLL_MS = 3000;
 const WA_PREFILL =
   "Assalam o Alaikum! I need help with an order on Masti Mall.";
+
+/**
+ * Flat customer-support emoji (yellow disc + face + headset).
+ * Colors tuned to Masti Mall: sun yellow, brand indigo headset.
+ */
+function SupportEmojiIcon({ size = 44, className }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 64 64"
+      fill="none"
+      aria-hidden="true"
+      className={className}
+    >
+      <circle cx="32" cy="32" r="32" fill="#FBBF24" />
+      <circle cx="32" cy="34" r="16.5" fill="#F8D7C2" />
+      <path
+        d="M17.5 30.5c1.2-9.2 7.2-14.8 14.5-14.8 7.4 0 13.4 5.6 14.5 14.8 0 0-3.8-8.6-14.5-8.6S17.5 30.5 17.5 30.5Z"
+        fill="#6B4F3A"
+      />
+      <path
+        d="M15 26.5c0-10.2 7.4-16.5 17-16.5s17 6.3 17 16.5"
+        stroke="#312E81"
+        strokeWidth="3.2"
+        strokeLinecap="round"
+      />
+      <rect x="10.2" y="25.5" width="7.2" height="12.2" rx="3.6" fill="#4F46E5" />
+      <rect x="46.6" y="25.5" width="7.2" height="12.2" rx="3.6" fill="#4F46E5" />
+      <path
+        d="M50.2 37.5c2.4 2.8 2.2 7.2-1.4 9.4"
+        stroke="#312E81"
+        strokeWidth="2.6"
+        strokeLinecap="round"
+      />
+      <circle cx="46.8" cy="48.2" r="2.4" fill="#312E81" />
+      <circle cx="26.2" cy="34.2" r="2.35" fill="#1E1B4B" />
+      <circle cx="37.8" cy="34.2" r="2.35" fill="#1E1B4B" />
+      <circle cx="25.55" cy="33.55" r="0.7" fill="#FFFFFF" />
+      <circle cx="37.15" cy="33.55" r="0.7" fill="#FFFFFF" />
+    </svg>
+  );
+}
 
 function WhatsAppIcon({ size = 20, className }) {
   return (
@@ -643,10 +685,10 @@ export function HelpChat() {
       {!open ? (
         <motion.button
           type="button"
-          aria-label="Need help? Open support"
+          aria-label="Need help?"
           initial={{ opacity: 0, y: 12, scale: 0.96 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}
-          whileHover={{ scale: 1.03, y: -2 }}
+          whileHover={{ scale: 1.04, y: -2 }}
           whileTap={{ scale: 0.97 }}
           onClick={() => {
             setOpen(true);
@@ -654,32 +696,19 @@ export function HelpChat() {
               setTab("chat");
             }
           }}
-          className="pointer-events-auto group relative flex items-center gap-2.5 rounded-full border border-white/15 bg-[#1e1b4b] py-1.5 pl-3.5 pr-1.5 text-left shadow-[0_16px_36px_-14px_rgba(30,27,75,0.9)]"
+          className="pointer-events-auto relative flex items-center gap-1.5 rounded-full bg-[#1e1b4b] py-1 pl-2.5 pr-1 text-left shadow-[0_12px_28px_-12px_rgba(30,27,75,0.88)]"
         >
-          <span className="pointer-events-none absolute inset-0 overflow-hidden rounded-full">
-            <span className="absolute -left-4 top-0 h-full w-10 -skew-x-12 bg-white/10 opacity-0 transition duration-500 group-hover:translate-x-28 group-hover:opacity-100" />
+          <span className="font-display text-[12px] font-semibold leading-none tracking-tight text-white">
+            Help
           </span>
-          <span className="relative min-w-0 pr-0.5">
-            <span className="block font-display text-[13px] font-semibold leading-none tracking-tight text-white">
-              Need help?
-            </span>
-            <span className="mt-1 block text-[10px] font-medium leading-none tracking-wide text-[#fbbf24]/90">
-              Live chat · WhatsApp
-            </span>
+          <span className="relative shrink-0 drop-shadow-sm">
+            <SupportEmojiIcon size={34} />
+            {unread > 0 ? (
+              <span className="absolute -right-0.5 -top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-coral px-1 text-[9px] font-bold text-white ring-2 ring-white">
+                {unread > 9 ? "9+" : unread}
+              </span>
+            ) : null}
           </span>
-          <span className="relative grid h-11 w-11 shrink-0 place-items-center rounded-full bg-gradient-to-br from-[#fbbf24] via-[#f59e0b] to-[#ea580c] text-[#1e1b4b] shadow-[0_4px_0_0_#b45309]">
-            <Headphones size={20} strokeWidth={2.35} aria-hidden="true" />
-            <span className="absolute -bottom-0.5 -right-0.5 grid h-4 w-4 place-items-center rounded-full bg-[#25D366] text-white ring-2 ring-[#1e1b4b]">
-              <WhatsAppIcon size={9} />
-            </span>
-          </span>
-          {unread > 0 ? (
-            <span className="absolute -right-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full bg-coral px-1 text-[10px] font-bold text-white ring-2 ring-white">
-              {unread > 9 ? "9+" : unread}
-            </span>
-          ) : (
-            <span className="absolute right-1 top-1 h-2 w-2 rounded-full bg-[#22c55e] ring-2 ring-[#1e1b4b]" aria-hidden="true" />
-          )}
         </motion.button>
       ) : null}
     </div>

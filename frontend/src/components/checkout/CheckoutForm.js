@@ -28,37 +28,27 @@ const WALLET_METHODS = new Set(["jazzcash", "easypaisa"]);
 const ALLOWED_PAYMENTS = new Set(["cod", "jazzcash", "easypaisa"]);
 const ALLOWED_ADVANCE = new Set(["none", "25", "50", "100"]);
 
-const schema = z
-  .object({
-    name: z.string().trim().min(2, "Please enter the name for the parcel."),
-    phone: z.string().trim().refine((value) => isPkMobile(value), "Phone number should look like 03XX-XXXXXXX."),
-    email: z
-      .string()
-      .trim()
-      .max(120)
-      .refine((value) => !value || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value), "Enter a valid email."),
-    whatsapp: z
-      .string()
-      .trim()
-      .refine((value) => !value || isPkMobile(value), "WhatsApp should look like 03XX-XXXXXXX."),
-    city: z.string().trim().min(2, "Choose a city."),
-    address: z.string().trim().min(6, "Add the house number, street and area."),
-    notes: z.string().trim().max(300).optional(),
-    paymentMethod: z.enum(["cod", "jazzcash", "easypaisa"]),
-    advancePlan: z.enum(["none", "25", "50", "100"]),
-    acceptTerms: z.boolean().refine((value) => value === true, {
-      message: "Please accept the Terms of Service to place your order.",
-    }),
-  })
-  .superRefine((values, ctx) => {
-    if (!String(values.email || "").trim() && !String(values.whatsapp || "").trim()) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ["whatsapp"],
-        message: "Add email or WhatsApp so we can reach you about the order.",
-      });
-    }
-  });
+const schema = z.object({
+  name: z.string().trim().min(2, "Please enter the name for the parcel."),
+  phone: z.string().trim().refine((value) => isPkMobile(value), "Phone number should look like 03XX-XXXXXXX."),
+  email: z
+    .string()
+    .trim()
+    .max(120)
+    .refine((value) => !value || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value), "Enter a valid email."),
+  whatsapp: z
+    .string()
+    .trim()
+    .refine((value) => !value || isPkMobile(value), "WhatsApp should look like 03XX-XXXXXXX."),
+  city: z.string().trim().min(2, "Choose a city."),
+  address: z.string().trim().min(6, "Add the house number, street and area."),
+  notes: z.string().trim().max(300).optional(),
+  paymentMethod: z.enum(["cod", "jazzcash", "easypaisa"]),
+  advancePlan: z.enum(["none", "25", "50", "100"]),
+  acceptTerms: z.boolean().refine((value) => value === true, {
+    message: "Please accept the Terms of Service to place your order.",
+  }),
+});
 
 function readFileAsDataUrl(file) {
   return new Promise((resolve, reject) => {
@@ -415,10 +405,10 @@ export function CheckoutForm() {
             <div className="mt-3 rounded-xl border border-dashed border-brand/25 bg-brand-soft/40 p-3">
               <p className="font-display text-sm font-semibold text-ink">Stay in touch</p>
               <p className="mt-0.5 text-xs text-ink-muted">
-                Add email or WhatsApp (or both) so we can track and update you on the order.
+                Optional — add email or WhatsApp if you want order updates this way.
               </p>
               <div className="mt-2.5 grid gap-3 sm:grid-cols-2">
-                <Field compact label="Email" hint="Optional if WhatsApp is set" error={formState.errors.email?.message}>
+                <Field compact label="Email" hint="Optional" error={formState.errors.email?.message}>
                   <Input
                     className="h-11"
                     type="email"
@@ -431,7 +421,7 @@ export function CheckoutForm() {
                 <Field
                   compact
                   label="WhatsApp"
-                  hint="03XX-XXXXXXX · or same as phone"
+                  hint="Optional · 03XX-XXXXXXX"
                   error={formState.errors.whatsapp?.message}
                 >
                   <Input

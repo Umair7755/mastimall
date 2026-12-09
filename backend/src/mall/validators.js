@@ -66,16 +66,6 @@ export const orderSchema = z.object({
   advancePlan: ADVANCE_PLANS.optional().default('none'),
   source: z.enum(['web', 'wishlist-whatsapp']).default('web'),
 }).superRefine((data, ctx) => {
-  const email = String(data.customer?.email || '').trim();
-  const whatsapp = String(data.customer?.whatsapp || '').trim();
-  if (!email && !whatsapp) {
-    ctx.addIssue({
-      code: z.ZodIssueCode.custom,
-      path: ['customer', 'whatsapp'],
-      message: 'Add an email or WhatsApp number so we can reach you.',
-    });
-  }
-
   const advance = data.advancePlan && data.advancePlan !== 'none';
   if (advance && data.paymentMethod === 'cod') {
     ctx.addIssue({

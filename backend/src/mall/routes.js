@@ -910,9 +910,6 @@ mall.post(
       throw new HttpError(400, 'WhatsApp number should look like 03XX-XXXXXXX.');
     }
     if (!whatsapp) whatsapp = '';
-    if (!email && !whatsapp) {
-      throw new HttpError(400, 'Add an email or WhatsApp number so we can reach you.');
-    }
 
     const guestId = String(req.cookies?.[GUEST_CART_COOKIE] || '').trim();
     const visitorId = String(req.cookies?.[VISITOR_COOKIE] || '').trim();
