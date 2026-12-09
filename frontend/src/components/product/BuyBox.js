@@ -13,28 +13,44 @@ import { useAddToCart } from "@/hooks/useAddToCart";
 import { useCheckoutSettings } from "@/hooks/useCheckoutSettings";
 import { ageLabel } from "@/lib/constants";
 import { formatPkr } from "@/lib/format";
+import { vibrateTap } from "@/lib/haptics";
 import { productPath } from "@/lib/paths";
+import { cn } from "@/lib/cn";
 
 export function BuyBox({ product }) {
   const [qty, setQty] = useState(1);
   const [busy, setBusy] = useState(null);
+  const [shake, setShake] = useState(null);
   const addToCart = useAddToCart();
   const delivery = useCheckoutSettings();
   const href = productPath(product);
   const adult = product.ageBands?.every((band) => band === "12-plus");
   const max = Math.min(20, product.stock || 20);
 
+  function pulse(kind) {
+    vibrateTap(kind === "buy" ? [22, 40, 22, 40, 28] : [12, 30, 12]);
+    setShake(null);
+    // Force a fresh animation frame even if tapped again quickly.
+    window.requestAnimationFrame(() => setShake(kind));
+    window.setTimeout(() => setShake(null), 520);
+  }
+
   function handleCart(event) {
     if (busy) return;
     setBusy("cart");
+    pulse("cart");
     addToCart(product, qty, event.currentTarget.closest("[data-buy-actions]"));
-    window.setTimeout(() => setBusy(null), 450);
+    window.setTimeout(() => setBusy(null), 520);
   }
 
   function handleBuyNow() {
     if (busy) return;
     setBusy("buy");
-    addToCart(product, qty, null, { buyNow: true });
+    pulse("buy");
+    // Let the shake/haptic play before leaving the page.
+    window.setTimeout(() => {
+      addToCart(product, qty, null, { buyNow: true });
+    }, 380);
   }
 
   return (
@@ -62,12 +78,24 @@ export function BuyBox({ product }) {
           </div>
 
           <div className="grid gap-2.5 sm:grid-cols-2">
-            <motion.div whileTap={{ scale: 0.98 }} className="min-w-0">
+            <motion.div
+              whileTap={{ scale: 0.96 }}
+              animate={
+                shake === "buy"
+                  ? { scale: [1, 0.94, 1.04, 0.98, 1], x: [0, -5, 5, -3, 0] }
+                  : { scale: 1, x: 0 }
+              }
+              transition={{ duration: 0.45, ease: "easeInOut" }}
+              className="min-w-0"
+            >
               <button
                 type="button"
                 disabled={busy === "buy"}
                 onClick={handleBuyNow}
-                className="inline-flex h-14 w-full cursor-pointer items-center justify-center gap-2.5 rounded-2xl border border-brand/40 bg-brand-soft px-3 font-display font-semibold text-brand transition duration-150 hover:border-brand/70 hover:bg-[#e0e7ff] disabled:pointer-events-none disabled:opacity-50"
+                className={cn(
+                  "inline-flex h-14 w-full cursor-pointer items-center justify-center gap-2.5 rounded-2xl border border-brand/40 bg-brand-soft px-3 font-display font-semibold text-brand transition duration-150 hover:border-brand/70 hover:bg-[#e0e7ff] disabled:pointer-events-none disabled:opacity-60",
+                  shake === "buy" && "buy-pulse"
+                )}
               >
                 <span className="grid h-8 w-8 place-items-center rounded-full border border-brand/30 bg-white/70">
                   <Zap aria-hidden="true" size={16} strokeWidth={2.4} className="text-brand" />
@@ -81,12 +109,24 @@ export function BuyBox({ product }) {
               </button>
             </motion.div>
 
-            <motion.div whileTap={{ scale: 0.98 }} className="min-w-0">
+            <motion.div
+              whileTap={{ scale: 0.96 }}
+              animate={
+                shake === "cart"
+                  ? { scale: [1, 0.95, 1.03, 1], x: [0, -4, 4, 0] }
+                  : { scale: 1, x: 0 }
+              }
+              transition={{ duration: 0.4, ease: "easeInOut" }}
+              className="min-w-0"
+            >
               <button
                 type="button"
                 disabled={busy === "cart"}
                 onClick={handleCart}
-                className="inline-flex h-14 w-full cursor-pointer items-center justify-center gap-2.5 rounded-2xl border border-[#f59e0b]/45 bg-[#fff7ed] px-3 font-display font-semibold text-ink transition duration-150 hover:border-[#f59e0b]/80 hover:bg-[#ffedd5] disabled:pointer-events-none disabled:opacity-50"
+                className={cn(
+                  "inline-flex h-14 w-full cursor-pointer items-center justify-center gap-2.5 rounded-2xl border border-[#f59e0b]/45 bg-[#fff7ed] px-3 font-display font-semibold text-ink transition duration-150 hover:border-[#f59e0b]/80 hover:bg-[#ffedd5] disabled:pointer-events-none disabled:opacity-60",
+                  shake === "cart" && "buy-shake"
+                )}
               >
                 <span className="grid h-8 w-8 place-items-center rounded-full border border-[#f59e0b]/40 bg-white/70">
                   <ShoppingCart aria-hidden="true" size={16} strokeWidth={2.4} className="text-ink" />

@@ -17,10 +17,13 @@ export function writeDraft(value) {
     const safe = {
       name: String(value?.name || ""),
       phone: String(value?.phone || ""),
+      email: String(value?.email || ""),
+      whatsapp: String(value?.whatsapp || ""),
       city: String(value?.city || ""),
       address: String(value?.address || ""),
       notes: String(value?.notes || ""),
       paymentMethod: String(value?.paymentMethod || "cod"),
+      advancePlan: String(value?.advancePlan || "none"),
     };
     localStorage.setItem(KEY, JSON.stringify(safe));
   } catch {

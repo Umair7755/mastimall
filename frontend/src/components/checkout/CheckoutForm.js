@@ -7,7 +7,6 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { Banknote, Check, Copy, ImagePlus, Loader2, Sparkles, X } from "lucide-react";
-import { AddressAutocomplete } from "@/components/checkout/AddressAutocomplete";
 import { Button } from "@/components/ui/Button";
 import { Field, Input } from "@/components/ui/Input";
 import { useCheckoutSettings } from "@/hooks/useCheckoutSettings";
@@ -29,18 +28,37 @@ const WALLET_METHODS = new Set(["jazzcash", "easypaisa"]);
 const ALLOWED_PAYMENTS = new Set(["cod", "jazzcash", "easypaisa"]);
 const ALLOWED_ADVANCE = new Set(["none", "25", "50", "100"]);
 
-const schema = z.object({
-  name: z.string().trim().min(2, "Please enter the name for the parcel."),
-  phone: z.string().trim().refine((value) => isPkMobile(value), "Phone number should look like 03XX-XXXXXXX."),
-  city: z.string().trim().min(2, "Choose a city."),
-  address: z.string().trim().min(6, "Add the house number, street and area."),
-  notes: z.string().trim().max(300).optional(),
-  paymentMethod: z.enum(["cod", "jazzcash", "easypaisa"]),
-  advancePlan: z.enum(["none", "25", "50", "100"]),
-  acceptTerms: z.boolean().refine((value) => value === true, {
-    message: "Please accept the Terms of Service to place your order.",
-  }),
-});
+const schema = z
+  .object({
+    name: z.string().trim().min(2, "Please enter the name for the parcel."),
+    phone: z.string().trim().refine((value) => isPkMobile(value), "Phone number should look like 03XX-XXXXXXX."),
+    email: z
+      .string()
+      .trim()
+      .max(120)
+      .refine((value) => !value || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value), "Enter a valid email."),
+    whatsapp: z
+      .string()
+      .trim()
+      .refine((value) => !value || isPkMobile(value), "WhatsApp should look like 03XX-XXXXXXX."),
+    city: z.string().trim().min(2, "Choose a city."),
+    address: z.string().trim().min(6, "Add the house number, street and area."),
+    notes: z.string().trim().max(300).optional(),
+    paymentMethod: z.enum(["cod", "jazzcash", "easypaisa"]),
+    advancePlan: z.enum(["none", "25", "50", "100"]),
+    acceptTerms: z.boolean().refine((value) => value === true, {
+      message: "Please accept the Terms of Service to place your order.",
+    }),
+  })
+  .superRefine((values, ctx) => {
+    if (!String(values.email || "").trim() && !String(values.whatsapp || "").trim()) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["whatsapp"],
+        message: "Add email or WhatsApp so we can reach you about the order.",
+      });
+    }
+  });
 
 function readFileAsDataUrl(file) {
   return new Promise((resolve, reject) => {
@@ -133,6 +151,8 @@ export function CheckoutForm() {
     defaultValues: {
       name: "",
       phone: "",
+      email: "",
+      whatsapp: "",
       city: "",
       address: "",
       notes: "",
@@ -144,7 +164,6 @@ export function CheckoutForm() {
 
   const { register, setValue, watch, handleSubmit, reset, formState } = form;
   const city = watch("city");
-  const address = watch("address");
   const paymentMethod = watch("paymentMethod") || "cod";
   const advancePlan = watch("advancePlan") || "none";
   const acceptTerms = watch("acceptTerms");
@@ -173,6 +192,8 @@ export function CheckoutForm() {
     reset({
       name: draft.name || "",
       phone: draft.phone || "",
+      email: draft.email || "",
+      whatsapp: draft.whatsapp || "",
       city: draft.city || "",
       address: draft.address || "",
       notes: draft.notes || "",
@@ -289,7 +310,9 @@ export function CheckoutForm() {
     }
 
     const phone = normalizePhone(values.phone);
-    writeDraft({ ...values, phone });
+    const whatsapp = values.whatsapp ? normalizePhone(values.whatsapp) : "";
+    const email = String(values.email || "").trim().toLowerCase();
+    writeDraft({ ...values, phone, email, whatsapp });
     try {
       const data = await apiFetch("/orders", {
         method: "POST",
@@ -298,6 +321,8 @@ export function CheckoutForm() {
           customer: {
             name: values.name,
             phone,
+            email,
+            whatsapp,
             city: values.city,
             address: values.address,
             notes: values.notes || "",
@@ -382,27 +407,67 @@ export function CheckoutForm() {
                 </div>
               </Field>
             </div>
-            <div className="mt-3">
-              <p className="mb-1 font-display text-sm font-semibold text-ink">Address</p>
-              <AddressAutocomplete
-                value={address || ""}
-                cities={cities}
-                error={formState.errors.address?.message}
-                onChange={(next) =>
-                  setValue("address", next, { shouldDirty: true, shouldValidate: true })
-                }
-                onCity={(nextCity) => {
-                  if (!nextCity) return;
-                  setValue("city", nextCity, { shouldDirty: true, shouldValidate: true });
+            <div className="mt-3 rounded-xl border border-dashed border-brand/25 bg-brand-soft/40 p-3">
+              <p className="font-display text-sm font-semibold text-ink">Stay in touch</p>
+              <p className="mt-0.5 text-xs text-ink-muted">
+                Add email or WhatsApp (or both) so we can track and update you on the order.
+              </p>
+              <div className="mt-2.5 grid gap-3 sm:grid-cols-2">
+                <Field compact label="Email" hint="Optional if WhatsApp is set" error={formState.errors.email?.message}>
+                  <Input
+                    className="h-11"
+                    type="email"
+                    inputMode="email"
+                    autoComplete="email"
+                    placeholder="you@email.com"
+                    {...register("email")}
+                  />
+                </Field>
+                <Field
+                  compact
+                  label="WhatsApp"
+                  hint="03XX-XXXXXXX · or same as phone"
+                  error={formState.errors.whatsapp?.message}
+                >
+                  <Input
+                    className="h-11"
+                    inputMode="tel"
+                    autoComplete="tel"
+                    placeholder="03XX-XXXXXXX"
+                    {...register("whatsapp")}
+                  />
+                </Field>
+              </div>
+              <button
+                type="button"
+                className="mt-2 text-xs font-semibold text-brand hover:underline"
+                onClick={() => {
+                  const currentPhone = watch("phone");
+                  if (!currentPhone) return;
+                  setValue("whatsapp", normalizePhone(currentPhone), {
+                    shouldDirty: true,
+                    shouldValidate: true,
+                  });
                 }}
-              />
-              {formState.errors.address?.message ? (
-                <p className="mt-1 text-xs text-danger">{formState.errors.address.message}</p>
-              ) : (
-                <p className="mt-1 text-xs text-ink-muted">
-                  Add house/flat no., then pick society or area
-                </p>
-              )}
+              >
+                Use phone number for WhatsApp
+              </button>
+            </div>
+            <div className="mt-3">
+              <Field
+                compact
+                label="Address"
+                hint="House/flat no., street, society or area"
+                error={formState.errors.address?.message}
+              >
+                <textarea
+                  rows={3}
+                  autoComplete="street-address"
+                  placeholder="e.g. House 12, Street 4, DHA Phase 5"
+                  className="min-h-[5.5rem] w-full resize-y rounded-field border-2 border-line bg-surface px-4 py-3 text-base text-ink outline-none focus:border-brand"
+                  {...register("address")}
+                />
+              </Field>
             </div>
           </div>
 

@@ -741,6 +741,8 @@ admin.get(
         { orderNumber: pattern },
         { 'customer.name': pattern },
         { 'customer.phone': pattern },
+        { 'customer.email': pattern },
+        { 'customer.whatsapp': pattern },
         { 'customer.city': pattern },
       ];
     }
@@ -817,6 +819,96 @@ admin.get(
           (byStatus.packed || 0) +
           (byStatus.shipped || 0),
       },
+    });
+  })
+);
+
+admin.get(
+  '/admin/contacts',
+  requireMallAdmin,
+  asyncHandler(async (req, res) => {
+    const q = String(req.query.q || '').trim();
+    const pattern = q ? new RegExp(escapeRegex(q), 'i') : null;
+    const match = {
+      $or: [
+        { 'customer.whatsapp': { $exists: true, $nin: [null, ''] } },
+        { 'customer.phone': { $exists: true, $nin: [null, ''] } },
+        { 'customer.email': { $exists: true, $nin: [null, ''] } },
+      ],
+    };
+    if (pattern) {
+      match.$and = [
+        {
+          $or: [
+            { 'customer.name': pattern },
+            { 'customer.phone': pattern },
+            { 'customer.whatsapp': pattern },
+            { 'customer.email': pattern },
+            { 'customer.city': pattern },
+            { orderNumber: pattern },
+          ],
+        },
+      ];
+    }
+
+    const rows = await MallOrder.aggregate([
+      { $match: match },
+      { $sort: { createdAt: -1 } },
+      {
+        $group: {
+          _id: {
+            $cond: [
+              {
+                $and: [
+                  { $ne: [{ $ifNull: ['$customer.whatsapp', ''] }, ''] },
+                ],
+              },
+              '$customer.whatsapp',
+              {
+                $cond: [
+                  { $ne: [{ $ifNull: ['$customer.phone', ''] }, ''] },
+                  '$customer.phone',
+                  { $toLower: { $ifNull: ['$customer.email', ''] } },
+                ],
+              },
+            ],
+          },
+          name: { $first: '$customer.name' },
+          phone: { $first: '$customer.phone' },
+          whatsapp: { $first: '$customer.whatsapp' },
+          email: { $first: '$customer.email' },
+          city: { $first: '$customer.city' },
+          lastOrderNumber: { $first: '$orderNumber' },
+          lastOrderAt: { $first: '$createdAt' },
+          orderCount: { $sum: 1 },
+        },
+      },
+      { $match: { _id: { $nin: [null, ''] } } },
+      { $sort: { lastOrderAt: -1 } },
+      { $limit: 500 },
+    ]);
+
+    const items = rows.map((row) => {
+      const whatsapp = normalizePhone(row.whatsapp || row.phone || '');
+      return {
+        id: String(row._id),
+        name: row.name || '',
+        phone: normalizePhone(row.phone || '') || '',
+        whatsapp: whatsapp || '',
+        email: String(row.email || '').trim().toLowerCase(),
+        city: row.city || '',
+        lastOrderNumber: row.lastOrderNumber || '',
+        lastOrderAt: row.lastOrderAt,
+        orderCount: row.orderCount || 0,
+        canWhatsApp: Boolean(whatsapp && /^03\d{9}$/.test(whatsapp)),
+      };
+    });
+
+    res.json({
+      items,
+      total: items.length,
+      withWhatsApp: items.filter((item) => item.canWhatsApp).length,
+      withEmail: items.filter((item) => item.email).length,
     });
   })
 );

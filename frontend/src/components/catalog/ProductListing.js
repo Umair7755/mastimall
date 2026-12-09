@@ -213,6 +213,7 @@ export function ProductListing({
                       href={category.href}
                       title={category.name}
                       image={category.image?.url || category.image}
+                      emoji={category.emoji || ""}
                       color={category.color}
                     />
                   ))}

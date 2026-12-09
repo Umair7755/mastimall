@@ -16,7 +16,15 @@ const orderSchema = new Schema(
         qty: Number,
       },
     ],
-    customer: { name: String, phone: String, city: String, address: String, notes: String },
+    customer: {
+      name: String,
+      phone: String,
+      email: String,
+      whatsapp: String,
+      city: String,
+      address: String,
+      notes: String,
+    },
     payment: {
       method: { type: String, enum: ['cod', 'jazzcash', 'easypaisa', 'bank'], default: 'cod' },
       status: {

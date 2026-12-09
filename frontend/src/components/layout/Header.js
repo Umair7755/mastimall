@@ -471,6 +471,7 @@ export function Header({ nav = [], departments = [] }) {
                               href={`/${department.slug}/${category.slug}`}
                               title={category.name}
                               image={category.image?.url}
+                              emoji={category.emoji || ""}
                               color={category.color}
                               shape="circle"
                               onClick={() => setOpenSlug("")}

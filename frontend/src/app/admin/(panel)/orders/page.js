@@ -14,6 +14,7 @@ import {
 import { adminFetch, formatMoney } from "@/lib/admin";
 import { refreshAdminBadges } from "@/lib/adminEvents";
 import { cn } from "@/lib/cn";
+import { whatsappChatUrl } from "@/lib/phone";
 
 const STATUSES = ["new", "confirmed", "packed", "shipped", "delivered", "cancelled", "returned"];
 const ADVANCE_FILTERS = [
@@ -293,6 +294,34 @@ export default function AdminOrdersPage() {
                     {order.customer?.name} · {order.customer?.phone} · {order.customer?.city}
                   </p>
                   <p className="mt-1 text-sm text-slate-600">{order.customer?.address}</p>
+                  {(order.customer?.whatsapp || order.customer?.email) && (
+                    <p className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-slate-600">
+                      {order.customer?.whatsapp ? (
+                        <span>
+                          WhatsApp{" "}
+                          <a
+                            href={whatsappChatUrl(order.customer.whatsapp) || undefined}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="font-semibold text-emerald-700 hover:underline"
+                          >
+                            {order.customer.whatsapp}
+                          </a>
+                        </span>
+                      ) : null}
+                      {order.customer?.email ? (
+                        <span>
+                          Email{" "}
+                          <a
+                            href={`mailto:${order.customer.email}`}
+                            className="font-semibold text-indigo-600 hover:underline"
+                          >
+                            {order.customer.email}
+                          </a>
+                        </span>
+                      ) : null}
+                    </p>
+                  )}
                 </div>
                 <div className="text-right">
                   <p className="text-base font-semibold tabular-nums">{formatMoney(order.total)}</p>

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
 import {
+  BookOpen,
   CheckCircle2,
   ChevronRight,
   MessageCircle,
@@ -16,10 +17,32 @@ import {
 import { useCheckoutSettings } from "@/hooks/useCheckoutSettings";
 import { apiFetch } from "@/lib/browser";
 import { cn } from "@/lib/cn";
+import { SUPPORT_PHONE_DISPLAY, SUPPORT_WHATSAPP_URL } from "@/lib/contact";
 import { formatPkr } from "@/lib/format";
 
 const STORAGE_KEY = "mastimall-support-thread";
 const POLL_MS = 3000;
+const WA_PREFILL =
+  "Assalam o Alaikum! I need help with an order on Masti Mall.";
+
+function WhatsAppIcon({ size = 20, className }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="currentColor"
+      aria-hidden="true"
+      className={className}
+    >
+      <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.435 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z" />
+    </svg>
+  );
+}
+
+function whatsappHelpUrl() {
+  return `${SUPPORT_WHATSAPP_URL}?text=${encodeURIComponent(WA_PREFILL)}`;
+}
 
 function buildHelpSteps(delivery) {
   return [
@@ -303,7 +326,7 @@ export function HelpChat() {
                   <h2 className="mt-1 font-display text-lg font-semibold leading-tight sm:text-xl">
                     {greeting}. How can I help you?
                   </h2>
-                  <p className="mt-1 text-xs text-white/70">Quick guides, or chat with our team.</p>
+                  <p className="mt-1 text-xs text-white/70">Guides, live chat, or WhatsApp — pick what feels easy.</p>
                 </div>
                 <button
                   type="button"
@@ -315,27 +338,39 @@ export function HelpChat() {
                 </button>
               </div>
 
-              <div className="relative mt-3 grid grid-cols-2 gap-1 rounded-full bg-black/25 p-1 sm:mt-4">
+              <div className="relative mt-3 grid grid-cols-3 gap-1 rounded-2xl bg-black/25 p-1 sm:mt-4">
                 {[
-                  { id: "help", label: "Guide me" },
-                  { id: "chat", label: "Want to chat?" },
-                ].map((item) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => {
-                      setTab(item.id);
-                      setGuide(null);
-                      if (item.id === "chat") setUnread(0);
-                    }}
-                    className={cn(
-                      "rounded-full px-3 py-2 text-sm font-semibold transition",
-                      tab === item.id ? "bg-[#fbbf24] text-[#0f172a] shadow-sm" : "text-white/75 hover:text-white"
-                    )}
-                  >
-                    {item.label}
-                  </button>
-                ))}
+                  { id: "help", label: "Guide me", Icon: BookOpen },
+                  { id: "chat", label: "Live chat", Icon: MessageCircle },
+                  { id: "whatsapp", label: "WhatsApp", Icon: WhatsAppIcon },
+                ].map((item) => {
+                  const Icon = item.Icon;
+                  const active = tab === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => {
+                        setTab(item.id);
+                        setGuide(null);
+                        if (item.id === "chat") setUnread(0);
+                      }}
+                      className={cn(
+                        "flex min-w-0 flex-col items-center gap-1 rounded-xl px-1.5 py-2 text-center transition",
+                        active
+                          ? item.id === "whatsapp"
+                            ? "bg-[#25D366] text-white shadow-sm"
+                            : "bg-[#fbbf24] text-[#0f172a] shadow-sm"
+                          : "text-white/75 hover:text-white"
+                      )}
+                    >
+                      <Icon size={16} className={cn(active && item.id === "whatsapp" && "text-white")} />
+                      <span className="w-full truncate text-[11px] font-bold leading-tight sm:text-xs">
+                        {item.label}
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
@@ -369,17 +404,35 @@ export function HelpChat() {
                           </button>
                         );
                       })}
-                      <button
-                        type="button"
-                        onClick={openChatTab}
-                        className="mt-1 flex items-center justify-between rounded-2xl border border-dashed border-[#c4b5a0] bg-[#fffdf9] px-3 py-3 text-left transition hover:border-[#f59e0b]"
-                      >
-                        <span>
-                          <span className="block font-display text-sm font-semibold text-ink">Still stuck?</span>
-                          <span className="text-xs text-ink-muted">Send a message — we reply in this chat.</span>
-                        </span>
-                        <MessageCircle size={18} className="text-[#c2410c]" />
-                      </button>
+                      <div className="mt-1 grid gap-2">
+                        <button
+                          type="button"
+                          onClick={openChatTab}
+                          className="flex items-center justify-between rounded-2xl border border-dashed border-[#c4b5a0] bg-[#fffdf9] px-3 py-3 text-left transition hover:border-[#f59e0b]"
+                        >
+                          <span>
+                            <span className="block font-display text-sm font-semibold text-ink">Want to live chat?</span>
+                            <span className="text-xs text-ink-muted">Message us here — we reply in this chat.</span>
+                          </span>
+                          <MessageCircle size={18} className="text-[#c2410c]" />
+                        </button>
+                        <a
+                          href={whatsappHelpUrl()}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="flex items-center justify-between rounded-2xl border border-[#25D366]/35 bg-[#ecfdf5] px-3 py-3 text-left transition hover:border-[#25D366]/70 hover:bg-[#d1fae5]"
+                        >
+                          <span>
+                            <span className="block font-display text-sm font-semibold text-[#065f46]">
+                              Chat on WhatsApp
+                            </span>
+                            <span className="text-xs text-[#047857]">Fast replies on {SUPPORT_PHONE_DISPLAY}</span>
+                          </span>
+                          <span className="grid h-9 w-9 place-items-center rounded-full bg-[#25D366] text-white shadow-sm">
+                            <WhatsAppIcon size={18} />
+                          </span>
+                        </a>
+                      </div>
                     </div>
                   ) : (
                     <div className="grid gap-3">
@@ -416,12 +469,52 @@ export function HelpChat() {
                             onClick={openChatTab}
                             className="inline-flex h-10 items-center rounded-full border border-line bg-white px-4 text-sm font-semibold text-ink"
                           >
-                            Chat instead
+                            Live chat
                           </button>
+                          <a
+                            href={whatsappHelpUrl()}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex h-10 items-center gap-1.5 rounded-full bg-[#25D366] px-4 text-sm font-semibold text-white"
+                          >
+                            <WhatsAppIcon size={15} />
+                            WhatsApp
+                          </a>
                         </div>
                       </div>
                     </div>
                   )}
+                </div>
+              ) : tab === "whatsapp" ? (
+                <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-3">
+                  <div className="flex h-full min-h-[16rem] flex-col items-center justify-center rounded-2xl border border-[#25D366]/25 bg-gradient-to-b from-[#ecfdf5] to-white px-4 py-8 text-center shadow-sm">
+                    <span className="grid h-16 w-16 place-items-center rounded-full bg-[#25D366] text-white shadow-[0_10px_24px_-10px_rgba(37,211,102,0.9)]">
+                      <WhatsAppIcon size={34} />
+                    </span>
+                    <h3 className="mt-4 font-display text-xl font-semibold text-ink">Chat with us on WhatsApp</h3>
+                    <p className="mt-2 max-w-[18rem] text-sm text-ink-muted">
+                      Message our team directly. Tap below and WhatsApp opens with a ready greeting.
+                    </p>
+                    <p className="mt-3 rounded-full bg-white px-3 py-1 text-sm font-semibold tabular-nums text-[#065f46] ring-1 ring-[#25D366]/30">
+                      {SUPPORT_PHONE_DISPLAY}
+                    </p>
+                    <a
+                      href={whatsappHelpUrl()}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="mt-5 inline-flex h-12 w-full max-w-xs items-center justify-center gap-2 rounded-full bg-[#25D366] px-5 font-display text-base font-semibold text-white shadow-[0_4px_0_0_#128C7E] transition hover:brightness-105 active:translate-y-0.5 active:shadow-none"
+                    >
+                      <WhatsAppIcon size={20} />
+                      Open WhatsApp chat
+                    </a>
+                    <button
+                      type="button"
+                      onClick={openChatTab}
+                      className="mt-3 text-sm font-semibold text-ink-muted underline-offset-2 hover:text-ink hover:underline"
+                    >
+                      Prefer live chat on the site instead?
+                    </button>
+                  </div>
                 </div>
               ) : (
                 <>
@@ -430,11 +523,20 @@ export function HelpChat() {
                     className="min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-contain px-3 py-3"
                   >
                     {!messages.length ? (
-                      <div className="rounded-2xl border border-dashed border-[#d6c7b3] bg-white/70 px-3 py-6 text-center">
-                        <p className="font-display text-base font-semibold text-ink">Start a conversation</p>
+                      <div className="rounded-2xl border border-dashed border-[#d6c7b3] bg-white/70 px-3 py-5 text-center">
+                        <p className="font-display text-base font-semibold text-ink">Start a live chat</p>
                         <p className="mt-1 text-xs text-ink-muted">
-                          Tell us your name, phone, and what you need help with.
+                          Share your name, phone, and what you need — we reply here.
                         </p>
+                        <a
+                          href={whatsappHelpUrl()}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="mt-3 inline-flex items-center justify-center gap-2 rounded-full bg-[#25D366] px-3.5 py-2 text-xs font-bold text-white"
+                        >
+                          <WhatsAppIcon size={14} />
+                          Or message on WhatsApp
+                        </a>
                       </div>
                     ) : (
                       messages.map((item) => (
@@ -519,6 +621,15 @@ export function HelpChat() {
                         <Send size={16} />
                       </button>
                     </div>
+                    <a
+                      href={whatsappHelpUrl()}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="mt-2 inline-flex items-center gap-1.5 text-xs font-semibold text-[#128C7E] hover:underline"
+                    >
+                      <WhatsAppIcon size={13} />
+                      Prefer WhatsApp? Message {SUPPORT_PHONE_DISPLAY}
+                    </a>
                     {error ? <p className="mt-2 text-xs text-rose-600">{error}</p> : null}
                   </form>
                 </>

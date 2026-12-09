@@ -172,6 +172,48 @@ summary::-webkit-details-marker {
   }
 }
 
+@keyframes buy-shake {
+  0%,
+  100% {
+    transform: translateX(0) scale(1);
+  }
+  12% {
+    transform: translateX(-6px) scale(0.97);
+  }
+  28% {
+    transform: translateX(6px) scale(1.03);
+  }
+  44% {
+    transform: translateX(-4px) scale(0.99);
+  }
+  60% {
+    transform: translateX(4px) scale(1.02);
+  }
+  76% {
+    transform: translateX(-2px) scale(1);
+  }
+}
+
+.buy-shake {
+  animation: buy-shake 0.48s ease-in-out;
+}
+
+@keyframes buy-pulse-ring {
+  0% {
+    box-shadow: 0 0 0 0 rgb(79 70 229 / 0.45);
+  }
+  70% {
+    box-shadow: 0 0 0 12px rgb(79 70 229 / 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgb(79 70 229 / 0);
+  }
+}
+
+.buy-pulse {
+  animation: buy-shake 0.48s ease-in-out, buy-pulse-ring 0.55s ease-out;
+}
+
 .float-soft {
   animation: float-soft 4.5s ease-in-out infinite;
 }

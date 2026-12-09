@@ -904,6 +904,15 @@ mall.post(
     if (!isPkMobile(phone)) {
       throw new HttpError(400, 'Phone number should look like 03XX-XXXXXXX.');
     }
+    const email = String(req.body.customer?.email || '').trim().toLowerCase();
+    let whatsapp = normalizePhone(req.body.customer?.whatsapp || '');
+    if (whatsapp && !isPkMobile(whatsapp)) {
+      throw new HttpError(400, 'WhatsApp number should look like 03XX-XXXXXXX.');
+    }
+    if (!whatsapp) whatsapp = '';
+    if (!email && !whatsapp) {
+      throw new HttpError(400, 'Add an email or WhatsApp number so we can reach you.');
+    }
 
     const guestId = String(req.cookies?.[GUEST_CART_COOKIE] || '').trim();
     const visitorId = String(req.cookies?.[VISITOR_COOKIE] || '').trim();
@@ -912,7 +921,7 @@ mall.post(
       guestId: guestId || undefined,
       visitorId: visitorId || undefined,
       phone,
-      email: req.body.customer?.email || undefined,
+      email: email || undefined,
     });
 
     const ids = req.body.items.map((item) => item.productId);
@@ -982,7 +991,12 @@ mall.post(
           unitPrice: line.unitPrice,
           qty: line.qty,
         })),
-        customer: { ...req.body.customer, phone },
+        customer: {
+          ...req.body.customer,
+          phone,
+          email,
+          whatsapp: whatsapp || phone,
+        },
         payment: {
           method: req.body.paymentMethod,
           status: pricing.advancePercent === 100 ? 'pending' : pricing.advancePercent > 0 ? 'partial' : 'pending',
