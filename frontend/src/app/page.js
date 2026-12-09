@@ -5,6 +5,8 @@ import { getDepartments, getProducts, loadShell } from "@/lib/data";
 export const metadata = {
   title: { absolute: "Masti Mall" },
   description: "Toys + décor. Full masti. Bacchon ke toys aur ghar ka décor — cash on delivery across Pakistan.",
+  robots: { index: true, follow: true },
+  alternates: { canonical: "https://www.mastimall.pk/" },
 };
 
 async function loadProducts(query) {

@@ -25,6 +25,8 @@ export const metadata = {
   metadataBase: new URL(siteUrl()),
   title: { default: "Masti Mall", template: "%s · Masti Mall" },
   description: "Toys + décor. Full masti. Bacchon ke toys aur ghar ka décor — cash on delivery across Pakistan.",
+  robots: { index: true, follow: true },
+  alternates: { canonical: "/" },
   icons: {
     icon: [
       { url: "/favicon.ico", sizes: "any" },
