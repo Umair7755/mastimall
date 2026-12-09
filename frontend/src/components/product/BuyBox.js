@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { motion } from "motion/react";
 import { ShieldCheck, ShoppingCart, Truck, Zap } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
@@ -20,25 +20,52 @@ import { cn } from "@/lib/cn";
 export function BuyBox({ product }) {
   const [qty, setQty] = useState(1);
   const [busy, setBusy] = useState(null);
-  const [shake, setShake] = useState(null);
+  const [buyPulseId, setBuyPulseId] = useState(0);
+  const [cartPulseId, setCartPulseId] = useState(0);
+  const busyRef = useRef(null);
   const addToCart = useAddToCart();
   const delivery = useCheckoutSettings();
   const href = productPath(product);
   const adult = product.ageBands?.every((band) => band === "12-plus");
   const max = Math.min(20, product.stock || 20);
+  const inStock = Boolean(product.inStock);
 
-  function pulse(kind) {
-    vibrateTap(kind === "buy" ? [22, 40, 22, 40, 28] : [12, 30, 12]);
-    setShake(null);
-    // Force a fresh animation frame even if tapped again quickly.
-    window.requestAnimationFrame(() => setShake(kind));
-    window.setTimeout(() => setShake(null), 520);
+  useEffect(() => {
+    busyRef.current = busy;
+  }, [busy]);
+
+  function pulseBuy({ haptic = false } = {}) {
+    if (haptic) vibrateTap([22, 40, 22, 40, 28]);
+    // Bump id so CSS animation always restarts (works on desktop + mobile).
+    setBuyPulseId((id) => id + 1);
   }
+
+  function pulseCart() {
+    vibrateTap([12, 30, 12]);
+    setCartPulseId((id) => id + 1);
+  }
+
+  // Attention shake on Buy every 3s.
+  useEffect(() => {
+    if (!inStock) return undefined;
+
+    const tick = () => {
+      if (document.visibilityState === "hidden" || busyRef.current) return;
+      pulseBuy({ haptic: false });
+    };
+
+    const timer = window.setInterval(tick, 3000);
+    const first = window.setTimeout(tick, 900);
+    return () => {
+      window.clearInterval(timer);
+      window.clearTimeout(first);
+    };
+  }, [inStock]);
 
   function handleCart(event) {
     if (busy) return;
     setBusy("cart");
-    pulse("cart");
+    pulseCart();
     addToCart(product, qty, event.currentTarget.closest("[data-buy-actions]"));
     window.setTimeout(() => setBusy(null), 520);
   }
@@ -46,10 +73,11 @@ export function BuyBox({ product }) {
   function handleBuyNow() {
     if (busy) return;
     setBusy("buy");
-    pulse("buy");
-    // Let the shake/haptic play before leaving the page.
+    pulseBuy({ haptic: true });
+    // Let the shake play, then checkout — always re-enable so taps work every time.
     window.setTimeout(() => {
       addToCart(product, qty, null, { buyNow: true });
+      setBusy(null);
     }, 380);
   }
 
@@ -78,23 +106,15 @@ export function BuyBox({ product }) {
           </div>
 
           <div className="grid gap-2.5 sm:grid-cols-2">
-            <motion.div
-              whileTap={{ scale: 0.96 }}
-              animate={
-                shake === "buy"
-                  ? { scale: [1, 0.94, 1.04, 0.98, 1], x: [0, -5, 5, -3, 0] }
-                  : { scale: 1, x: 0 }
-              }
-              transition={{ duration: 0.45, ease: "easeInOut" }}
-              className="min-w-0"
-            >
+            <motion.div whileTap={{ scale: 0.97 }} className="min-w-0">
               <button
+                key={`buy-${buyPulseId}`}
                 type="button"
                 disabled={busy === "buy"}
                 onClick={handleBuyNow}
                 className={cn(
-                  "inline-flex h-14 w-full cursor-pointer items-center justify-center gap-2.5 rounded-2xl border border-brand/40 bg-brand-soft px-3 font-display font-semibold text-brand transition duration-150 hover:border-brand/70 hover:bg-[#e0e7ff] disabled:pointer-events-none disabled:opacity-60",
-                  shake === "buy" && "buy-pulse"
+                  "inline-flex h-14 w-full cursor-pointer items-center justify-center gap-2.5 rounded-2xl border border-brand/40 bg-brand-soft px-3 font-display font-semibold text-brand transition-[border-color,background-color,opacity] duration-150 hover:border-brand/70 hover:bg-[#e0e7ff] disabled:pointer-events-none disabled:opacity-60",
+                  buyPulseId > 0 && "buy-pulse"
                 )}
               >
                 <span className="grid h-8 w-8 place-items-center rounded-full border border-brand/30 bg-white/70">
@@ -109,23 +129,15 @@ export function BuyBox({ product }) {
               </button>
             </motion.div>
 
-            <motion.div
-              whileTap={{ scale: 0.96 }}
-              animate={
-                shake === "cart"
-                  ? { scale: [1, 0.95, 1.03, 1], x: [0, -4, 4, 0] }
-                  : { scale: 1, x: 0 }
-              }
-              transition={{ duration: 0.4, ease: "easeInOut" }}
-              className="min-w-0"
-            >
+            <motion.div whileTap={{ scale: 0.97 }} className="min-w-0">
               <button
+                key={`cart-${cartPulseId}`}
                 type="button"
                 disabled={busy === "cart"}
                 onClick={handleCart}
                 className={cn(
-                  "inline-flex h-14 w-full cursor-pointer items-center justify-center gap-2.5 rounded-2xl border border-[#f59e0b]/45 bg-[#fff7ed] px-3 font-display font-semibold text-ink transition duration-150 hover:border-[#f59e0b]/80 hover:bg-[#ffedd5] disabled:pointer-events-none disabled:opacity-60",
-                  shake === "cart" && "buy-shake"
+                  "inline-flex h-14 w-full cursor-pointer items-center justify-center gap-2.5 rounded-2xl border border-[#f59e0b]/45 bg-[#fff7ed] px-3 font-display font-semibold text-ink transition-[border-color,background-color,opacity] duration-150 hover:border-[#f59e0b]/80 hover:bg-[#ffedd5] disabled:pointer-events-none disabled:opacity-60",
+                  cartPulseId > 0 && "buy-shake"
                 )}
               >
                 <span className="grid h-8 w-8 place-items-center rounded-full border border-[#f59e0b]/40 bg-white/70">

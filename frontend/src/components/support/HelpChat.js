@@ -699,7 +699,7 @@ export function HelpChat() {
           className="pointer-events-auto relative flex items-center gap-1.5 rounded-full bg-[#1e1b4b] py-1 pl-2.5 pr-1 text-left shadow-[0_12px_28px_-12px_rgba(30,27,75,0.88)]"
         >
           <span className="font-display text-[12px] font-semibold leading-none tracking-tight text-white">
-            Help
+            Need help
           </span>
           <span className="relative shrink-0 drop-shadow-sm">
             <SupportEmojiIcon size={34} />
