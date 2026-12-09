@@ -28,15 +28,15 @@ export function Gallery({ product }) {
 
   return (
     <div>
-      <div className="mb-3 flex flex-wrap gap-2">
-        <button
-          type="button"
-          className={`min-h-12 rounded-full px-5 ${tab === "photos" ? "bg-brand-soft text-ink ring-2 ring-brand" : "bg-surface"}`}
-          onClick={() => setTab("photos")}
-        >
-          Photos
-        </button>
-        {hasModel ? (
+      {hasModel ? (
+        <div className="mb-3 flex flex-wrap gap-2">
+          <button
+            type="button"
+            className={`min-h-12 rounded-full px-5 ${tab === "photos" ? "bg-brand-soft text-ink ring-2 ring-brand" : "bg-surface"}`}
+            onClick={() => setTab("photos")}
+          >
+            Photos
+          </button>
           <button
             type="button"
             className={`min-h-12 rounded-full px-5 ${tab === "3d" ? "bg-brand-soft text-ink ring-2 ring-brand" : "bg-surface"}`}
@@ -44,8 +44,8 @@ export function Gallery({ product }) {
           >
             3D view
           </button>
-        ) : null}
-      </div>
+        </div>
+      ) : null}
       <div
         className="relative aspect-square overflow-hidden rounded-card bg-canvas"
         onTouchStart={(event) => {
