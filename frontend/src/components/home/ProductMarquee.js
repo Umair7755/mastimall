@@ -3,18 +3,16 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useReducedMotion } from "motion/react";
-import { ChevronLeft, ChevronRight, ShoppingBag } from "lucide-react";
-import { Button } from "@/components/ui/Button";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { SaleBadge } from "@/components/ui/Badge";
+import { ProductBuyActions } from "@/components/product/ProductBuyActions";
 import { ToyImage } from "@/components/product/ToyImage";
-import { useAddToCart } from "@/hooks/useAddToCart";
 import { usePageVisible } from "@/hooks/usePageVisible";
 import { formatPkr } from "@/lib/format";
 import { productPath } from "@/lib/paths";
 import { cn } from "@/lib/cn";
 
 function DeskCard({ product }) {
-  const addToCart = useAddToCart();
   const href = productPath(product);
   const image = product.images?.[0];
   const price = product.currentPrice ?? product.salePrice ?? product.price;
@@ -59,14 +57,7 @@ function DeskCard({ product }) {
         </div>
       </Link>
       {product.inStock ? (
-        <Button
-          variant="sun"
-          className="mx-2.5 mb-2.5 mt-auto !min-h-10 w-[calc(100%-1.25rem)] !rounded-full !bg-[#fbbf24] !px-3 !text-xs !text-ink hover:!brightness-105"
-          onClick={() => addToCart(product, 1)}
-        >
-          <ShoppingBag size={13} aria-hidden="true" />
-          Add
-        </Button>
+        <ProductBuyActions product={product} size="sm" className="mx-2.5 mb-2.5 mt-auto" />
       ) : (
         <p className="mx-2.5 mb-2.5 mt-auto text-center text-[11px] font-semibold text-coral">Sold out</p>
       )}

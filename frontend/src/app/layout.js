@@ -5,7 +5,6 @@ import { BannerSkeleton } from "@/components/layout/BannerSkeleton";
 import { StoreBanner } from "@/components/layout/StoreBanner";
 import { Footer } from "@/components/layout/Footer";
 import { Header } from "@/components/layout/Header";
-import { MobileNav } from "@/components/layout/MobileNav";
 import { ShopSheet } from "@/components/layout/ShopSheet";
 import { CartDrawer } from "@/components/cart/CartDrawer";
 import { FirstLandRefresh } from "@/components/layout/FirstLandRefresh";
@@ -94,7 +93,6 @@ async function StorefrontChrome({ children }) {
         {children}
       </main>
       <Footer departments={departments} whatsapp={home.whatsapp} />
-      <MobileNav />
       <CartDrawer shopHref={shopHref} />
       <Suspense fallback={null}>
         <ShopSheet departments={departments} />
@@ -110,8 +108,8 @@ async function StorefrontChrome({ children }) {
 
 export default function RootLayout({ children }) {
   return (
-    <html lang="en" className={`${fredoka.variable} ${nunito.variable} h-full`}>
-      <body className="flex min-h-full flex-col overflow-x-hidden">
+    <html lang="en" className={`${fredoka.variable} ${nunito.variable} h-full`} suppressHydrationWarning>
+      <body className="flex min-h-full flex-col overflow-x-hidden" suppressHydrationWarning>
         <Providers>
           <Suspense fallback={children}>
             <StorefrontChrome>{children}</StorefrontChrome>

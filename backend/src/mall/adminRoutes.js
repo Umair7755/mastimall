@@ -13,6 +13,7 @@ import { MallSetting } from './models/Setting.js';
 import { Review } from './models/Review.js';
 import { Notify } from './models/Notify.js';
 import { presentCategory, presentDepartment, presentProduct } from './lib/present.js';
+import { nestCategories, resolveProductCategoryIds } from './lib/categoryTree.js';
 import { presentReview, refreshProductRating } from './lib/reviews.js';
 import { pingRevalidate } from './lib/revalidate.js';
 import { bumpOrdersRevision } from './lib/catalogRevision.js';
@@ -208,13 +209,21 @@ function customerOrderQuery(customer) {
 function presentAdminProduct(product) {
   const base = presentProduct(product, { detail: true });
   const doc = product.toObject ? product.toObject() : product;
+  const leafId = doc.category?._id ? String(doc.category._id) : String(doc.category || '');
+  const parentId = doc.categoryParent?._id
+    ? String(doc.categoryParent._id)
+    : doc.categoryParent
+      ? String(doc.categoryParent)
+      : leafId;
+  const leafIsChild = parentId && leafId && parentId !== leafId;
   return {
     ...base,
     sku: doc.sku || '',
     status: doc.status,
     stock: doc.stock,
     departmentId: doc.department?._id ? String(doc.department._id) : String(doc.department || ''),
-    categoryId: doc.category?._id ? String(doc.category._id) : String(doc.category || ''),
+    categoryId: parentId,
+    subcategoryId: leafIsChild ? leafId : '',
     description: doc.description || '',
     highlights: doc.highlights || [],
     tags: doc.tags || [],
@@ -497,7 +506,8 @@ admin.get(
         .skip((page - 1) * limit)
         .limit(limit)
         .populate('department', 'name slug')
-        .populate('category', 'name slug'),
+        .populate('category', 'name slug emoji parent')
+        .populate('categoryParent', 'name slug emoji'),
     ]);
     res.json({
       items: items.map(presentAdminProduct),
@@ -514,7 +524,8 @@ admin.get(
   asyncHandler(async (req, res) => {
     const product = await Product.findById(req.params.id)
       .populate('department', 'name slug')
-      .populate('category', 'name slug');
+      .populate('category', 'name slug emoji parent')
+      .populate('categoryParent', 'name slug emoji');
     if (!product) throw new HttpError(404, 'Product not found');
     res.json({ product: presentAdminProduct(product) });
   })
@@ -605,18 +616,22 @@ admin.post(
   asyncHandler(async (req, res) => {
     const body = applyEffectivePrice({ ...req.body, slug: assertSlug(req.body.slug) });
     body.department = body.departmentId;
-    body.category = body.categoryId;
+    const resolved = await resolveProductCategoryIds(body.categoryId, body.subcategoryId || null);
+    body.category = resolved.category;
+    body.categoryParent = resolved.categoryParent;
     if (body.isNew != null) body.newlyAdded = body.isNew;
     delete body.isNew;
     delete body.departmentId;
     delete body.categoryId;
+    delete body.subcategoryId;
     const exists = await Product.findOne({ slug: body.slug }).select('_id');
     if (exists) throw new HttpError(400, 'A product with this slug already exists.');
     const product = await Product.create(body);
     pingRevalidate(['products', 'departments', 'home', `product:${product.slug}`]);
     const full = await Product.findById(product._id)
       .populate('department', 'name slug')
-      .populate('category', 'name slug');
+      .populate('category', 'name slug emoji parent')
+      .populate('categoryParent', 'name slug emoji');
     res.status(201).json({ product: presentAdminProduct(full) });
   })
 );
@@ -639,8 +654,13 @@ admin.patch(
       delete body.departmentId;
     }
     if (body.categoryId) {
-      body.category = body.categoryId;
+      const resolved = await resolveProductCategoryIds(body.categoryId, body.subcategoryId || null);
+      body.category = resolved.category;
+      body.categoryParent = resolved.categoryParent;
       delete body.categoryId;
+      delete body.subcategoryId;
+    } else {
+      delete body.subcategoryId;
     }
     if (body.isNew != null) {
       body.newlyAdded = body.isNew;
@@ -654,7 +674,8 @@ admin.patch(
     pingRevalidate(['products', 'departments', 'home', `product:${product.slug}`]);
     const full = await Product.findById(product._id)
       .populate('department', 'name slug')
-      .populate('category', 'name slug');
+      .populate('category', 'name slug emoji parent')
+      .populate('categoryParent', 'name slug emoji');
     res.json({ product: presentAdminProduct(full) });
   })
 );
@@ -1364,13 +1385,16 @@ admin.get(
       Department.find({}).sort({ order: 1, name: 1 }),
       Category.find({}).sort({ order: 1, name: 1 }).populate('department', 'name slug'),
     ]);
+    const flat = categories.map((item) => ({
+      ...presentCategory(item),
+      departmentId: item.department?._id ? String(item.department._id) : String(item.department || ''),
+      departmentSlug: item.department?.slug || '',
+      parentId: item.parent ? String(item.parent) : null,
+    }));
     res.json({
       departments: departments.map((item) => presentDepartment(item)),
-      categories: categories.map((item) => ({
-        ...presentCategory(item),
-        departmentId: item.department?._id ? String(item.department._id) : String(item.department || ''),
-        departmentSlug: item.department?.slug || '',
-      })),
+      categories: flat,
+      categoryTree: nestCategories(categories),
       audiences: AUDIENCES,
       ageBands: AGE_BANDS,
       orderStatuses: ORDER_STATUSES,
@@ -1450,6 +1474,28 @@ admin.post(
   })
 );
 
+admin.get(
+  '/admin/categories',
+  requireMallAdmin,
+  asyncHandler(async (_req, res) => {
+    const categories = await Category.find({})
+      .sort({ order: 1, name: 1 })
+      .populate('department', 'name slug')
+      .populate('parent', 'name slug');
+    res.json({
+      categories: categories.map((item) => ({
+        ...presentCategory(item),
+        departmentId: item.department?._id ? String(item.department._id) : String(item.department || ''),
+        departmentSlug: item.department?.slug || '',
+        departmentName: item.department?.name || '',
+        parentId: item.parent?._id ? String(item.parent._id) : item.parent ? String(item.parent) : null,
+        parentName: item.parent?.name || '',
+      })),
+      tree: nestCategories(categories),
+    });
+  })
+);
+
 admin.post(
   '/admin/categories',
   requireMallAdmin,
@@ -1458,9 +1504,113 @@ admin.post(
     const slug = assertSlug(req.body.slug);
     const department = await Department.findById(req.body.departmentId);
     if (!department) throw new HttpError(400, 'Department not found');
-    const category = await Category.create({ ...req.body, slug, department: department._id });
-    pingRevalidate(['departments', 'home']);
-    res.status(201).json({ category: presentCategory(category) });
+    let parent = null;
+    if (req.body.parentId) {
+      parent = await Category.findById(req.body.parentId);
+      if (!parent) throw new HttpError(400, 'Parent category not found');
+      if (parent.parent) throw new HttpError(400, 'Subcategories cannot have their own subcategories.');
+      if (String(parent.department) !== String(department._id)) {
+        throw new HttpError(400, 'Parent category must belong to the same department.');
+      }
+    }
+    const clash = await Category.findOne({ department: department._id, slug }).select('_id');
+    if (clash) throw new HttpError(400, 'A category with this slug already exists in the department.');
+    const category = await Category.create({
+      name: req.body.name,
+      slug,
+      department: department._id,
+      parent: parent?._id || null,
+      emoji: req.body.emoji || '',
+      image: req.body.image,
+      color: req.body.color,
+      order: req.body.order ?? 0,
+      active: req.body.active !== false,
+      filters: req.body.filters,
+      seo: req.body.seo,
+    });
+    pingRevalidate(['departments', 'home', 'products']);
+    res.status(201).json({
+      category: {
+        ...presentCategory(category),
+        departmentId: String(department._id),
+        parentId: parent ? String(parent._id) : null,
+      },
+    });
+  })
+);
+
+admin.patch(
+  '/admin/categories/:id',
+  requireMallAdmin,
+  validate(categorySchema.partial()),
+  asyncHandler(async (req, res) => {
+    const category = await Category.findById(req.params.id);
+    if (!category) throw new HttpError(404, 'Category not found');
+    const body = { ...req.body };
+    if (body.slug) {
+      body.slug = assertSlug(body.slug);
+      const clash = await Category.findOne({
+        department: body.departmentId || category.department,
+        slug: body.slug,
+        _id: { $ne: category._id },
+      }).select('_id');
+      if (clash) throw new HttpError(400, 'A category with this slug already exists in the department.');
+    }
+    if (body.departmentId) {
+      const department = await Department.findById(body.departmentId);
+      if (!department) throw new HttpError(400, 'Department not found');
+      body.department = department._id;
+      delete body.departmentId;
+    }
+    if (body.parentId !== undefined) {
+      if (!body.parentId) {
+        body.parent = null;
+      } else {
+        if (String(body.parentId) === String(category._id)) {
+          throw new HttpError(400, 'A category cannot be its own parent.');
+        }
+        const parent = await Category.findById(body.parentId);
+        if (!parent) throw new HttpError(400, 'Parent category not found');
+        if (parent.parent) throw new HttpError(400, 'Subcategories cannot have their own subcategories.');
+        const deptId = body.department || category.department;
+        if (String(parent.department) !== String(deptId)) {
+          throw new HttpError(400, 'Parent category must belong to the same department.');
+        }
+        const childCount = await Category.countDocuments({ parent: category._id });
+        if (childCount > 0) throw new HttpError(400, 'Move or remove subcategories before nesting this category.');
+        body.parent = parent._id;
+      }
+      delete body.parentId;
+    }
+    Object.assign(category, body);
+    await category.save();
+    pingRevalidate(['departments', 'home', 'products']);
+    const full = await Category.findById(category._id).populate('department', 'name slug').populate('parent', 'name slug');
+    res.json({
+      category: {
+        ...presentCategory(full),
+        departmentId: full.department?._id ? String(full.department._id) : String(full.department || ''),
+        parentId: full.parent?._id ? String(full.parent._id) : null,
+      },
+    });
+  })
+);
+
+admin.delete(
+  '/admin/categories/:id',
+  requireMallAdmin,
+  asyncHandler(async (req, res) => {
+    const category = await Category.findById(req.params.id);
+    if (!category) throw new HttpError(404, 'Category not found');
+    const [childCount, productCount] = await Promise.all([
+      Category.countDocuments({ parent: category._id }),
+      Product.countDocuments({ $or: [{ category: category._id }, { categoryParent: category._id }] }),
+    ]);
+    if (childCount > 0) throw new HttpError(400, 'Delete or reassign subcategories first.');
+    if (productCount > 0) throw new HttpError(400, 'Reassign products in this category before deleting it.');
+    await Category.deleteOne({ _id: category._id });
+    pingRevalidate(['departments', 'home', 'products']);
+    res.json({ ok: true, removed: true });
   })
 );
 

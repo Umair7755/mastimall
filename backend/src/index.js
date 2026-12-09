@@ -12,8 +12,24 @@ import { MallSetting } from "./mall/models/Setting.js";
 import { DEFAULT_SALE_BANNER } from "./mall/lib/saleBanner.js";
 import { seedCatalog } from "./mall/seed.js";
 import { ensureDecorCatalog } from "./mall/lib/ensureDecor.js";
+import { Category } from "./mall/models/Category.js";
+import { Product } from "./mall/models/Product.js";
 
 assertEnv();
+
+/** Backfill categoryParent + keep products valid after subcategory schema. */
+async function ensureCategoryParents() {
+  const missing = await Product.find({
+    $or: [{ categoryParent: { $exists: false } }, { categoryParent: null }],
+  }).select('_id category');
+  for (const product of missing) {
+    if (!product.category) continue;
+    const leaf = await Category.findById(product.category).select('parent');
+    const parentId = leaf?.parent || product.category;
+    await Product.updateOne({ _id: product._id }, { $set: { categoryParent: parentId } });
+  }
+  if (missing.length) console.log(`Backfilled categoryParent on ${missing.length} product(s).`);
+}
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DEV_DB_PATH = path.join(__dirname, "..", ".data", "dev-mongo");
@@ -83,6 +99,7 @@ if ((await Department.countDocuments()) === 0) {
 } else {
   await ensureDecorCatalog();
 }
+await ensureCategoryParents();
 await ensureAdminAndBanner();
 
 const app = createApp();

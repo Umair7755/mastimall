@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import {
   Ban,
   Image as ImageIcon,
+  FolderTree,
   LayoutDashboard,
   LogOut,
   MessageCircle,
@@ -23,6 +24,7 @@ import { cn } from "@/lib/cn";
 const NAV = [
   { href: "/admin", label: "Dashboard", icon: LayoutDashboard, exact: true },
   { href: "/admin/products", label: "Products", icon: Package },
+  { href: "/admin/categories", label: "Categories", icon: FolderTree },
   { href: "/admin/orders", label: "Orders", icon: ShoppingBag, badgeKey: "newOrders" },
   { href: "/admin/carts", label: "Carts", icon: ShoppingCart, badgeKey: "activeCarts" },
   { href: "/admin/support", label: "Support", icon: MessageCircle, badgeKey: "supportUnread" },

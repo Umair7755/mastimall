@@ -1,5 +1,6 @@
 import { Suspense } from "react";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
+import { ProductListing } from "@/components/catalog/ProductListing";
 import { BuyBox } from "@/components/product/BuyBox";
 import { Gallery } from "@/components/product/Gallery";
 import { ProductGrid } from "@/components/product/ProductGrid";
@@ -9,8 +10,8 @@ import { StarRating } from "@/components/product/StarRating";
 import { Breadcrumbs } from "@/components/seo/Breadcrumbs";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { ListingSkeleton } from "@/components/ui/Skeleton";
-import { getProduct, getProductSlugs } from "@/lib/data";
-import { productPath } from "@/lib/paths";
+import { getCategory, getProduct, getProductSlugs, getProducts } from "@/lib/data";
+import { productPath, productQuery } from "@/lib/paths";
 import { absoluteUrl } from "@/lib/seo";
 
 export async function generateStaticParams(context) {
@@ -33,7 +34,17 @@ export async function generateStaticParams(context) {
 }
 
 export async function generateMetadata({ params }) {
-  const { slug } = await params;
+  const { department, category, slug } = await params;
+
+  const subcategory = await resolveSubcategory(department, category, slug);
+  if (subcategory) {
+    return {
+      title: subcategory.category.seo?.title || subcategory.category.name,
+      description: subcategory.category.seo?.description || subcategory.category.seo?.intro || "",
+      alternates: { canonical: `/${department}/${category}/${slug}` },
+    };
+  }
+
   const data = await getProduct(slug).catch(() => null);
   const product = data?.product;
   if (!product) return { title: "Toy" };
@@ -44,27 +55,94 @@ export async function generateMetadata({ params }) {
   };
 }
 
+async function resolveSubcategory(department, parentSlug, childSlug) {
+  const data = await getCategory(department, childSlug).catch(() => null);
+  if (!data?.category?.parent?.slug) return null;
+  if (data.category.parent.slug !== parentSlug) return null;
+  if (data.department?.slug && data.department.slug !== department) return null;
+  return data;
+}
+
+async function SubcategoryListing({ department, category, slug, searchParams }) {
+  const data = await resolveSubcategory(department, category, slug);
+  if (!data?.category) notFound();
+
+  const query = await searchParams;
+  const qs = productQuery({ department, category: slug, searchParams: query });
+  let result = { items: [], total: 0, page: 1, pages: 0 };
+  let problem = "";
+  try {
+    result = (await getProducts(qs)) || result;
+  } catch (error) {
+    problem = error.message;
+  }
+
+  const parent = data.category.parent;
+  const pathname = `/${department}/${category}/${slug}`;
+
+  return (
+    <div data-department={data.department.themeKey}>
+      <ProductListing
+        title={`${data.category.emoji ? `${data.category.emoji} ` : ""}${data.category.name}`}
+        intro={data.category.seo?.intro}
+        pathname={pathname}
+        searchParams={query}
+        result={result}
+        filters={data.category.filters}
+        problem={problem}
+        breadcrumbs={[
+          { label: "Home", href: "/" },
+          { label: data.department.name, href: `/${department}` },
+          { label: parent.name, href: `/${department}/${category}` },
+          { label: data.category.name, href: pathname },
+        ]}
+      />
+    </div>
+  );
+}
+
 async function ProductContent({ params }) {
   const { department, category, slug } = await params;
   const data = await getProduct(slug).catch(() => null);
   const product = data?.product;
-  if (!product || product.department?.slug !== department || product.category?.slug !== category) notFound();
-  const path = productPath(product);
+  if (!product || product.department?.slug !== department) notFound();
+
+  const pathCategorySlug = product.pathCategory?.slug || product.categoryParent?.slug || product.category?.slug;
+  const leafSlug = product.category?.slug;
+  if (category !== pathCategorySlug && category !== leafSlug) notFound();
+
+  const canonical = productPath(product);
+  if (`/${department}/${category}/${slug}` !== canonical) {
+    redirect(canonical);
+  }
+
+  const path = canonical;
   const reviews = data?.reviews || [];
+  const otherReviews = data?.otherReviews || [];
+  const parentCategory = product.pathCategory || product.categoryParent || product.category;
+  const leafCategory = product.category;
+  const showLeaf =
+    leafCategory?.slug && parentCategory?.slug && leafCategory.slug !== parentCategory.slug;
+
+  const crumbs = [
+    { label: "Home", href: "/" },
+    { label: product.department?.name || "Shop", href: `/${department}` },
+    { label: parentCategory?.name || "Shop", href: `/${department}/${parentCategory?.slug || category}` },
+  ];
+  if (showLeaf) {
+    crumbs.push({
+      label: leafCategory.name,
+      href: `/${department}/${parentCategory.slug}/${leafCategory.slug}`,
+    });
+  }
+  crumbs.push({ label: product.title, href: path });
 
   return (
     <div
       data-department={product.department?.themeKey}
       className="mx-auto w-full max-w-[1920px] px-2 py-6 pb-[calc(var(--mobile-chrome-bottom)+1.5rem)] sm:px-3 lg:px-4 xl:px-5 lg:pb-8"
     >
-      <Breadcrumbs
-        items={[
-          { label: "Home", href: "/" },
-          { label: product.department?.name || "Shop", href: `/${department}` },
-          { label: product.category?.name || "Toys", href: `/${department}/${category}` },
-          { label: product.title, href: path },
-        ]}
-      />
+      <Breadcrumbs items={crumbs} />
       <JsonLd
         data={{
           "@context": "https://schema.org",
@@ -97,7 +175,7 @@ async function ProductContent({ params }) {
           <h1 className="font-display text-[28px] font-semibold leading-tight sm:text-[32px] lg:text-[44px]">
             {product.title}
           </h1>
-          {(product.ratingCount > 0 || product.ratingAvg > 0) ? (
+          {product.ratingCount > 0 || product.ratingAvg > 0 ? (
             <div className="mt-3">
               <StarRating value={product.ratingAvg} count={product.ratingCount} size={18} />
             </div>
@@ -119,7 +197,7 @@ async function ProductContent({ params }) {
         {product.description ? <p className="mt-4 whitespace-pre-wrap">{product.description}</p> : null}
       </section>
 
-      <ReviewsPanel product={product} initialReviews={reviews} />
+      <ReviewsPanel product={product} initialReviews={reviews} otherReviews={otherReviews} />
 
       {data.related?.length ? (
         <section className="mt-12">
@@ -135,10 +213,26 @@ async function ProductContent({ params }) {
   );
 }
 
-export default function ProductPage({ params }) {
+async function SlugContent({ params, searchParams }) {
+  const { department, category, slug } = await params;
+  const subcategory = await resolveSubcategory(department, category, slug);
+  if (subcategory) {
+    return (
+      <SubcategoryListing
+        department={department}
+        category={category}
+        slug={slug}
+        searchParams={searchParams}
+      />
+    );
+  }
+  return <ProductContent params={params} />;
+}
+
+export default function SlugPage({ params, searchParams }) {
   return (
     <Suspense fallback={<ListingSkeleton />}>
-      <ProductContent params={params} />
+      <SlugContent params={params} searchParams={searchParams} />
     </Suspense>
   );
 }

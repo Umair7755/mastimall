@@ -7,6 +7,9 @@ const categorySchema = new Schema(
     name: { type: String, required: true, trim: true },
     slug: { type: String, required: true, lowercase: true, trim: true },
     department: { type: Schema.Types.ObjectId, ref: 'Department', required: true, index: true },
+    /** null = top-level category; set = subcategory under another category */
+    parent: { type: Schema.Types.ObjectId, ref: 'Category', default: null, index: true },
+    emoji: { type: String, trim: true, maxlength: 16, default: '' },
     image: { url: String, alt: String },
     color: { type: String, default: '#EEF0FF' },
     order: { type: Number, default: 0 },
@@ -25,5 +28,6 @@ const categorySchema = new Schema(
 );
 
 categorySchema.index({ department: 1, slug: 1 }, { unique: true });
+categorySchema.index({ parent: 1, order: 1, name: 1 });
 
 export const Category = model('Category', categorySchema);

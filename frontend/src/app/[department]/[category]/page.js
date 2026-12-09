@@ -1,5 +1,6 @@
 import { Suspense } from "react";
-import { notFound } from "next/navigation";
+import Link from "next/link";
+import { notFound, redirect } from "next/navigation";
 import { ProductListing } from "@/components/catalog/ProductListing";
 import { ListingSkeleton } from "@/components/ui/Skeleton";
 import { getCategory, getDepartments, getProducts } from "@/lib/data";
@@ -22,6 +23,13 @@ export async function generateMetadata({ params }) {
   const { department, category } = await params;
   const data = await getCategory(department, category).catch(() => null);
   if (!data?.category) return { title: "Category" };
+  if (data.category.parent?.slug) {
+    return {
+      title: data.category.seo?.title || data.category.name,
+      description: data.category.seo?.description || data.category.seo?.intro || "",
+      alternates: { canonical: `/${department}/${data.category.parent.slug}/${category}` },
+    };
+  }
   return {
     title: data.category.seo?.title || data.category.name,
     description: data.category.seo?.description || data.category.seo?.intro || "",
@@ -34,6 +42,11 @@ async function CategoryContent({ params, searchParams }) {
   const query = await searchParams;
   const data = await getCategory(department, category).catch(() => null);
   if (!data?.category) notFound();
+
+  if (data.category.parent?.slug) {
+    redirect(`/${department}/${data.category.parent.slug}/${category}`);
+  }
+
   const qs = productQuery({ department, category, searchParams: query });
   let result = { items: [], total: 0, page: 1, pages: 0 };
   let problem = "";
@@ -42,16 +55,43 @@ async function CategoryContent({ params, searchParams }) {
   } catch (error) {
     problem = error.message;
   }
+
+  const children = data.category.children || [];
+  const subcategoryTiles = children.map((child) => ({
+    slug: child.slug,
+    name: child.emoji ? `${child.emoji} ${child.name}` : child.name,
+    href: `/${department}/${category}/${child.slug}`,
+    image: child.image,
+    color: child.color,
+  }));
+
   return (
     <div data-department={data.department.themeKey}>
+      {children.length ? (
+        <div className="mx-auto w-full max-w-[1920px] px-2 pt-6 sm:px-3 lg:px-4 xl:px-5">
+          <div className="flex flex-wrap gap-2">
+            {children.map((child) => (
+              <Link
+                key={child.id || child.slug}
+                href={`/${department}/${category}/${child.slug}`}
+                className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-line/70 bg-white px-3.5 text-sm font-semibold text-ink shadow-sm transition hover:border-brand/30 hover:bg-brand-soft/40"
+              >
+                {child.emoji ? <span aria-hidden="true">{child.emoji}</span> : null}
+                {child.name}
+              </Link>
+            ))}
+          </div>
+        </div>
+      ) : null}
       <ProductListing
-        title={data.category.name}
+        title={data.category.emoji ? `${data.category.emoji} ${data.category.name}` : data.category.name}
         intro={data.category.seo?.intro}
         pathname={`/${department}/${category}`}
         searchParams={query}
         result={result}
         filters={data.category.filters}
         problem={problem}
+        categories={subcategoryTiles}
         breadcrumbs={[
           { label: "Home", href: "/" },
           { label: data.department.name, href: `/${department}` },

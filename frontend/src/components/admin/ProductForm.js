@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { adminFetch, adminMutate, slugify } from "@/lib/admin";
 import {
   AdminButton,
@@ -12,42 +12,69 @@ import {
   Card,
 } from "@/components/admin/ui";
 
-const EMPTY = {
-  title: "",
-  slug: "",
-  sku: "",
-  description: "",
-  price: "",
-  salePrice: "",
-  stock: "10",
-  brand: "",
-  departmentId: "",
-  categoryId: "",
-  audience: [],
-  ageBands: [],
-  status: "active",
-  isNew: true,
-  isFeatured: false,
-  fragile: false,
-  imageUrl: "",
-};
+function emptyForm() {
+  return {
+    title: "",
+    slug: "",
+    sku: "",
+    description: "",
+    price: "",
+    salePrice: "",
+    stock: "10",
+    brand: "",
+    departmentId: "",
+    categoryId: "",
+    subcategoryId: "",
+    audience: [],
+    ageBands: [],
+    status: "active",
+    isNew: true,
+    isFeatured: false,
+    fragile: false,
+    imageUrl: "",
+  };
+}
 
 export function ProductForm({ productId = null }) {
   const router = useRouter();
+  const pathname = usePathname();
   const [options, setOptions] = useState(null);
-  const [form, setForm] = useState(EMPTY);
+  const [form, setForm] = useState(emptyForm);
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
   const [slugTouched, setSlugTouched] = useState(Boolean(productId));
 
   useEffect(() => {
-    adminFetch("/admin/catalog-options").then(setOptions).catch((err) => setError(err.message));
+    let alive = true;
+    adminFetch("/admin/catalog-options")
+      .then((data) => {
+        if (alive) setOptions(data);
+      })
+      .catch((err) => {
+        if (alive) setError(err.message);
+      });
+    return () => {
+      alive = false;
+    };
   }, []);
+
+  // Soft-nav / back-forward can restore a stuck "Saving…" create form — always reset create mode.
+  useEffect(() => {
+    if (productId) return;
+    setForm(emptyForm());
+    setPending(false);
+    setError("");
+    setSlugTouched(false);
+  }, [productId, pathname]);
 
   useEffect(() => {
     if (!productId) return;
+    let alive = true;
+    setPending(false);
+    setError("");
     adminFetch(`/admin/products/${productId}`)
       .then(({ product }) => {
+        if (!alive) return;
         setForm({
           title: product.title || "",
           slug: product.slug || "",
@@ -59,6 +86,7 @@ export function ProductForm({ productId = null }) {
           brand: product.brand || "",
           departmentId: product.departmentId || "",
           categoryId: product.categoryId || "",
+          subcategoryId: product.subcategoryId || "",
           audience: product.audience || [],
           ageBands: product.ageBands || [],
           status: product.status || "active",
@@ -69,19 +97,34 @@ export function ProductForm({ productId = null }) {
         });
         setSlugTouched(true);
       })
-      .catch((err) => setError(err.message));
+      .catch((err) => {
+        if (alive) setError(err.message);
+      });
+    return () => {
+      alive = false;
+    };
   }, [productId]);
 
-  const categories = useMemo(() => {
-    if (!options) return [];
-    if (!form.departmentId) return options.categories || [];
-    return (options.categories || []).filter((item) => item.departmentId === form.departmentId);
+  const parentCategories = useMemo(() => {
+    const list = options?.categories || [];
+    return list.filter((item) => !item.parentId && (!form.departmentId || item.departmentId === form.departmentId));
   }, [options, form.departmentId]);
+
+  const subcategories = useMemo(() => {
+    const list = options?.categories || [];
+    if (!form.categoryId) return [];
+    return list.filter((item) => item.parentId === form.categoryId);
+  }, [options, form.categoryId]);
 
   function setField(key, value) {
     setForm((prev) => {
       const next = { ...prev, [key]: value };
       if (key === "title" && !slugTouched) next.slug = slugify(value);
+      if (key === "departmentId") {
+        next.categoryId = "";
+        next.subcategoryId = "";
+      }
+      if (key === "categoryId") next.subcategoryId = "";
       return next;
     });
   }
@@ -97,6 +140,7 @@ export function ProductForm({ productId = null }) {
 
   async function onSubmit(event) {
     event.preventDefault();
+    if (pending) return;
     setPending(true);
     setError("");
     const payload = {
@@ -110,6 +154,7 @@ export function ProductForm({ productId = null }) {
       brand: form.brand.trim(),
       departmentId: form.departmentId,
       categoryId: form.categoryId,
+      subcategoryId: form.subcategoryId || null,
       audience: form.audience,
       ageBands: form.ageBands,
       status: form.status,
@@ -134,10 +179,14 @@ export function ProductForm({ productId = null }) {
           { method: "POST", body: JSON.stringify(payload) },
           ["products", "home", "departments", `product:${payload.slug}`]
         );
+        setForm(emptyForm());
+        setSlugTouched(false);
       }
       router.push("/admin/products");
+      router.refresh();
     } catch (err) {
-      setError(err.message);
+      setError(err.message || "Could not save product.");
+    } finally {
       setPending(false);
     }
   }
@@ -185,8 +234,25 @@ export function ProductForm({ productId = null }) {
         <AdminField label="Category">
           <AdminSelect value={form.categoryId} onChange={(e) => setField("categoryId", e.target.value)} required>
             <option value="">Select…</option>
-            {categories.map((item) => (
+            {parentCategories.map((item) => (
               <option key={item.id} value={item.id}>
+                {item.emoji ? `${item.emoji} ` : ""}
+                {item.name}
+              </option>
+            ))}
+          </AdminSelect>
+        </AdminField>
+        <AdminField label="Subcategory">
+          <AdminSelect
+            value={form.subcategoryId}
+            onChange={(e) => setField("subcategoryId", e.target.value)}
+            required={subcategories.length > 0}
+            disabled={!form.categoryId || subcategories.length === 0}
+          >
+            <option value="">{subcategories.length ? "Select subcategory…" : "No subcategories"}</option>
+            {subcategories.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.emoji ? `${item.emoji} ` : ""}
                 {item.name}
               </option>
             ))}
@@ -271,7 +337,7 @@ export function ProductForm({ productId = null }) {
         <AdminButton type="submit" disabled={pending}>
           {pending ? "Saving…" : productId ? "Save changes" : "Create product"}
         </AdminButton>
-        <AdminButton type="button" variant="secondary" onClick={() => router.push("/admin/products")}>
+        <AdminButton type="button" variant="secondary" disabled={pending} onClick={() => router.push("/admin/products")}>
           Cancel
         </AdminButton>
       </div>

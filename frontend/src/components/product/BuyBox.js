@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
+import { motion } from "motion/react";
+import { ShieldCheck, ShoppingCart, Truck, Zap } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
-import { Button } from "@/components/ui/Button";
 import { AskParentButton } from "@/components/product/AskParentButton";
 import { NotifyForm } from "@/components/product/NotifyForm";
 import { PriceTag } from "@/components/product/PriceTag";
@@ -15,11 +16,25 @@ import { productPath } from "@/lib/paths";
 
 export function BuyBox({ product }) {
   const [qty, setQty] = useState(1);
+  const [busy, setBusy] = useState(null);
   const addToCart = useAddToCart();
   const delivery = useCheckoutSettings();
   const href = productPath(product);
   const adult = product.ageBands?.every((band) => band === "12-plus");
   const max = Math.min(20, product.stock || 20);
+
+  function handleCart(event) {
+    if (busy) return;
+    setBusy("cart");
+    addToCart(product, qty, event.currentTarget.closest("[data-buy-actions]"));
+    window.setTimeout(() => setBusy(null), 450);
+  }
+
+  function handleBuyNow() {
+    if (busy) return;
+    setBusy("buy");
+    addToCart(product, qty, null, { buyNow: true });
+  }
 
   return (
     <div className="flex flex-col gap-4">
@@ -38,15 +53,62 @@ export function BuyBox({ product }) {
       <AskParentButton product={product} href={href} />
 
       {product.inStock ? (
-        <div className="flex flex-wrap items-center gap-3">
-          <QtyStepper qty={qty} max={max} onChange={setQty} />
-          <Button
-            variant="sun"
-            className="min-w-48 flex-1 !bg-[#fbbf24] !text-ink hover:!brightness-105"
-            onClick={(event) => addToCart(product, qty, event.currentTarget.closest("div"))}
-          >
-            Add to cart
-          </Button>
+        <div data-buy-actions className="flex flex-col gap-3">
+          <div className="flex flex-wrap items-center gap-3">
+            <QtyStepper qty={qty} max={max} onChange={setQty} />
+            <p className="text-xs text-ink-muted sm:text-sm">Qty ready for cart or checkout</p>
+          </div>
+
+          <div className="grid gap-2.5 sm:grid-cols-2">
+            <motion.div whileTap={{ scale: 0.98 }} className="min-w-0">
+              <button
+                type="button"
+                disabled={busy === "buy"}
+                onClick={handleBuyNow}
+                className="inline-flex h-14 w-full cursor-pointer items-center justify-center gap-2.5 rounded-2xl border border-brand/40 bg-brand-soft px-3 font-display font-semibold text-brand transition duration-150 hover:border-brand/70 hover:bg-[#e0e7ff] disabled:pointer-events-none disabled:opacity-50"
+              >
+                <span className="grid h-8 w-8 place-items-center rounded-full border border-brand/30 bg-white/70">
+                  <Zap aria-hidden="true" size={16} strokeWidth={2.4} className="text-brand" />
+                </span>
+                <span className="flex flex-col items-start leading-tight">
+                  <span className="text-[15px] font-semibold sm:text-base">Buy</span>
+                  <span className="text-[10px] font-medium uppercase tracking-[0.12em] text-brand/65">
+                    Instant checkout
+                  </span>
+                </span>
+              </button>
+            </motion.div>
+
+            <motion.div whileTap={{ scale: 0.98 }} className="min-w-0">
+              <button
+                type="button"
+                disabled={busy === "cart"}
+                onClick={handleCart}
+                className="inline-flex h-14 w-full cursor-pointer items-center justify-center gap-2.5 rounded-2xl border border-[#f59e0b]/45 bg-[#fff7ed] px-3 font-display font-semibold text-ink transition duration-150 hover:border-[#f59e0b]/80 hover:bg-[#ffedd5] disabled:pointer-events-none disabled:opacity-50"
+              >
+                <span className="grid h-8 w-8 place-items-center rounded-full border border-[#f59e0b]/40 bg-white/70">
+                  <ShoppingCart aria-hidden="true" size={16} strokeWidth={2.4} className="text-ink" />
+                </span>
+                <span className="flex flex-col items-start leading-tight">
+                  <span className="text-[15px] font-semibold sm:text-base">Add to cart</span>
+                  <span className="text-[10px] font-medium uppercase tracking-[0.12em] text-ink/55">
+                    Keep shopping
+                  </span>
+                </span>
+              </button>
+            </motion.div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px] text-ink-muted sm:text-xs">
+            <span className="inline-flex items-center gap-1.5">
+              <ShieldCheck aria-hidden="true" size={14} className="text-brand" />
+              Secure checkout
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <Truck aria-hidden="true" size={14} className="text-brand" />
+              COD across Pakistan
+            </span>
+          </div>
         </div>
       ) : (
         <NotifyForm productId={product.id} />

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import {
   Baby,
+  FileText,
   Globe,
   Heart,
   HeartHandshake,
@@ -10,6 +11,7 @@ import {
   MessageCircle,
   Package,
   Phone,
+  RefreshCcw,
   Search,
   ShieldCheck,
   ShoppingBag,
@@ -22,12 +24,15 @@ import { MastiLogo } from "@/components/brand/MastiLogo";
 import { TrustBar } from "@/components/home/TrustBar";
 import { useCheckoutSettings } from "@/hooks/useCheckoutSettings";
 import { AGE_BANDS, AUDIENCES, BUDGETS } from "@/lib/constants";
+import {
+  SUPPORT_EMAIL,
+  SUPPORT_PHONE,
+  SUPPORT_PHONE_DISPLAY,
+  SUPPORT_WHATSAPP_INTL,
+} from "@/lib/contact";
 import { formatPkr } from "@/lib/format";
 import { CONTAINER } from "@/lib/layout";
 
-const SUPPORT_EMAIL = "support@mastimall.pk";
-const SUPPORT_PHONE = "03044471631";
-const SUPPORT_PHONE_DISPLAY = "0304-4471631";
 const SITE_DOMAIN = "mastimall.pk";
 const SITE_URL = "https://mastimall.pk";
 
@@ -215,13 +220,23 @@ export function Footer({ departments = [], whatsapp = "" }) {
                 </FootLink>
               </li>
               <li>
-                <FootLink href="/delivery-terms" icon={Truck}>
-                  Delivery Terms
+                <FootLink href="/shipping" icon={Truck}>
+                  Shipping & Delivery
+                </FootLink>
+              </li>
+              <li>
+                <FootLink href="/returns" icon={RefreshCcw}>
+                  Return & Refund
                 </FootLink>
               </li>
               <li>
                 <FootLink href="/terms" icon={ShieldCheck}>
                   Terms of Service
+                </FootLink>
+              </li>
+              <li>
+                <FootLink href="/privacy" icon={FileText}>
+                  Privacy Policy
                 </FootLink>
               </li>
             </ul>
@@ -253,8 +268,20 @@ export function Footer({ departments = [], whatsapp = "" }) {
               <span className="text-white/40" aria-hidden="true">
                 ·
               </span>
-              <Link href="/delivery-terms" className="underline-offset-2 hover:text-sun hover:underline">
-                Delivery Terms
+              <Link href="/shipping" className="underline-offset-2 hover:text-sun hover:underline">
+                Shipping
+              </Link>
+              <span className="text-white/40" aria-hidden="true">
+                ·
+              </span>
+              <Link href="/returns" className="underline-offset-2 hover:text-sun hover:underline">
+                Returns
+              </Link>
+              <span className="text-white/40" aria-hidden="true">
+                ·
+              </span>
+              <Link href="/privacy" className="underline-offset-2 hover:text-sun hover:underline">
+                Privacy
               </Link>
             </p>
           </div>

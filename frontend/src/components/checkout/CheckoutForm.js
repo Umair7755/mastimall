@@ -6,11 +6,12 @@ import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Banknote, Check, Copy, ImagePlus, Sparkles, X } from "lucide-react";
+import { Banknote, Check, Copy, ImagePlus, Loader2, Sparkles, X } from "lucide-react";
 import { AddressAutocomplete } from "@/components/checkout/AddressAutocomplete";
 import { Button } from "@/components/ui/Button";
 import { Field, Input } from "@/components/ui/Input";
 import { useCheckoutSettings } from "@/hooks/useCheckoutSettings";
+import { useCartReady } from "@/hooks/useStoreReady";
 import { useQuote } from "@/hooks/useQuote";
 import { signalBlacklisted } from "@/components/access/AccessGate";
 import { apiFetch, isBlacklistedError } from "@/lib/browser";
@@ -108,6 +109,7 @@ export function CheckoutForm() {
   const receiptInputId = useId();
   const termsId = useId();
   const fileRef = useRef(null);
+  const cartReady = useCartReady();
   const items = useCart((state) => state.items);
   const clear = useCart((state) => state.clear);
   const settings = useCheckoutSettings();
@@ -249,6 +251,15 @@ export function CheckoutForm() {
     setReceiptDataUrl("");
     setReceiptName("");
     setReceiptError("");
+  }
+
+  if (!cartReady) {
+    return (
+      <div className="mx-auto flex max-w-3xl flex-col items-center justify-center gap-3 px-4 py-24 text-ink-muted" role="status">
+        <Loader2 className="h-8 w-8 animate-spin text-brand" aria-hidden="true" />
+        <p className="text-sm font-medium">Loading checkout…</p>
+      </div>
+    );
   }
 
   if (!items.length) {

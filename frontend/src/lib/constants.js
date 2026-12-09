@@ -137,7 +137,7 @@ export const CITIES = [
 
 export const FALLBACK_HOME = {
   announcement: "COD, JazzCash & EasyPaisa across Pakistan · Wallet payments need a receipt.",
-  whatsapp: "",
+  whatsapp: "03234008282",
   nav: [
     { label: "Home", href: "/", kind: "home" },
     { label: "Toys", href: "/toys", kind: "department" },

@@ -4,10 +4,11 @@ export function one(value) {
   return value || "";
 }
 
-/** Catalog path for a product. Department and category come from the API. */
+/** Catalog path for a product. Uses top-level category for stable SEO URLs. */
 export function productPath(product) {
   const department = product?.department?.slug || "shop";
-  const category = product?.category?.slug || "item";
+  const category =
+    product?.pathCategory?.slug || product?.categoryParent?.slug || product?.category?.slug || "item";
   return `/${department}/${category}/${product.slug}`;
 }
 

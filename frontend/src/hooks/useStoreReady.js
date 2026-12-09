@@ -1,11 +1,39 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useCart } from "@/store/cart";
+import { useWishlist } from "@/store/wishlist";
 
 /**
- * Zustand v5 no longer exposes `store.persist.hasHydrated()` reliably.
- * Wait for client mount instead so cart/wishlist counts don't flash empty.
+ * Wait until Zustand persist has rehydrated from localStorage.
+ * Mount-only is not enough — persist can finish after the first client paint.
  */
+function usePersistReady(api) {
+  const [ready, setReady] = useState(() => {
+    try {
+      return Boolean(api?.persist?.hasHydrated?.());
+    } catch {
+      return false;
+    }
+  });
+
+  useEffect(() => {
+    const persist = api?.persist;
+    if (!persist) {
+      setReady(true);
+      return undefined;
+    }
+    if (persist.hasHydrated?.()) {
+      setReady(true);
+      return undefined;
+    }
+    const unsub = persist.onFinishHydration?.(() => setReady(true));
+    return typeof unsub === "function" ? unsub : undefined;
+  }, [api]);
+
+  return ready;
+}
+
 export function useHydrated() {
   const [ready, setReady] = useState(false);
   useEffect(() => setReady(true), []);
@@ -13,9 +41,9 @@ export function useHydrated() {
 }
 
 export function useCartReady() {
-  return useHydrated();
+  return usePersistReady(useCart);
 }
 
 export function useWishlistReady() {
-  return useHydrated();
+  return usePersistReady(useWishlist);
 }

@@ -35,7 +35,7 @@ function buildHelpSteps(delivery) {
       id: "shipping",
       title: "Delivery & shipping",
       text: `Free delivery from ${formatPkr(delivery.freeShippingAt)} across Pakistan.`,
-      href: "/delivery-terms",
+      href: "/shipping",
       icon: Truck,
       steps: [
         `Under ${formatPkr(delivery.freeShippingAt)}: city fee applies`,

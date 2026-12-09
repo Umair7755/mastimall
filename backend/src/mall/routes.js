@@ -14,6 +14,7 @@ import { Notify } from './models/Notify.js';
 import { Review } from './models/Review.js';
 import { presentReview, refreshProductRating } from './lib/reviews.js';
 import { presentCategory, presentDepartment, presentOrder, presentProduct } from './lib/present.js';
+import { categoryProductScope, nestCategories } from './lib/categoryTree.js';
 import { pingRevalidate } from './lib/revalidate.js';
 import { readStoreRevisions } from './lib/catalogRevision.js';
 import { isPkMobile, normalizePhone } from './lib/phone.js';
@@ -176,6 +177,13 @@ function normalizeHomeNav(nav = []) {
   return next;
 }
 
+function publicWhatsapp(raw) {
+  const digits = String(raw || '').replace(/\D/g, '');
+  const stale = new Set(['', '03044471631', '3044471631', '923044471631']);
+  if (stale.has(digits)) return '03234008282';
+  return String(raw).trim() || '03234008282';
+}
+
 async function loadHome() {
   const doc = await MallSetting.findOne({ key: 'home' }).lean();
   const value = doc?.value || {};
@@ -183,7 +191,7 @@ async function loadHome() {
   const sections = normalizeHomeSections(raw);
   return {
     announcement: value.announcement || '',
-    whatsapp: value.whatsapp || '',
+    whatsapp: publicWhatsapp(value.whatsapp),
     nav: normalizeHomeNav(value.nav || []),
     sections: sections.map((section) => {
       if (section.type !== 'hero') return section;
@@ -222,7 +230,10 @@ mall.get(
       grouped.get(key).push(category);
     }
     res.json({
-      departments: departments.map((item) => presentDepartment(item, grouped.get(String(item._id)) || [])),
+      departments: departments.map((item) => {
+        const tree = nestCategories(grouped.get(String(item._id)) || []);
+        return { ...presentDepartment(item), categories: tree };
+      }),
     });
   })
 );
@@ -233,7 +244,7 @@ mall.get(
     const department = await Department.findOne({ slug: req.params.slug, active: true });
     if (!department) throw new HttpError(404, 'Department not found');
     const categories = await Category.find({ department: department._id, active: true }).sort({ order: 1, name: 1 });
-    res.json({ department: presentDepartment(department, categories) });
+    res.json({ department: { ...presentDepartment(department), categories: nestCategories(categories) } });
   })
 );
 
@@ -242,15 +253,27 @@ mall.get(
   asyncHandler(async (req, res) => {
     const department = await Department.findOne({ slug: req.params.department, active: true });
     if (!department) throw new HttpError(404, 'Department not found');
-    const category = await Category.findOne({ department: department._id, slug: req.params.slug, active: true });
+    const category = await Category.findOne({ department: department._id, slug: req.params.slug, active: true }).populate(
+      'parent',
+      'name slug emoji'
+    );
     if (!category) throw new HttpError(404, 'Category not found');
+    const children = await Category.find({ parent: category._id, active: true }).sort({ order: 1, name: 1 });
+    const scope = await categoryProductScope(department._id, category.slug);
     const brands = await Product.distinct('brand', {
-      category: category._id,
+      ...(scope?.category ? { category: scope.category } : { category: category._id }),
       status: 'active',
       brand: { $nin: [null, ''] },
     });
-    const presented = presentCategory(category);
-    presented.filters = presented.filters.map((filter) => {
+    const presented = {
+      ...presentCategory(category),
+      parentId: category.parent ? String(category.parent._id || category.parent) : null,
+      parent: category.parent
+        ? { id: String(category.parent._id), name: category.parent.name, slug: category.parent.slug, emoji: category.parent.emoji || '' }
+        : null,
+      children: children.map((child) => presentCategory(child)),
+    };
+    presented.filters = (presented.filters || []).map((filter) => {
       if (filter.key === 'brand' && (!filter.options || filter.options.length === 0)) {
         return { ...filter, options: brands.filter(Boolean).sort() };
       }
@@ -270,14 +293,15 @@ mall.get(
       .select('slug')
       .populate('department', 'slug')
       .populate('category', 'slug')
+      .populate('categoryParent', 'slug')
       .lean();
     res.json({
       slugs: products
-        .filter((item) => item.department?.slug && item.category?.slug)
+        .filter((item) => item.department?.slug && (item.categoryParent?.slug || item.category?.slug))
         .map((item) => ({
           slug: item.slug,
           department: item.department.slug,
-          category: item.category.slug,
+          category: item.categoryParent?.slug || item.category.slug,
         })),
     });
   })
@@ -361,12 +385,8 @@ mall.get(
       }
       scope.department = department._id;
       if (req.query.category) {
-        const category = await Category.findOne({
-          department: department._id,
-          slug: req.query.category,
-          active: true,
-        }).select('_id');
-        if (!category) {
+        const scoped = await categoryProductScope(department._id, String(req.query.category));
+        if (!scoped) {
           return res.json({
             items: [],
             total: 0,
@@ -382,7 +402,7 @@ mall.get(
             },
           });
         }
-        scope.category = category._id;
+        scope.category = scoped.category;
       }
     }
 
@@ -448,7 +468,8 @@ mall.get(
         .skip((page - 1) * limit)
         .limit(limit)
         .populate('department', 'name slug themeKey')
-        .populate('category', 'name slug color'),
+        .populate('category', 'name slug color emoji')
+        .populate('categoryParent', 'name slug color emoji'),
       productFacets(scope),
     ]);
 
@@ -467,26 +488,70 @@ mall.get(
   asyncHandler(async (req, res) => {
     const product = await Product.findOne({ slug: req.params.slug, status: 'active' })
       .populate('department', 'name slug themeKey')
-      .populate('category', 'name slug color');
+      .populate('category', 'name slug color emoji parent')
+      .populate('categoryParent', 'name slug color emoji');
     if (!product) throw new HttpError(404, 'Product not found');
 
+    const relatedScope = product.categoryParent?._id || product.categoryParent || product.category._id || product.category;
     const [related, reviews] = await Promise.all([
       Product.find({
         _id: { $ne: product._id },
-        category: product.category._id || product.category,
+        $or: [{ categoryParent: relatedScope }, { category: relatedScope }],
         status: 'active',
       })
         .sort({ isFeatured: -1, createdAt: -1 })
         .limit(8)
         .populate('department', 'name slug themeKey')
-        .populate('category', 'name slug color'),
+        .populate('category', 'name slug color emoji')
+        .populate('categoryParent', 'name slug color emoji'),
       Review.find({ product: product._id }).sort({ createdAt: -1 }).limit(40),
     ]);
+
+    let otherReviews = [];
+    if (!reviews.length) {
+      const extras = await Review.find({ product: { $ne: product._id } })
+        .sort({ createdAt: -1 })
+        .limit(12)
+        .populate({
+          path: 'product',
+          match: { status: 'active' },
+          select: 'title slug images department category',
+          populate: [
+            { path: 'department', select: 'name slug' },
+            { path: 'category', select: 'name slug' },
+          ],
+        });
+
+      const seenProducts = new Set();
+      for (const doc of extras) {
+        if (!doc.product?._id) continue;
+        const productKey = String(doc.product._id);
+        if (seenProducts.has(productKey)) continue;
+        seenProducts.add(productKey);
+        otherReviews.push({
+          ...presentReview(doc),
+          product: {
+            id: productKey,
+            title: doc.product.title,
+            slug: doc.product.slug,
+            image: doc.product.images?.[0]?.url || '',
+            department: doc.product.department
+              ? { slug: doc.product.department.slug, name: doc.product.department.name }
+              : null,
+            category: doc.product.category
+              ? { slug: doc.product.category.slug, name: doc.product.category.name }
+              : null,
+          },
+        });
+        if (otherReviews.length >= 3) break;
+      }
+    }
 
     res.json({
       product: presentProduct(product, { detail: true }),
       related: related.map((item) => presentProduct(item)),
       reviews: reviews.map(presentReview),
+      otherReviews,
     });
   })
 );

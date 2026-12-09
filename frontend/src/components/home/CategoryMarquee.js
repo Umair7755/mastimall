@@ -40,7 +40,7 @@ export function CategoryMarquee({ categories = [], departmentSlug }) {
   const cards = categories.map((category) => ({
     id: category.id,
     href: `/${departmentSlug}/${category.slug}`,
-    name: category.name,
+    name: category.emoji ? `${category.emoji} ${category.name}` : category.name,
     image: category.image?.url,
     color: category.color,
   }));

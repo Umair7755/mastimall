@@ -1,21 +1,86 @@
 "use client";
 
+import Link from "next/link";
 import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Field, Input, TextArea } from "@/components/ui/Input";
 import { StarPicker, StarRating } from "@/components/product/StarRating";
+import { ToyImage } from "@/components/product/ToyImage";
 import { apiFetch } from "@/lib/browser";
+import { productPath } from "@/lib/paths";
 
 function formatDate(value) {
   if (!value) return "";
   try {
-    return new Intl.DateTimeFormat("en-PK", { day: "numeric", month: "short", year: "numeric" }).format(new Date(value));
+    return new Intl.DateTimeFormat("en-PK", { day: "2-digit", month: "2-digit", year: "numeric" }).format(
+      new Date(value)
+    );
   } catch {
     return "";
   }
 }
 
-export function ReviewsPanel({ product, initialReviews = [] }) {
+function initials(name = "") {
+  const parts = String(name).trim().split(/\s+/).filter(Boolean);
+  if (!parts.length) return "M";
+  if (parts.length === 1) return parts[0].slice(0, 1).toUpperCase();
+  return `${parts[0].slice(0, 1)}${parts[1].slice(0, 1)}`.toUpperCase();
+}
+
+function ReviewCard({ review, showProductLink = false }) {
+  const linkedProduct = showProductLink ? review.product : null;
+  const href = linkedProduct?.slug ? productPath(linkedProduct) : "";
+
+  return (
+    <article className="border-b border-line/60 py-5 last:border-b-0">
+      <StarRating value={review.rating} showCount={false} size={16} />
+
+      <div className="mt-3 flex items-start gap-3">
+        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#f3e7d8] font-display text-sm font-bold text-ink">
+          {initials(review.name)}
+        </span>
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="font-display text-[15px] font-semibold text-ink">{review.name || "Customer"}</p>
+            <span className="rounded-full border border-line/80 bg-[#f8f6f2] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-ink-muted">
+              Verified
+            </span>
+          </div>
+          <p className="mt-0.5 text-xs text-ink-muted">{formatDate(review.createdAt)}</p>
+        </div>
+      </div>
+
+      {review.title ? <h3 className="mt-3 font-display text-base font-semibold text-ink">{review.title}</h3> : null}
+      <p className="mt-1.5 text-[15px] leading-relaxed text-ink/80">{review.text}</p>
+      {review.city ? <p className="mt-2 text-xs text-ink-muted">{review.city}</p> : null}
+
+      {linkedProduct && href ? (
+        <Link
+          href={href}
+          prefetch={false}
+          className="mt-4 flex items-center gap-3 rounded-2xl bg-[#f8eef2] px-3 py-2.5 transition hover:bg-[#f3e4ea]"
+        >
+          <span className="relative h-12 w-12 shrink-0 overflow-hidden rounded-xl bg-white ring-1 ring-black/5">
+            <ToyImage
+              src={linkedProduct.image}
+              alt={linkedProduct.title}
+              sizes="48px"
+              className="object-contain p-1"
+            />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-[11px] text-ink-muted">Review for</span>
+            <span className="mt-0.5 block truncate text-sm font-semibold text-brand underline-offset-2 hover:underline">
+              {linkedProduct.title}
+            </span>
+          </span>
+        </Link>
+      ) : null}
+    </article>
+  );
+}
+
+export function ReviewsPanel({ product, initialReviews = [], otherReviews = [] }) {
   const [reviews, setReviews] = useState(initialReviews);
   const [ratingAvg, setRatingAvg] = useState(product.ratingAvg || 0);
   const [ratingCount, setRatingCount] = useState(product.ratingCount || 0);
@@ -67,10 +132,12 @@ export function ReviewsPanel({ product, initialReviews = [] }) {
     }
   }
 
+  const showOther = !reviews.length && otherReviews.length > 0;
+
   return (
     <section className="mt-12 grid gap-8 lg:grid-cols-[1fr_1.1fr]">
       <div>
-        <h2 className="font-display text-2xl lg:text-[32px]">Ratings & reviews</h2>
+        <h2 className="font-display text-2xl lg:text-[32px]">Customer reviews</h2>
         <div className="mt-4 rounded-2xl border border-line/70 bg-white p-5 shadow-soft">
           <div className="flex flex-wrap items-end gap-3">
             <p className="font-display text-5xl font-semibold text-ink">{ratingAvg > 0 ? ratingAvg.toFixed(1) : "—"}</p>
@@ -130,26 +197,39 @@ export function ReviewsPanel({ product, initialReviews = [] }) {
         </form>
       </div>
 
-      <div className="grid gap-3 content-start">
+      <div className="rounded-2xl border border-line/70 bg-white px-4 shadow-soft sm:px-5">
         {reviews.length ? (
-          reviews.map((review) => (
-            <article key={review.id} className="rounded-2xl border border-line/70 bg-white p-4 shadow-soft">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <StarRating value={review.rating} showCount={false} size={15} />
-                <span className="text-xs text-ink-muted">{formatDate(review.createdAt)}</span>
-              </div>
-              {review.title ? <h3 className="mt-2 font-display text-lg">{review.title}</h3> : null}
-              <p className="mt-2 text-ink-muted">{review.text}</p>
-              <p className="mt-3 text-sm font-medium text-ink">
-                {review.name}
-                {review.city ? ` · ${review.city}` : ""}
-              </p>
-            </article>
-          ))
+          <div>
+            <h3 className="pt-5 font-display text-lg font-semibold text-ink">
+              Reviews for this product ({reviews.length})
+            </h3>
+            <div className="divide-y divide-line/60">
+              {reviews.map((review) => (
+                <ReviewCard key={review.id} review={review} />
+              ))}
+            </div>
+          </div>
         ) : (
-          <p className="rounded-2xl border border-dashed border-line bg-white p-6 text-ink-muted">
-            No reviews yet. Be the first to share how your little one liked this toy.
-          </p>
+          <div className="py-8">
+            <p className="text-center text-sm text-ink-muted">This product hasn’t received any reviews yet</p>
+
+            {showOther ? (
+              <div className="mt-8">
+                <h3 className="font-display text-lg font-semibold text-ink">
+                  Reviews for other products ({otherReviews.length})
+                </h3>
+                <div className="mt-1 divide-y divide-line/60">
+                  {otherReviews.map((review) => (
+                    <ReviewCard key={review.id} review={review} showProductLink />
+                  ))}
+                </div>
+              </div>
+            ) : (
+              <p className="mt-4 text-center text-sm text-ink-muted">
+                Be the first to share how your little one liked this item.
+              </p>
+            )}
+          </div>
         )}
       </div>
     </section>

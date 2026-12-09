@@ -2,14 +2,13 @@
 
 import Link from "next/link";
 import { useRef } from "react";
-import { Heart, ShoppingBag } from "lucide-react";
+import { Heart } from "lucide-react";
 import { motion } from "motion/react";
 import { Badge, PriceRibbon, SaleBadge } from "@/components/ui/Badge";
-import { Button } from "@/components/ui/Button";
 import { PriceTag } from "@/components/product/PriceTag";
+import { ProductBuyActions } from "@/components/product/ProductBuyActions";
 import { StarRating } from "@/components/product/StarRating";
 import { ToyImage } from "@/components/product/ToyImage";
-import { useAddToCart } from "@/hooks/useAddToCart";
 import { formatPkr } from "@/lib/format";
 import { productPath } from "@/lib/paths";
 import { useWishlist } from "@/store/wishlist";
@@ -18,7 +17,6 @@ const RIBBON_COLORS = ["#2563EB", "#DB2777", "#059669", "#EA580C", "#7C3AED"];
 
 export function ProductCard({ product, hot = false, index = 0, compact = false }) {
   const mediaRef = useRef(null);
-  const addToCart = useAddToCart();
   const saved = useWishlist((state) => state.items.some((item) => item.id === product.id));
   const toggle = useWishlist((state) => state.toggle);
   const href = productPath(product);
@@ -103,14 +101,11 @@ export function ProductCard({ product, hot = false, index = 0, compact = false }
           compact={compact}
         />
         {product.inStock ? (
-          <Button
-            variant="sun"
-            className={`w-full !bg-[#fbbf24] !text-ink hover:!brightness-105 ${compact ? "!min-h-10 !px-2 !text-xs" : ""}`}
-            onClick={() => addToCart(product, 1, mediaRef.current)}
-          >
-            <ShoppingBag aria-hidden="true" size={compact ? 14 : 16} />
-            {compact ? "Add" : "Add to cart"}
-          </Button>
+          <ProductBuyActions
+            product={product}
+            flyNode={mediaRef.current}
+            size={compact ? "sm" : "md"}
+          />
         ) : (
           <Badge tone="danger" className="self-start">
             Sold out

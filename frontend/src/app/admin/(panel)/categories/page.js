@@ -1,0 +1,337 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import dynamic from "next/dynamic";
+import { Pencil, Plus, Trash2 } from "lucide-react";
+import { adminFetch, adminMutate, slugify } from "@/lib/admin";
+import {
+  AdminButton,
+  AdminField,
+  AdminInput,
+  AdminSelect,
+  Card,
+  PageHeader,
+} from "@/components/admin/ui";
+
+const EmojiPicker = dynamic(() => import("emoji-picker-react"), { ssr: false });
+
+const EMPTY = {
+  name: "",
+  slug: "",
+  departmentId: "",
+  parentId: "",
+  emoji: "",
+  color: "#EEF0FF",
+  order: "0",
+  active: true,
+};
+
+export default function AdminCategoriesPage() {
+  const [departments, setDepartments] = useState([]);
+  const [categories, setCategories] = useState([]);
+  const [form, setForm] = useState(EMPTY);
+  const [editingId, setEditingId] = useState(null);
+  const [error, setError] = useState("");
+  const [pending, setPending] = useState(false);
+  const [slugTouched, setSlugTouched] = useState(false);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [loading, setLoading] = useState(true);
+
+  async function load() {
+    setLoading(true);
+    try {
+      const [opts, data] = await Promise.all([
+        adminFetch("/admin/catalog-options"),
+        adminFetch("/admin/categories"),
+      ]);
+      setDepartments(opts.departments || []);
+      setCategories(data.categories || []);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    load();
+  }, []);
+
+  const parents = useMemo(
+    () => categories.filter((item) => !item.parentId && (!editingId || item.id !== editingId)),
+    [categories, editingId]
+  );
+
+  const tree = useMemo(() => {
+    const tops = categories.filter((item) => !item.parentId).sort((a, b) => a.order - b.order || a.name.localeCompare(b.name));
+    return tops.map((parent) => ({
+      ...parent,
+      children: categories
+        .filter((item) => item.parentId === parent.id)
+        .sort((a, b) => a.order - b.order || a.name.localeCompare(b.name)),
+    }));
+  }, [categories]);
+
+  function resetForm() {
+    setForm(EMPTY);
+    setEditingId(null);
+    setSlugTouched(false);
+    setPickerOpen(false);
+    setError("");
+  }
+
+  function startEdit(item) {
+    setEditingId(item.id);
+    setForm({
+      name: item.name || "",
+      slug: item.slug || "",
+      departmentId: item.departmentId || "",
+      parentId: item.parentId || "",
+      emoji: item.emoji || "",
+      color: item.color || "#EEF0FF",
+      order: String(item.order ?? 0),
+      active: item.active !== false,
+    });
+    setSlugTouched(true);
+    setPickerOpen(false);
+    setError("");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function setField(key, value) {
+    setForm((prev) => {
+      const next = { ...prev, [key]: value };
+      if (key === "name" && !slugTouched) next.slug = slugify(value);
+      if (key === "departmentId") next.parentId = "";
+      return next;
+    });
+  }
+
+  async function onSubmit(event) {
+    event.preventDefault();
+    if (pending) return;
+    setPending(true);
+    setError("");
+    const payload = {
+      name: form.name.trim(),
+      slug: form.slug.trim(),
+      departmentId: form.departmentId,
+      parentId: form.parentId || null,
+      emoji: form.emoji || "",
+      color: form.color || "#EEF0FF",
+      order: Number(form.order) || 0,
+      active: !!form.active,
+    };
+    try {
+      if (editingId) {
+        await adminMutate(`/admin/categories/${editingId}`, {
+          method: "PATCH",
+          body: JSON.stringify(payload),
+        }, ["departments", "products", "home"]);
+      } else {
+        await adminMutate("/admin/categories", {
+          method: "POST",
+          body: JSON.stringify(payload),
+        }, ["departments", "products", "home"]);
+      }
+      resetForm();
+      await load();
+    } catch (err) {
+      setError(err.message || "Could not save category.");
+    } finally {
+      setPending(false);
+    }
+  }
+
+  async function onDelete(item) {
+    if (!window.confirm(`Delete “${item.name}”?`)) return;
+    setError("");
+    try {
+      await adminMutate(`/admin/categories/${item.id}`, { method: "DELETE" }, ["departments", "products", "home"]);
+      if (editingId === item.id) resetForm();
+      await load();
+    } catch (err) {
+      setError(err.message || "Could not delete category.");
+    }
+  }
+
+  const parentChoices = parents.filter((item) => !form.departmentId || item.departmentId === form.departmentId);
+
+  return (
+    <div>
+      <PageHeader
+        title="Categories"
+        description="Create parent categories and subcategories with emojis for the store menu."
+        actions={
+          editingId ? (
+            <AdminButton type="button" variant="secondary" onClick={resetForm}>
+              Cancel edit
+            </AdminButton>
+          ) : null
+        }
+      />
+
+      <div className="grid gap-5 lg:grid-cols-[360px_minmax(0,1fr)]">
+        <Card className="p-4">
+          <p className="text-sm font-semibold text-slate-900">{editingId ? "Edit category" : "Add category"}</p>
+          <form onSubmit={onSubmit} className="mt-3 grid gap-3">
+            <AdminField label="Name">
+              <AdminInput value={form.name} onChange={(e) => setField("name", e.target.value)} required />
+            </AdminField>
+            <AdminField label="Slug">
+              <AdminInput
+                value={form.slug}
+                onChange={(e) => {
+                  setSlugTouched(true);
+                  setField("slug", e.target.value);
+                }}
+                required
+              />
+            </AdminField>
+            <AdminField label="Department">
+              <AdminSelect value={form.departmentId} onChange={(e) => setField("departmentId", e.target.value)} required>
+                <option value="">Select…</option>
+                {departments.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.name}
+                  </option>
+                ))}
+              </AdminSelect>
+            </AdminField>
+            <AdminField label="Parent category (optional)">
+              <AdminSelect value={form.parentId} onChange={(e) => setField("parentId", e.target.value)}>
+                <option value="">None — top-level category</option>
+                {parentChoices.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.emoji ? `${item.emoji} ` : ""}
+                    {item.name}
+                  </option>
+                ))}
+              </AdminSelect>
+            </AdminField>
+            <AdminField label="Emoji">
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setPickerOpen((open) => !open)}
+                  className="grid h-10 w-12 place-items-center rounded-lg border border-slate-200 bg-slate-50 text-xl"
+                  aria-label="Pick emoji"
+                >
+                  {form.emoji || "＋"}
+                </button>
+                <AdminInput
+                  value={form.emoji}
+                  onChange={(e) => setField("emoji", e.target.value)}
+                  placeholder="Pick or paste emoji"
+                />
+                {form.emoji ? (
+                  <AdminButton type="button" variant="secondary" onClick={() => setField("emoji", "")}>
+                    Clear
+                  </AdminButton>
+                ) : null}
+              </div>
+              {pickerOpen ? (
+                <div className="mt-2 overflow-hidden rounded-xl border border-slate-200">
+                  <EmojiPicker
+                    width="100%"
+                    height={320}
+                    onEmojiClick={(emojiData) => {
+                      setField("emoji", emojiData.emoji);
+                      setPickerOpen(false);
+                    }}
+                    previewConfig={{ showPreview: false }}
+                  />
+                </div>
+              ) : null}
+            </AdminField>
+            <div className="grid grid-cols-2 gap-3">
+              <AdminField label="Color">
+                <AdminInput type="color" value={form.color} onChange={(e) => setField("color", e.target.value)} />
+              </AdminField>
+              <AdminField label="Order">
+                <AdminInput type="number" value={form.order} onChange={(e) => setField("order", e.target.value)} />
+              </AdminField>
+            </div>
+            <label className="inline-flex items-center gap-2 text-sm text-slate-700">
+              <input type="checkbox" checked={form.active} onChange={(e) => setField("active", e.target.checked)} />
+              Active on store
+            </label>
+            {error ? <p className="text-sm text-rose-600">{error}</p> : null}
+            <AdminButton type="submit" disabled={pending}>
+              {pending ? "Saving…" : editingId ? "Save changes" : "Create category"}
+            </AdminButton>
+          </form>
+        </Card>
+
+        <Card className="overflow-hidden">
+          <div className="border-b border-slate-100 px-4 py-3">
+            <p className="text-sm font-semibold text-slate-900">Category tree</p>
+            <p className="text-xs text-slate-500">Parents with nested subcategories</p>
+          </div>
+          {loading ? <p className="p-4 text-sm text-slate-500">Loading…</p> : null}
+          {!loading && !tree.length ? <p className="p-4 text-sm text-slate-500">No categories yet.</p> : null}
+          <ul className="divide-y divide-slate-100">
+            {tree.map((parent) => (
+              <li key={parent.id} className="px-4 py-3">
+                <div className="flex items-center gap-2">
+                  <span className="grid h-9 w-9 place-items-center rounded-xl text-lg" style={{ background: parent.color || "#EEF0FF" }}>
+                    {parent.emoji || "📦"}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-semibold text-slate-900">{parent.name}</p>
+                    <p className="text-xs text-slate-500">
+                      {parent.departmentName || parent.departmentSlug} · /{parent.slug}
+                      {!parent.active ? " · hidden" : ""}
+                    </p>
+                  </div>
+                  <button type="button" className="rounded-lg p-2 text-slate-500 hover:bg-slate-100" onClick={() => startEdit(parent)} aria-label="Edit">
+                    <Pencil size={15} />
+                  </button>
+                  <button type="button" className="rounded-lg p-2 text-rose-500 hover:bg-rose-50" onClick={() => onDelete(parent)} aria-label="Delete">
+                    <Trash2 size={15} />
+                  </button>
+                </div>
+                {parent.children?.length ? (
+                  <ul className="mt-2 space-y-1 border-l border-slate-200 pl-4">
+                    {parent.children.map((child) => (
+                      <li key={child.id} className="flex items-center gap-2 rounded-lg px-2 py-1.5 hover:bg-slate-50">
+                        <span className="text-base">{child.emoji || "•"}</span>
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-sm font-medium text-slate-800">{child.name}</p>
+                          <p className="text-[11px] text-slate-500">/{child.slug}</p>
+                        </div>
+                        <button type="button" className="rounded-lg p-1.5 text-slate-500 hover:bg-white" onClick={() => startEdit(child)} aria-label="Edit subcategory">
+                          <Pencil size={14} />
+                        </button>
+                        <button type="button" className="rounded-lg p-1.5 text-rose-500 hover:bg-rose-50" onClick={() => onDelete(child)} aria-label="Delete subcategory">
+                          <Trash2 size={14} />
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="mt-2 pl-11 text-xs text-slate-400">No subcategories yet</p>
+                )}
+                <button
+                  type="button"
+                  className="mt-2 inline-flex items-center gap-1 pl-11 text-xs font-semibold text-indigo-600"
+                  onClick={() => {
+                    resetForm();
+                    setForm((prev) => ({
+                      ...prev,
+                      departmentId: parent.departmentId,
+                      parentId: parent.id,
+                    }));
+                  }}
+                >
+                  <Plus size={12} />
+                  Add subcategory
+                </button>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      </div>
+    </div>
+  );
+}

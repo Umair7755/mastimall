@@ -17,6 +17,8 @@ function currentPrice(product) {
 export function presentProduct(product, { detail = false } = {}) {
   const doc = product.toObject ? product.toObject({ virtuals: false }) : product;
   const onSale = doc.salePrice > 0 && doc.salePrice < doc.price;
+  const leafCategory = ref(doc.category, ['color', 'emoji']);
+  const parentCategory = ref(doc.categoryParent || doc.category, ['color', 'emoji']);
   const base = {
     id: String(doc._id),
     title: doc.title,
@@ -29,7 +31,10 @@ export function presentProduct(product, { detail = false } = {}) {
     images: doc.images || [],
     model3d: doc.model3d?.glbUrl ? doc.model3d : null,
     department: ref(doc.department, ['themeKey']),
-    category: ref(doc.category, ['color']),
+    category: leafCategory,
+    categoryParent: parentCategory,
+    /** Stable browse/path category (always top-level). */
+    pathCategory: parentCategory,
     audience: doc.audience || [],
     ageBands: doc.ageBands || [],
     brand: doc.brand || '',
@@ -59,11 +64,15 @@ export function presentCategory(category) {
     id: String(doc._id),
     name: doc.name,
     slug: doc.slug,
+    emoji: doc.emoji || '',
+    parentId: doc.parent ? String(doc.parent._id || doc.parent) : null,
     image: doc.image || null,
     color: doc.color || '#EEF0FF',
     order: doc.order || 0,
+    active: doc.active !== false,
     filters: doc.filters || [],
     seo: doc.seo || {},
+    children: Array.isArray(doc.children) ? doc.children : undefined,
   };
 }
 

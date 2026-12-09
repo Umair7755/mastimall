@@ -722,7 +722,7 @@ await MallSetting.create({
   key: 'home',
   value: {
     announcement: 'Cash on delivery across Pakistan · Prices checked on our server.',
-    whatsapp: '',
+    whatsapp: '03234008282',
     nav: [
       { label: 'Home', href: '/', kind: 'home' },
       { label: 'Toys', href: '/toys', kind: 'department' },

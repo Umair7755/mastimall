@@ -34,11 +34,10 @@
 }
 
 :root {
-  /* Mobile bottom chrome — MobileNav dock + gap + safe area */
-  --mobile-nav-h: 4rem;
-  --mobile-chrome-gap: 0.75rem;
+  /* Mobile bottom chrome — help dock + safe area (bottom tab nav removed) */
+  --mobile-chrome-gap: 1rem;
   --mobile-chrome-bottom: calc(
-    var(--mobile-nav-h) + var(--mobile-chrome-gap) + env(safe-area-inset-bottom, 0px)
+    var(--mobile-chrome-gap) + env(safe-area-inset-bottom, 0px)
   );
 }
 
@@ -55,7 +54,7 @@ body {
   padding-top: env(safe-area-inset-top, 0px);
 }
 
-/* Sit fixed UI above the mobile bottom nav */
+/* Sit fixed UI above the mobile safe area / help dock */
 .mobile-chrome-bottom {
   bottom: var(--mobile-chrome-bottom);
 }

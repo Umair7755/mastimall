@@ -16,7 +16,10 @@ const productSchema = new Schema(
     images: [{ url: String, alt: String }],
     model3d: { glbUrl: String, posterUrl: String },
     department: { type: Schema.Types.ObjectId, ref: 'Department', required: true },
+    /** Leaf category used for filtering (subcategory if assigned, otherwise parent). */
     category: { type: Schema.Types.ObjectId, ref: 'Category', required: true },
+    /** Top-level category used for stable product URLs. */
+    categoryParent: { type: Schema.Types.ObjectId, ref: 'Category', required: true, index: true },
     audience: [{ type: String, enum: ['baby', 'boys', 'girls', 'unisex'] }],
     ageBands: [{ type: String, enum: ['0-1', '1-3', '3-6', '6-12', '12-plus'] }],
     brand: String,
@@ -35,6 +38,7 @@ const productSchema = new Schema(
 );
 
 productSchema.index({ department: 1, category: 1, status: 1 });
+productSchema.index({ department: 1, categoryParent: 1, status: 1 });
 productSchema.index({ ageBands: 1, status: 1 });
 productSchema.index({ audience: 1, status: 1 });
 productSchema.index({ price: 1 });

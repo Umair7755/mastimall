@@ -1,11 +1,21 @@
 "use client";
 
+import { Loader2 } from "lucide-react";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { CartLine } from "@/components/cart/CartLine";
 import { useCartReady } from "@/hooks/useStoreReady";
 import { useQuote } from "@/hooks/useQuote";
 import { formatPkr } from "@/lib/format";
 import { useCart } from "@/store/cart";
+
+function CartLoading() {
+  return (
+    <div className="flex min-h-40 flex-col items-center justify-center gap-3 py-10 text-ink-muted" role="status" aria-live="polite">
+      <Loader2 className="h-8 w-8 animate-spin text-brand" aria-hidden="true" />
+      <p className="text-sm font-medium">Loading your cart…</p>
+    </div>
+  );
+}
 
 function CartFooterActions({ shopHref, onKeep, quote, loading, error, closeDrawer, checkout }) {
   return (
@@ -56,7 +66,7 @@ export function CartContents({ shopHref = "/", onKeep, checkout = "link", hideFo
   const { quote, loading, error } = useQuote(items);
   const prices = new Map((quote?.lines || []).map((line) => [line.productId, line]));
 
-  if (!ready) return <div className="skeleton h-40 rounded-card" />;
+  if (!ready) return <CartLoading />;
 
   if (!items.length) {
     return (
@@ -93,10 +103,11 @@ export function CartContents({ shopHref = "/", onKeep, checkout = "link", hideFo
 
 /** Pinned footer for the cart drawer. */
 export function CartCheckoutFooter({ shopHref = "/", onKeep }) {
+  const ready = useCartReady();
   const items = useCart((state) => state.items);
   const closeDrawer = useCart((state) => state.closeDrawer);
   const { quote, loading, error } = useQuote(items);
-  if (!items.length) return null;
+  if (!ready || !items.length) return null;
   return (
     <CartFooterActions
       shopHref={shopHref}
