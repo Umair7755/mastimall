@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/Badge";
 import { AskParentButton } from "@/components/product/AskParentButton";
 import { NotifyForm } from "@/components/product/NotifyForm";
 import { PriceTag } from "@/components/product/PriceTag";
+import { ProductVideos } from "@/components/product/ProductVideos";
 import { QtyStepper } from "@/components/product/QtyStepper";
 import { useAddToCart } from "@/hooks/useAddToCart";
 import { useCheckoutSettings } from "@/hooks/useCheckoutSettings";
@@ -48,6 +49,7 @@ export function BuyBox({ product }) {
       </div>
       {adult ? <p className="rounded-2xl bg-sun px-4 py-3 text-ink">For ages 12 and up.</p> : null}
       <PriceTag price={product.price} salePrice={product.salePrice} currentPrice={product.currentPrice} />
+      {(product.videos || []).some((item) => item?.url) ? <ProductVideos product={product} /> : null}
       {product.brand ? <p className="text-ink-muted">{product.brand}</p> : null}
 
       <AskParentButton product={product} href={href} />

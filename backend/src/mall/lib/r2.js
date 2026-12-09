@@ -9,12 +9,40 @@ const IMAGE_TYPES = {
   'image/png': 'png',
   'image/webp': 'webp',
   'image/gif': 'gif',
+  'image/avif': 'avif',
+  'image/heic': 'heic',
+  'image/heif': 'heif',
+  'image/bmp': 'bmp',
+  'image/svg+xml': 'svg',
+};
+
+const IMAGE_EXT = {
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  png: 'image/png',
+  webp: 'image/webp',
+  gif: 'image/gif',
+  avif: 'image/avif',
+  heic: 'image/heic',
+  heif: 'image/heif',
+  bmp: 'image/bmp',
+  svg: 'image/svg+xml',
 };
 
 const VIDEO_TYPES = {
   'video/mp4': 'mp4',
   'video/webm': 'webm',
   'video/quicktime': 'mov',
+  'video/x-m4v': 'm4v',
+  'video/ogg': 'ogv',
+};
+
+const VIDEO_EXT = {
+  mp4: 'video/mp4',
+  webm: 'video/webm',
+  mov: 'video/quicktime',
+  m4v: 'video/x-m4v',
+  ogv: 'video/ogg',
 };
 
 const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
@@ -64,15 +92,33 @@ export async function createProductUploadUrl({ filename, contentType, kind, size
     );
   }
 
-  const type = String(contentType || '').toLowerCase();
   const mediaKind = kind === 'video' ? 'video' : 'image';
-  const ext = mediaKind === 'video' ? VIDEO_TYPES[type] : IMAGE_TYPES[type];
+  const fileName = String(filename || '');
+  const nameExt = fileName.includes('.') ? fileName.split('.').pop().toLowerCase() : '';
+  let type = String(contentType || '').toLowerCase().trim();
+
+  // Windows / some browsers leave file.type empty for AVIF/HEIC — infer from extension.
+  if (!type || type === 'application/octet-stream') {
+    type = mediaKind === 'video' ? VIDEO_EXT[nameExt] || '' : IMAGE_EXT[nameExt] || '';
+  }
+
+  let ext = mediaKind === 'video' ? VIDEO_TYPES[type] : IMAGE_TYPES[type];
+  if (!ext && nameExt) {
+    if (mediaKind === 'video' && VIDEO_EXT[nameExt]) {
+      type = VIDEO_EXT[nameExt];
+      ext = VIDEO_TYPES[type];
+    } else if (mediaKind === 'image' && IMAGE_EXT[nameExt]) {
+      type = IMAGE_EXT[nameExt];
+      ext = IMAGE_TYPES[type];
+    }
+  }
+
   if (!ext) {
     throw new HttpError(
       400,
       mediaKind === 'video'
-        ? 'Videos must be MP4, WebM, or MOV.'
-        : 'Images must be JPG, PNG, WebP, or GIF.'
+        ? 'Videos must be MP4, WebM, MOV, or M4V.'
+        : 'Images must be JPG, PNG, WebP, GIF, AVIF, HEIC, BMP, or SVG.'
     );
   }
 

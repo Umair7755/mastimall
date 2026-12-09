@@ -1,12 +1,13 @@
 "use client";
 
 import { useId, useRef, useState } from "react";
-import { ImagePlus, Loader2, Trash2, Video } from "lucide-react";
+import { ImagePlus, Loader2, Star, Trash2, Video } from "lucide-react";
 import { uploadProductMedia } from "@/lib/adminUpload";
 import { AdminField, AdminInput } from "@/components/admin/ui";
+import { cn } from "@/lib/cn";
 
 function isVideoUrl(url) {
-  return /\.(mp4|webm|mov)(\?|$)/i.test(url || "");
+  return /\.(mp4|webm|mov|m4v)(\?|$)/i.test(url || "");
 }
 
 export function ProductMediaFields({ images = [], videos = [], onChange, disabled = false }) {
@@ -46,6 +47,15 @@ export function ProductMediaFields({ images = [], videos = [], onChange, disable
     onChange({ images, videos: videos.filter((_, i) => i !== index) });
   }
 
+  /** Cover image is always images[0] — used on cards, cart, and gallery default. */
+  function setCover(index) {
+    if (index <= 0 || index >= images.length) return;
+    const next = [...images];
+    const [picked] = next.splice(index, 1);
+    next.unshift(picked);
+    onChange({ images: next, videos });
+  }
+
   function setManualImageUrl(value) {
     const url = value.trim();
     if (!url) {
@@ -62,13 +72,16 @@ export function ProductMediaFields({ images = [], videos = [], onChange, disable
     <div className="grid gap-4 md:col-span-2">
       <div>
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-          <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Photos</p>
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Photos</p>
+            <p className="text-[11px] text-slate-400">Click “Set cover” on the image that should show on cards &amp; search.</p>
+          </div>
           <div className="flex flex-wrap gap-2">
             <input
               ref={imageRef}
               id={imageInputId}
               type="file"
-              accept="image/jpeg,image/png,image/webp,image/gif"
+              accept="image/*,.avif,.heic,.heif,.jpg,.jpeg,.png,.webp,.gif,.bmp,.svg"
               multiple
               className="sr-only"
               disabled={disabled || Boolean(busy)}
@@ -88,26 +101,46 @@ export function ProductMediaFields({ images = [], videos = [], onChange, disable
 
         {images.length ? (
           <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4">
-            {images.map((item, index) => (
-              <li key={`${item.url}-${index}`} className="group relative overflow-hidden rounded-xl border border-slate-200 bg-slate-50">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={item.url} alt={item.alt || ""} className="aspect-square w-full object-cover" />
-                <button
-                  type="button"
-                  onClick={() => removeImage(index)}
-                  disabled={disabled || Boolean(busy)}
-                  className="absolute right-1.5 top-1.5 grid h-8 w-8 place-items-center rounded-full bg-white/95 text-rose-600 shadow-sm"
-                  aria-label="Remove photo"
+            {images.map((item, index) => {
+              const isCover = index === 0;
+              return (
+                <li
+                  key={`${item.url}-${index}`}
+                  className={cn(
+                    "group relative overflow-hidden rounded-xl border bg-slate-50",
+                    isCover ? "border-indigo-400 ring-2 ring-indigo-200" : "border-slate-200"
+                  )}
                 >
-                  <Trash2 size={14} />
-                </button>
-                {index === 0 ? (
-                  <span className="absolute bottom-1.5 left-1.5 rounded-full bg-ink/80 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white">
-                    Cover
-                  </span>
-                ) : null}
-              </li>
-            ))}
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={item.url} alt={item.alt || ""} className="aspect-square w-full object-cover" />
+                  <button
+                    type="button"
+                    onClick={() => removeImage(index)}
+                    disabled={disabled || Boolean(busy)}
+                    className="absolute right-1.5 top-1.5 grid h-8 w-8 place-items-center rounded-full bg-white/95 text-rose-600 shadow-sm"
+                    aria-label="Remove photo"
+                  >
+                    <Trash2 size={14} />
+                  </button>
+                  {isCover ? (
+                    <span className="absolute bottom-1.5 left-1.5 inline-flex items-center gap-1 rounded-full bg-indigo-600 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white">
+                      <Star size={10} fill="currentColor" aria-hidden="true" />
+                      Cover
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setCover(index)}
+                      disabled={disabled || Boolean(busy)}
+                      className="absolute bottom-1.5 left-1.5 inline-flex items-center gap-1 rounded-full bg-white/95 px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-slate-700 shadow-sm hover:bg-indigo-50 hover:text-indigo-700"
+                    >
+                      <Star size={10} aria-hidden="true" />
+                      Set cover
+                    </button>
+                  )}
+                </li>
+              );
+            })}
           </ul>
         ) : (
           <button
@@ -117,11 +150,11 @@ export function ProductMediaFields({ images = [], videos = [], onChange, disable
             className="flex min-h-28 w-full flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-slate-300 bg-slate-50 px-4 text-sm text-slate-500 transition hover:border-indigo-300 hover:bg-indigo-50/40"
           >
             <ImagePlus size={22} />
-            Upload product photos (JPG, PNG, WebP)
+            Upload product photos (JPG, PNG, WebP, AVIF, …)
           </button>
         )}
 
-        <AdminField label="Or paste image URL" className="mt-3">
+        <AdminField label="Or paste cover image URL" className="mt-3">
           <AdminInput
             value={images[0]?.url || ""}
             onChange={(e) => setManualImageUrl(e.target.value)}
@@ -139,7 +172,7 @@ export function ProductMediaFields({ images = [], videos = [], onChange, disable
               ref={videoRef}
               id={videoInputId}
               type="file"
-              accept="video/mp4,video/webm,video/quicktime"
+              accept="video/mp4,video/webm,video/quicktime,video/x-m4v,.mp4,.webm,.mov,.m4v"
               multiple
               className="sr-only"
               disabled={disabled || Boolean(busy)}
@@ -195,7 +228,7 @@ export function ProductMediaFields({ images = [], videos = [], onChange, disable
 
       {error ? <p className="text-sm text-rose-600">{error}</p> : null}
       <p className="text-xs text-slate-500">
-        Uploads go to Cloudflare R2. Photos max 8 MB each · videos max 100 MB each.
+        Uploads go to Cloudflare R2. Photos (incl. AVIF) max 8 MB · videos max 100 MB.
       </p>
     </div>
   );

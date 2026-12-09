@@ -6,15 +6,11 @@ import { ToyImage } from "@/components/product/ToyImage";
 
 export function Gallery({ product }) {
   const photos = product.images || [];
-  const videos = product.videos || [];
   const hasModel = Boolean(product.model3d?.glbUrl);
-  const hasVideos = videos.length > 0;
   const [index, setIndex] = useState(0);
-  const [videoIndex, setVideoIndex] = useState(0);
   const [tab, setTab] = useState("photos");
   const [Viewer, setViewer] = useState(null);
   const photo = photos[index] || photos[0];
-  const video = videos[videoIndex] || videos[0];
 
   function open3D() {
     setTab("3d");
@@ -40,15 +36,6 @@ export function Gallery({ product }) {
         >
           Photos
         </button>
-        {hasVideos ? (
-          <button
-            type="button"
-            className={`min-h-12 rounded-full px-5 ${tab === "videos" ? "bg-brand-soft text-ink ring-2 ring-brand" : "bg-surface"}`}
-            onClick={() => setTab("videos")}
-          >
-            Videos
-          </button>
-        ) : null}
         {hasModel ? (
           <button
             type="button"
@@ -72,20 +59,7 @@ export function Gallery({ product }) {
           ) : (
             <p className="grid h-full place-items-center">Loading the 3D view…</p>
           )
-        ) : null}
-
-        {tab === "videos" && hasVideos ? (
-          <video
-            key={video?.url}
-            src={video?.url}
-            className="absolute inset-0 h-full w-full object-contain"
-            controls
-            playsInline
-            preload="metadata"
-          />
-        ) : null}
-
-        {tab === "photos" ? (
+        ) : (
           <AnimatePresence mode="wait">
             <motion.div
               key={photo?.url || "empty"}
@@ -104,9 +78,8 @@ export function Gallery({ product }) {
               />
             </motion.div>
           </AnimatePresence>
-        ) : null}
+        )}
       </div>
-
       {photos.length > 1 && tab === "photos" ? (
         <div className="no-scrollbar mt-3 flex gap-2 overflow-x-auto overscroll-x-contain pb-1">
           {photos.map((item, photoIndex) => (
@@ -120,24 +93,6 @@ export function Gallery({ product }) {
               }`}
             >
               <ToyImage src={item.url} alt="" sizes="64px" className="object-contain" />
-            </button>
-          ))}
-        </div>
-      ) : null}
-
-      {videos.length > 1 && tab === "videos" ? (
-        <div className="no-scrollbar mt-3 flex gap-2 overflow-x-auto overscroll-x-contain pb-1">
-          {videos.map((item, itemIndex) => (
-            <button
-              key={item.url}
-              type="button"
-              aria-label={`Video ${itemIndex + 1}`}
-              onClick={() => setVideoIndex(itemIndex)}
-              className={`relative h-16 w-24 shrink-0 snap-start overflow-hidden rounded-media border-2 bg-ink ${
-                itemIndex === videoIndex ? "border-brand" : "border-line"
-              }`}
-            >
-              <video src={item.url} className="h-full w-full object-cover" muted preload="metadata" />
             </button>
           ))}
         </div>
