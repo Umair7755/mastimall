@@ -290,7 +290,7 @@ mall.get(
   '/products/slugs',
   asyncHandler(async (_req, res) => {
     const products = await Product.find({ status: 'active' })
-      .select('slug images updatedAt')
+      .select('slug images updatedAt ageBands audience price salePrice effectivePrice')
       .populate('department', 'slug')
       .populate('category', 'slug')
       .populate('categoryParent', 'slug')
@@ -302,6 +302,10 @@ mall.get(
           slug: item.slug,
           department: item.department.slug,
           category: item.categoryParent?.slug || item.category.slug,
+          leaf: item.category?.slug || null,
+          ageBands: item.ageBands || [],
+          audience: item.audience || [],
+          price: item.effectivePrice ?? item.salePrice ?? item.price ?? null,
           updatedAt: item.updatedAt,
           images: (item.images || []).map((image) => image.url).filter(Boolean).slice(0, 5),
         })),

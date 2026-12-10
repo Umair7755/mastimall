@@ -12,7 +12,14 @@ import { JsonLd } from "@/components/seo/JsonLd";
 import { ListingSkeleton } from "@/components/ui/Skeleton";
 import { getCategory, getProduct, getProductSlugs, getProducts } from "@/lib/data";
 import { productPath, productQuery } from "@/lib/paths";
-import { absoluteUrl, productSeoDescription, productSeoTitle } from "@/lib/seo";
+import { catalogCoverage, hasPath, listingRobots } from "@/lib/coverage";
+import {
+  absoluteUrl,
+  listingSeoDescription,
+  listingSeoTitle,
+  productSeoDescription,
+  productSeoTitle,
+} from "@/lib/seo";
 
 export async function generateStaticParams(context) {
   try {
@@ -38,10 +45,13 @@ export async function generateMetadata({ params }) {
 
   const subcategory = await resolveSubcategory(department, category, slug);
   if (subcategory) {
+    const canonical = `/${department}/${category}/${slug}`;
+    const coverage = await catalogCoverage();
     return {
-      title: subcategory.category.seo?.title || subcategory.category.name,
-      description: subcategory.category.seo?.description || subcategory.category.seo?.intro || "",
-      alternates: { canonical: `/${department}/${category}/${slug}` },
+      title: listingSeoTitle(subcategory.category.seo, subcategory.category.name),
+      description: listingSeoDescription(subcategory.category.seo, subcategory.category.name),
+      alternates: { canonical },
+      robots: listingRobots(hasPath(coverage, canonical)),
     };
   }
 

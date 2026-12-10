@@ -6,6 +6,8 @@ import { ListingSkeleton } from "@/components/ui/Skeleton";
 import { AGE_BANDS, DEFAULT_FILTERS } from "@/lib/constants";
 import { getDepartments, getProducts } from "@/lib/data";
 import { productQuery } from "@/lib/paths";
+import { catalogCoverage, hasAge, listingRobots } from "@/lib/coverage";
+import { listingSeoDescription, listingSeoTitle } from "@/lib/seo";
 
 export function generateStaticParams() {
   return AGE_BANDS.map((item) => ({ band: item.slug }));
@@ -15,7 +17,14 @@ export async function generateMetadata({ params }) {
   const { band } = await params;
   const match = AGE_BANDS.find((item) => item.slug === band);
   if (!match) return { title: "Age" };
-  return { title: `Ages ${match.label}`, description: `Toys for ages ${match.label}.`, alternates: { canonical: `/age/${band}` } };
+  const coverage = await catalogCoverage();
+  const name = `Toys for Ages ${match.label}`;
+  return {
+    title: listingSeoTitle(null, name),
+    description: listingSeoDescription(null, `toys for ages ${match.label}`),
+    alternates: { canonical: `/age/${band}` },
+    robots: listingRobots(hasAge(coverage, band)),
+  };
 }
 
 async function AgeContent({ params, searchParams }) {

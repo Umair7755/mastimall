@@ -6,6 +6,8 @@ import { ListingSkeleton } from "@/components/ui/Skeleton";
 import { AUDIENCES, DEFAULT_FILTERS } from "@/lib/constants";
 import { getDepartments, getProducts } from "@/lib/data";
 import { productQuery } from "@/lib/paths";
+import { catalogCoverage, hasAudience, listingRobots } from "@/lib/coverage";
+import { listingSeoDescription, listingSeoTitle } from "@/lib/seo";
 
 export function generateStaticParams() {
   return AUDIENCES.map((item) => ({ audience: item.slug }));
@@ -15,7 +17,14 @@ export async function generateMetadata({ params }) {
   const { audience } = await params;
   const match = AUDIENCES.find((item) => item.slug === audience);
   if (!match) return { title: "Shop" };
-  return { title: match.label, description: `Toys for ${match.label.toLowerCase()}.`, alternates: { canonical: `/for/${audience}` } };
+  const coverage = await catalogCoverage();
+  const name = `Toys for ${match.label}`;
+  return {
+    title: listingSeoTitle(null, name),
+    description: listingSeoDescription(null, name.toLowerCase()),
+    alternates: { canonical: `/for/${audience}` },
+    robots: listingRobots(hasAudience(coverage, audience)),
+  };
 }
 
 async function AudienceContent({ params, searchParams }) {

@@ -18,7 +18,7 @@ function clip(text, max) {
 /** Search-friendly product title: shoppers in Pakistan search "<product> price in Pakistan". */
 export function productSeoTitle(product) {
   if (product.seo?.title) return product.seo.title;
-  const title = String(product.title || "").trim();
+  const title = String(product.title || "").trim().replace(/[.,;:!\s]+$/, "");
   return /pakistan/i.test(title) ? title : `${title} Price in Pakistan`;
 }
 
@@ -26,11 +26,24 @@ export function productSeoTitle(product) {
 export function productSeoDescription(product) {
   if (product.seo?.description) return clip(product.seo.description, 160);
   const price = Number(product.currentPrice) > 0 ? ` for Rs ${Number(product.currentPrice).toLocaleString("en-PK")}` : "";
-  const lead = `Buy ${product.title} online in Pakistan${price}.`;
+  const lead = `Buy ${String(product.title || "").trim().replace(/[.,;:!\s]+$/, "")} online in Pakistan${price}.`;
   const tail = "Cash on delivery across Pakistan.";
   const room = 160 - lead.length - tail.length - 2;
   const body = room > 30 ? clip(product.highlights?.[0] || product.description || "", room) : "";
   return clip([lead, body, tail].filter(Boolean).join(" "), 160);
+}
+
+/** Listing page title shoppers search for, e.g. "Remote Control Toys Online in Pakistan". */
+export function listingSeoTitle(seo, name) {
+  if (seo?.title) return seo.title;
+  return `${String(name || "Toys").trim()} Online in Pakistan`;
+}
+
+export function listingSeoDescription(seo, name) {
+  if (seo?.description) return clip(seo.description, 160);
+  const label = String(name || "toys").trim();
+  const intro = seo?.intro ? ` ${clip(seo.intro, 70)}` : "";
+  return clip(`Shop ${label} online in Pakistan at Masti Mall.${intro} Best prices, cash on delivery nationwide.`, 160);
 }
 
 export function absoluteUrl(path = "/") {

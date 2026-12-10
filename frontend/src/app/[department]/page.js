@@ -3,6 +3,8 @@ import { notFound } from "next/navigation";
 import { DepartmentHome } from "@/components/home/DepartmentHome";
 import { ListingSkeleton } from "@/components/ui/Skeleton";
 import { getDepartment, getDepartments, getProducts } from "@/lib/data";
+import { catalogCoverage, hasPath, listingRobots } from "@/lib/coverage";
+import { listingSeoDescription, listingSeoTitle } from "@/lib/seo";
 
 export async function generateStaticParams() {
   try {
@@ -18,10 +20,12 @@ export async function generateMetadata({ params }) {
   const { department: slug } = await params;
   const data = await getDepartment(slug).catch(() => null);
   if (!data?.department) return { title: "Shop" };
+  const coverage = await catalogCoverage();
   return {
-    title: data.department.seo?.title || data.department.name,
-    description: data.department.seo?.description || "",
+    title: listingSeoTitle(data.department.seo, data.department.name),
+    description: listingSeoDescription(data.department.seo, data.department.name),
     alternates: { canonical: `/${slug}` },
+    robots: listingRobots(hasPath(coverage, `/${slug}`)),
   };
 }
 

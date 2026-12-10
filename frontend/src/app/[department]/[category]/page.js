@@ -5,6 +5,8 @@ import { ProductListing } from "@/components/catalog/ProductListing";
 import { ListingSkeleton } from "@/components/ui/Skeleton";
 import { getCategory, getDepartments, getProducts } from "@/lib/data";
 import { productQuery } from "@/lib/paths";
+import { catalogCoverage, hasPath, listingRobots } from "@/lib/coverage";
+import { listingSeoDescription, listingSeoTitle } from "@/lib/seo";
 
 export async function generateStaticParams(context) {
   try {
@@ -23,17 +25,15 @@ export async function generateMetadata({ params }) {
   const { department, category } = await params;
   const data = await getCategory(department, category).catch(() => null);
   if (!data?.category) return { title: "Category" };
-  if (data.category.parent?.slug) {
-    return {
-      title: data.category.seo?.title || data.category.name,
-      description: data.category.seo?.description || data.category.seo?.intro || "",
-      alternates: { canonical: `/${department}/${data.category.parent.slug}/${category}` },
-    };
-  }
+  const canonical = data.category.parent?.slug
+    ? `/${department}/${data.category.parent.slug}/${category}`
+    : `/${department}/${category}`;
+  const coverage = await catalogCoverage();
   return {
-    title: data.category.seo?.title || data.category.name,
-    description: data.category.seo?.description || data.category.seo?.intro || "",
-    alternates: { canonical: `/${department}/${category}` },
+    title: listingSeoTitle(data.category.seo, data.category.name),
+    description: listingSeoDescription(data.category.seo, data.category.name),
+    alternates: { canonical },
+    robots: listingRobots(hasPath(coverage, canonical)),
   };
 }
 

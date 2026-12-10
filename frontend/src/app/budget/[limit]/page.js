@@ -5,6 +5,8 @@ import { ListingSkeleton } from "@/components/ui/Skeleton";
 import { BUDGETS, DEFAULT_FILTERS, budgetBySlug, budgetPriceRange } from "@/lib/constants";
 import { getDepartments, getProducts } from "@/lib/data";
 import { one, productQuery } from "@/lib/paths";
+import { catalogCoverage, hasBudget, listingRobots } from "@/lib/coverage";
+import { listingSeoDescription, listingSeoTitle } from "@/lib/seo";
 
 export function generateStaticParams() {
   return BUDGETS.map((item) => ({ limit: item.slug }));
@@ -17,10 +19,13 @@ export async function generateMetadata({ params, searchParams }) {
   const department = one(query?.department);
   if (!match) return { title: "Budget" };
   const scope = department === "decor" ? "Décor" : department === "toys" ? "Toys" : "Shop";
+  const coverage = await catalogCoverage();
+  const name = scope === "Shop" ? `Toys ${match.label}` : `${scope} ${match.label}`;
   return {
-    title: `${match.label} · ${scope}`,
-    description: `${scope} ${match.label.toLowerCase()}.`,
+    title: listingSeoTitle(null, name),
+    description: listingSeoDescription(null, name.toLowerCase()),
     alternates: { canonical: `/budget/${limit}` },
+    robots: listingRobots(!department && hasBudget(coverage, match)),
   };
 }
 
