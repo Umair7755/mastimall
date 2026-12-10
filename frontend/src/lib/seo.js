@@ -8,6 +8,31 @@ export function siteUrl() {
   return raw;
 }
 
+function clip(text, max) {
+  const clean = String(text || "").replace(/\s+/g, " ").trim();
+  if (clean.length <= max) return clean;
+  const cut = clean.slice(0, max - 1);
+  return `${cut.slice(0, Math.max(cut.lastIndexOf(" "), max - 20)).trim()}…`;
+}
+
+/** Search-friendly product title: shoppers in Pakistan search "<product> price in Pakistan". */
+export function productSeoTitle(product) {
+  if (product.seo?.title) return product.seo.title;
+  const title = String(product.title || "").trim();
+  return /pakistan/i.test(title) ? title : `${title} Price in Pakistan`;
+}
+
+/** Meta description: admin text if set, otherwise built from title, price and the product's own copy. */
+export function productSeoDescription(product) {
+  if (product.seo?.description) return clip(product.seo.description, 160);
+  const price = Number(product.currentPrice) > 0 ? ` for Rs ${Number(product.currentPrice).toLocaleString("en-PK")}` : "";
+  const lead = `Buy ${product.title} online in Pakistan${price}.`;
+  const tail = "Cash on delivery across Pakistan.";
+  const room = 160 - lead.length - tail.length - 2;
+  const body = room > 30 ? clip(product.highlights?.[0] || product.description || "", room) : "";
+  return clip([lead, body, tail].filter(Boolean).join(" "), 160);
+}
+
 export function absoluteUrl(path = "/") {
   if (!path) return siteUrl();
   if (path.startsWith("http")) return path;

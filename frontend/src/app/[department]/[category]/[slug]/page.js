@@ -12,7 +12,7 @@ import { JsonLd } from "@/components/seo/JsonLd";
 import { ListingSkeleton } from "@/components/ui/Skeleton";
 import { getCategory, getProduct, getProductSlugs, getProducts } from "@/lib/data";
 import { productPath, productQuery } from "@/lib/paths";
-import { absoluteUrl } from "@/lib/seo";
+import { absoluteUrl, productSeoDescription, productSeoTitle } from "@/lib/seo";
 
 export async function generateStaticParams(context) {
   try {
@@ -48,10 +48,33 @@ export async function generateMetadata({ params }) {
   const data = await getProduct(slug).catch(() => null);
   const product = data?.product;
   if (!product) return { title: "Toy" };
+  const title = productSeoTitle(product);
+  const description = productSeoDescription(product);
+  const canonical = productPath(product);
+  const images = (product.images || [])
+    .filter((image) => image?.url)
+    .slice(0, 4)
+    .map((image) => ({ url: absoluteUrl(image.url), alt: image.alt || product.title }));
   return {
-    title: product.seo?.title || product.title,
-    description: product.seo?.description || product.description || "",
-    alternates: { canonical: productPath(product) },
+    title,
+    description,
+    keywords: [product.title, product.brand, product.category?.name, ...(product.tags || [])].filter(Boolean),
+    alternates: { canonical },
+    openGraph: {
+      type: "website",
+      siteName: "Masti Mall",
+      locale: "en_PK",
+      url: canonical,
+      title: `${title} · Masti Mall`,
+      description,
+      images,
+    },
+    twitter: {
+      card: images.length ? "summary_large_image" : "summary",
+      title: `${title} · Masti Mall`,
+      description,
+      images: images.map((image) => image.url),
+    },
   };
 }
 
@@ -148,8 +171,10 @@ async function ProductContent({ params }) {
           "@context": "https://schema.org",
           "@type": "Product",
           name: product.title,
-          description: product.description,
+          description: product.description || productSeoDescription(product),
+          url: absoluteUrl(path),
           sku: product.sku,
+          category: [parentCategory?.name, showLeaf ? leafCategory.name : null].filter(Boolean).join(" > ") || undefined,
           image: (product.images || []).map((image) => absoluteUrl(image.url)),
           brand: product.brand ? { "@type": "Brand", name: product.brand } : undefined,
           aggregateRating:
@@ -165,7 +190,9 @@ async function ProductContent({ params }) {
             priceCurrency: "PKR",
             price: product.currentPrice,
             availability: product.inStock ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
+            itemCondition: "https://schema.org/NewCondition",
             url: absoluteUrl(path),
+            seller: { "@type": "Organization", name: "Masti Mall", url: absoluteUrl("/") },
           },
         }}
       />

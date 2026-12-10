@@ -1,6 +1,6 @@
 import { getDepartments, getProductSlugs } from "@/lib/data";
 import { AGE_BANDS, AUDIENCES, BUDGETS } from "@/lib/constants";
-import { siteUrl } from "@/lib/seo";
+import { absoluteUrl, siteUrl } from "@/lib/seo";
 
 export default async function sitemap() {
   const site = siteUrl();
@@ -31,8 +31,10 @@ export default async function sitemap() {
   for (const item of slugs) {
     urls.push({
       url: `${site}/${item.department}/${item.category}/${item.slug}`,
+      ...(item.updatedAt ? { lastModified: item.updatedAt } : {}),
+      ...(item.images?.length ? { images: item.images.map((url) => absoluteUrl(url)) } : {}),
       changeFrequency: "weekly",
-      priority: 0.6,
+      priority: 0.8,
     });
   }
   return urls;
