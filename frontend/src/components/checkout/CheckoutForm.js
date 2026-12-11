@@ -192,6 +192,31 @@ export function CheckoutForm() {
       acceptTerms: false,
     });
     setReady(true);
+
+    // Signed-in shopper: fill any field the draft left empty from their account and last order.
+    let cancelled = false;
+    apiFetch("/auth/me")
+      .then((data) => {
+        if (cancelled || !data?.customer) return;
+        const fromAccount = {
+          name: data.customer.name || "",
+          phone: data.customer.phone || "",
+          email: data.customer.email || "",
+          whatsapp: data.lastDelivery?.whatsapp || "",
+          city: data.lastDelivery?.city || "",
+          address: data.lastDelivery?.address || "",
+        };
+        for (const [key, value] of Object.entries(fromAccount)) {
+          if (value && !String(form.getValues(key) || "").trim()) {
+            setValue(key, value, { shouldDirty: true });
+          }
+        }
+      })
+      .catch(() => null); // guest checkout: nothing to fill
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reset]);
 
   useEffect(() => {
@@ -329,7 +354,11 @@ export function CheckoutForm() {
         }),
       });
       try {
-        sessionStorage.setItem("mastimall-last-order", JSON.stringify(data.order));
+        // Keep the checkout phone with it (this tab only) so "Track order" can pre-fill the form.
+        sessionStorage.setItem(
+          "mastimall-last-order",
+          JSON.stringify({ ...data.order, customer: { ...data.order?.customer, phone } })
+        );
       } catch {
         // ignore
       }

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Search } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Field, Input } from "@/components/ui/Input";
@@ -10,8 +10,10 @@ import { cn } from "@/lib/cn";
 
 export function TrackForm({ orderNumber = "", compact = false }) {
   const router = useRouter();
-  const [number, setNumber] = useState(orderNumber);
-  const [phone, setPhone] = useState("");
+  const searchParams = useSearchParams();
+  // Pre-filled when arriving from the order-placed screen (/track?order=…&phone=…).
+  const [number, setNumber] = useState(orderNumber || searchParams.get("order") || "");
+  const [phone, setPhone] = useState(searchParams.get("phone") || "");
   const [error, setError] = useState("");
 
   function onSubmit(event) {

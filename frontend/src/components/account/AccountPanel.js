@@ -12,6 +12,16 @@ import { isPkMobile, normalizePhone } from "@/lib/phone";
 import { cn } from "@/lib/cn";
 
 const ORDER_PAGE_SIZE = 4;
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+/** Server error codes → the form field they belong under. */
+const AUTH_ERROR_FIELDS = {
+  EMAIL_TAKEN: "email",
+  PHONE_TAKEN: "phone",
+  ACCOUNT_NOT_FOUND: "identifier",
+  BAD_IDENTIFIER: "identifier",
+  WRONG_PASSWORD: "password",
+};
 
 function firstName(name) {
   const part = String(name || "").trim().split(/\s+/)[0];
@@ -28,7 +38,10 @@ export function AccountPanel() {
   const [saving, setSaving] = useState(false);
   const [openOrder, setOpenOrder] = useState("");
   const [orderPage, setOrderPage] = useState(1);
-  const [form, setForm] = useState({ name: "", email: "", phone: "", password: "" });
+  const [form, setForm] = useState({ identifier: "", name: "", email: "", phone: "", password: "", confirm: "" });
+  const [fieldErrors, setFieldErrors] = useState({});
+  const [submitting, setSubmitting] = useState(false);
+  const [errorCode, setErrorCode] = useState("");
   const [profile, setProfile] = useState({ name: "", phone: "" });
 
   const orderPages = Math.max(1, Math.ceil(orders.length / ORDER_PAGE_SIZE));
@@ -93,26 +106,84 @@ export function AccountPanel() {
   }, [orders.length]);
 
   function update(event) {
-    setForm((current) => ({ ...current, [event.target.name]: event.target.value }));
+    const { name, value } = event.target;
+    setForm((current) => ({ ...current, [name]: value }));
+    setFieldErrors((current) => (current[name] ? { ...current, [name]: "" } : current));
+  }
+
+  function switchMode(next) {
+    setMode(next);
+    setError("");
+    setErrorCode("");
+    setFieldErrors({});
+    // Carry what they typed across: a phone or email from login pre-fills sign-up, and back.
+    setForm((current) => {
+      if (next === "register" && current.identifier) {
+        const id = current.identifier.trim();
+        return id.includes("@") ? { ...current, email: current.email || id } : { ...current, phone: current.phone || id };
+      }
+      if (next === "login" && !current.identifier) {
+        return { ...current, identifier: current.email || current.phone || "" };
+      }
+      return current;
+    });
+  }
+
+  function validateForm() {
+    const errors = {};
+    if (mode === "login") {
+      const id = form.identifier.trim();
+      if (!id) errors.identifier = "Enter your email or phone number.";
+      else if (!id.includes("@") && !isPkMobile(id)) errors.identifier = "Enter a valid email or a phone like 03XX-XXXXXXX.";
+      if (!form.password) errors.password = "Enter your password.";
+      return errors;
+    }
+    if (form.name.trim().length < 2) errors.name = "Enter your name.";
+    if (!isPkMobile(form.phone)) errors.phone = "Phone number should look like 03XX-XXXXXXX.";
+    if (!EMAIL_RE.test(form.email.trim())) errors.email = "Enter a valid email address.";
+    if (form.password.length < 8) errors.password = "Use at least 8 characters.";
+    if (form.confirm !== form.password) errors.confirm = "Passwords do not match.";
+    return errors;
   }
 
   async function onSubmit(event) {
     event.preventDefault();
     setError("");
-    if (mode === "register" && !isPkMobile(form.phone)) {
-      setError("Phone number should look like 03XX-XXXXXXX.");
-      return;
-    }
+    setErrorCode("");
+    const errors = validateForm();
+    setFieldErrors(errors);
+    if (Object.values(errors).some(Boolean)) return;
+    setSubmitting(true);
     try {
-      const path = mode === "login" ? "/auth/login" : "/auth/register";
-      const body =
-        mode === "login"
-          ? { email: form.email, password: form.password }
-          : { name: form.name, email: form.email, phone: normalizePhone(form.phone), password: form.password };
-      await apiFetch(path, { method: "POST", body: JSON.stringify(body) });
+      if (mode === "login") {
+        const id = form.identifier.trim();
+        await apiFetch("/auth/login", {
+          method: "POST",
+          body: JSON.stringify({
+            identifier: id.includes("@") ? id.toLowerCase() : normalizePhone(id),
+            password: form.password,
+          }),
+        });
+      } else {
+        await apiFetch("/auth/register", {
+          method: "POST",
+          body: JSON.stringify({
+            name: form.name.trim(),
+            email: form.email.trim().toLowerCase(),
+            phone: normalizePhone(form.phone),
+            password: form.password,
+          }),
+        });
+      }
+      setForm({ identifier: "", name: "", email: "", phone: "", password: "", confirm: "" });
       await loadAccount();
     } catch (err) {
-      setError(err.message);
+      const field = AUTH_ERROR_FIELDS[err.code];
+      if (field) setFieldErrors({ [field]: err.message });
+      else setError(err.message);
+      setErrorCode(err.code || "");
+    } finally {
+      setSubmitting(false);
     }
   }
 
@@ -159,47 +230,119 @@ export function AccountPanel() {
         <p className="mt-1.5 text-sm text-ink-muted">
           Log in to see order history, update your details, and keep your wishlist.
         </p>
-        <form onSubmit={onSubmit} className="mt-5 grid gap-3 rounded-2xl border border-line/70 bg-white p-4 shadow-soft sm:p-5">
+        <form
+          onSubmit={onSubmit}
+          noValidate
+          className="mt-5 grid gap-3 rounded-2xl border border-line/70 bg-white p-4 shadow-soft sm:p-5"
+        >
           <div className="flex gap-2">
-            <Button type="button" variant={mode === "login" ? "primary" : "secondary"} onClick={() => setMode("login")}>
+            <Button type="button" variant={mode === "login" ? "primary" : "secondary"} onClick={() => switchMode("login")}>
               Log in
             </Button>
             <Button
               type="button"
               variant={mode === "register" ? "primary" : "secondary"}
-              onClick={() => setMode("register")}
+              onClick={() => switchMode("register")}
             >
               Create account
             </Button>
           </div>
-          {mode === "register" ? (
-            <div className="grid gap-3 sm:grid-cols-2">
-              <Field label="Name">
-                <Input name="name" value={form.name} onChange={update} autoComplete="name" required />
+
+          {mode === "login" ? (
+            <>
+              <Field label="Email or phone" error={fieldErrors.identifier}>
+                <Input
+                  name="identifier"
+                  value={form.identifier}
+                  onChange={update}
+                  autoComplete="username"
+                  placeholder="you@email.com or 03XX-XXXXXXX"
+                  aria-invalid={Boolean(fieldErrors.identifier)}
+                />
               </Field>
-              <Field label="Phone" hint="03XX-XXXXXXX">
-                <Input name="phone" value={form.phone} onChange={update} inputMode="tel" required />
+              <Field label="Password" error={fieldErrors.password}>
+                <Input
+                  name="password"
+                  type="password"
+                  value={form.password}
+                  onChange={update}
+                  autoComplete="current-password"
+                  aria-invalid={Boolean(fieldErrors.password)}
+                />
               </Field>
-            </div>
+            </>
+          ) : (
+            <>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Field label="Name" error={fieldErrors.name}>
+                  <Input name="name" value={form.name} onChange={update} autoComplete="name" aria-invalid={Boolean(fieldErrors.name)} />
+                </Field>
+                <Field label="Phone" hint="03XX-XXXXXXX" error={fieldErrors.phone}>
+                  <Input
+                    name="phone"
+                    value={form.phone}
+                    onChange={update}
+                    inputMode="tel"
+                    autoComplete="tel"
+                    aria-invalid={Boolean(fieldErrors.phone)}
+                  />
+                </Field>
+              </div>
+              <Field label="Email" error={fieldErrors.email}>
+                <Input
+                  name="email"
+                  type="email"
+                  value={form.email}
+                  onChange={update}
+                  autoComplete="email"
+                  aria-invalid={Boolean(fieldErrors.email)}
+                />
+              </Field>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Field label="Password" hint="At least 8 characters." error={fieldErrors.password}>
+                  <Input
+                    name="password"
+                    type="password"
+                    value={form.password}
+                    onChange={update}
+                    autoComplete="new-password"
+                    aria-invalid={Boolean(fieldErrors.password)}
+                  />
+                </Field>
+                <Field label="Confirm password" error={fieldErrors.confirm}>
+                  <Input
+                    name="confirm"
+                    type="password"
+                    value={form.confirm}
+                    onChange={update}
+                    autoComplete="new-password"
+                    aria-invalid={Boolean(fieldErrors.confirm)}
+                  />
+                </Field>
+              </div>
+            </>
+          )}
+
+          {error ? <p className="text-sm text-danger">{error}</p> : null}
+          {errorCode === "EMAIL_TAKEN" || errorCode === "PHONE_TAKEN" ? (
+            <p className="text-sm text-ink-muted">
+              Already have an account?{" "}
+              <button type="button" className="font-semibold text-brand underline" onClick={() => switchMode("login")}>
+                Log in instead
+              </button>
+            </p>
           ) : null}
-          <div className={cn("grid gap-3", mode === "register" ? "sm:grid-cols-2" : "")}>
-            <Field label="Email">
-              <Input name="email" type="email" value={form.email} onChange={update} autoComplete="email" required />
-            </Field>
-            <Field label="Password" hint={mode === "register" ? "At least 8 characters." : ""}>
-              <Input
-                name="password"
-                type="password"
-                value={form.password}
-                onChange={update}
-                autoComplete={mode === "login" ? "current-password" : "new-password"}
-                minLength={mode === "register" ? 8 : 1}
-                required
-              />
-            </Field>
-          </div>
-          {error ? <p className="text-danger">{error}</p> : null}
-          <Button type="submit">{mode === "login" ? "Log in" : "Create account"}</Button>
+          {errorCode === "ACCOUNT_NOT_FOUND" ? (
+            <p className="text-sm text-ink-muted">
+              New to Masti Mall?{" "}
+              <button type="button" className="font-semibold text-brand underline" onClick={() => switchMode("register")}>
+                Create an account
+              </button>
+            </p>
+          ) : null}
+          <Button type="submit" disabled={submitting}>
+            {submitting ? "Please wait…" : mode === "login" ? "Log in" : "Create account"}
+          </Button>
         </form>
       </div>
     );

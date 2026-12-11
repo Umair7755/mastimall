@@ -35,6 +35,12 @@ export function OrderView({ orderNumber, order, error, placed }) {
     window.scrollTo(0, 0);
   }, [placed]);
 
+  // "Track order" opens the tracking form already filled with this order's number and phone.
+  const trackPhone = searchParams.get("phone") || saved?.customer?.phone || "";
+  const trackQuery = new URLSearchParams({ order: orderNumber || "" });
+  if (trackPhone) trackQuery.set("phone", trackPhone);
+  const trackHref = orderNumber ? `/track?${trackQuery.toString()}` : "/track";
+
   // Live status when admin updates the order.
   useEffect(() => {
     async function reload() {
@@ -43,9 +49,10 @@ export function OrderView({ orderNumber, order, error, placed }) {
       try {
         const data = await apiFetch(`/orders/${encodeURIComponent(orderNumber)}?phone=${encodeURIComponent(phone)}`);
         if (data?.order) {
-          setSaved(data.order);
+          const next = { ...data.order, customer: { ...data.order.customer, phone } };
+          setSaved(next);
           try {
-            sessionStorage.setItem("mastimall-last-order", JSON.stringify(data.order));
+            sessionStorage.setItem("mastimall-last-order", JSON.stringify(next));
           } catch {
             /* ignore */
           }
@@ -200,7 +207,7 @@ export function OrderView({ orderNumber, order, error, placed }) {
             </div>
 
             <div className={cn("flex flex-wrap gap-2", placed ? "px-4 py-3" : "gap-3 px-5 py-4")}>
-              <ButtonLink href="/track" variant="secondary" className={placed ? "min-h-10 px-3 text-sm" : undefined}>
+              <ButtonLink href={trackHref} variant="secondary" className={placed ? "min-h-10 px-3 text-sm" : undefined}>
                 Track order
               </ButtonLink>
               <ButtonLink href="/" className={placed ? "min-h-10 px-3 text-sm" : undefined}>

@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect } from "react";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import { installBackGuard, isLandingPop, parentPath } from "@/lib/backGuard";
 
 /** One hard boot per browser tab session — must survive the reload. */
 const SESSION_KEY = "masti-first-land-v1";
@@ -17,6 +18,18 @@ const SESSION_KEY = "masti-first-land-v1";
  */
 export function FirstLandRefresh() {
   const pathname = usePathname();
+  const router = useRouter();
+
+  // Back pressed on the landing page: go up to the parent page instead of leaving the site.
+  useEffect(() => {
+    function onPopState(event) {
+      if (!isLandingPop(event)) return;
+      if (window.location.pathname.startsWith("/admin")) return;
+      router.replace(parentPath(window.location.pathname));
+    }
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, [router]);
 
   useEffect(() => {
     if (typeof window === "undefined") return undefined;
@@ -39,6 +52,8 @@ export function FirstLandRefresh() {
     }
 
     if (alreadyDone) {
+      // After the one-time reload: keep Back inside the store for outside landings.
+      installBackGuard(pathname);
       return () => window.removeEventListener("pageshow", onPageShow);
     }
 

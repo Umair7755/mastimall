@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { PackageSearch } from "lucide-react";
 import { TrackForm } from "@/components/order/TrackForm";
 import { OrderStatusTrack } from "@/components/order/OrderStatusTrack";
@@ -26,7 +27,9 @@ export default function TrackPage() {
         </div>
 
         <div className="px-4 py-3 sm:px-5 sm:py-4">
-          <TrackForm compact />
+          <Suspense fallback={<div className="skeleton h-40 rounded-xl" />}>
+            <TrackForm compact />
+          </Suspense>
         </div>
       </div>
     </div>

@@ -1086,8 +1086,16 @@ mall.post(
       phone,
       email,
     });
-    const existing = await MallCustomer.findOne({ email }).select('_id');
-    if (existing) throw new HttpError(409, 'An account with this email already exists.');
+    const [emailTaken, phoneTaken] = await Promise.all([
+      MallCustomer.exists({ email }),
+      MallCustomer.exists({ phone }),
+    ]);
+    if (emailTaken) {
+      throw new HttpError(409, 'An account with this email already exists. Please log in instead.', 'EMAIL_TAKEN');
+    }
+    if (phoneTaken) {
+      throw new HttpError(409, 'An account with this phone number already exists. Please log in instead.', 'PHONE_TAKEN');
+    }
     const passwordHash = await bcrypt.hash(req.body.password, 10);
     const customer = await MallCustomer.create({
       name: req.body.name,
@@ -1107,10 +1115,32 @@ mall.post(
   writeLimit,
   validate(loginSchema),
   asyncHandler(async (req, res) => {
-    const customer = await MallCustomer.findOne({ email: req.body.email.toLowerCase() });
-    if (!customer) throw new HttpError(401, 'Email or password is wrong.');
-    const ok = await bcrypt.compare(req.body.password, customer.passwordHash || '');
-    if (!ok) throw new HttpError(401, 'Email or password is wrong.');
+    const identifier = String(req.body.identifier || req.body.email || '').trim();
+    const byEmail = identifier.includes('@');
+    if (!byEmail && !isPkMobile(identifier)) {
+      throw new HttpError(400, 'Enter a valid email or a phone number like 03XX-XXXXXXX.', 'BAD_IDENTIFIER');
+    }
+    // Older data may hold the same phone on more than one account: try each one's password.
+    const candidates = byEmail
+      ? await MallCustomer.find({ email: identifier.toLowerCase() }).limit(1)
+      : await MallCustomer.find({ phone: normalizePhone(identifier) }).sort({ createdAt: -1 }).limit(5);
+    if (!candidates.length) {
+      throw new HttpError(
+        404,
+        byEmail
+          ? 'No account found with this email. Please create an account.'
+          : 'No account found with this phone number. Please create an account.',
+        'ACCOUNT_NOT_FOUND'
+      );
+    }
+    let customer = null;
+    for (const candidate of candidates) {
+      if (await bcrypt.compare(req.body.password, candidate.passwordHash || '')) {
+        customer = candidate;
+        break;
+      }
+    }
+    if (!customer) throw new HttpError(401, 'Wrong password. Please try again.', 'WRONG_PASSWORD');
     await assertNotBlocked({
       userId: customer._id,
       phone: customer.phone || undefined,
@@ -1134,7 +1164,23 @@ mall.get(
   asyncHandler(async (req, res) => {
     const customer = await MallCustomer.findById(req.mallUserId);
     if (!customer) throw new HttpError(401, 'Not authenticated');
-    res.json({ customer: publicCustomer(customer) });
+    // Last delivery details, so checkout can be pre-filled for a signed-in shopper.
+    const lastOrder = await MallOrder.findOne(
+      customer.phone ? { $or: [{ user: customer._id }, { 'customer.phone': customer.phone }] } : { user: customer._id }
+    )
+      .sort({ createdAt: -1 })
+      .select('customer.city customer.address customer.whatsapp')
+      .lean();
+    res.json({
+      customer: publicCustomer(customer),
+      lastDelivery: lastOrder?.customer
+        ? {
+            city: lastOrder.customer.city || '',
+            address: lastOrder.customer.address || '',
+            whatsapp: lastOrder.customer.whatsapp || '',
+          }
+        : null,
+    });
   })
 );
 
@@ -1148,6 +1194,9 @@ mall.patch(
     if (!customer) throw new HttpError(401, 'Not authenticated');
     const phone = normalizePhone(req.body.phone);
     if (!isPkMobile(phone)) throw new HttpError(400, 'Phone number should look like 03XX-XXXXXXX.');
+    if (phone !== customer.phone && (await MallCustomer.exists({ phone, _id: { $ne: customer._id } }))) {
+      throw new HttpError(409, 'Another account already uses this phone number.', 'PHONE_TAKEN');
+    }
     customer.name = String(req.body.name).trim();
     customer.phone = phone;
     await customer.save();

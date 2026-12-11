@@ -13,10 +13,17 @@ export const registerSchema = z.object({
   password: z.string().min(8).max(80),
 });
 
-export const loginSchema = z.object({
-  email: z.string().trim().email(),
-  password: z.string().min(1),
-});
+/** Sign in with email or phone. `email` is kept for older clients. */
+export const loginSchema = z
+  .object({
+    identifier: z.string().trim().max(120).optional(),
+    email: z.string().trim().max(120).optional(),
+    password: z.string().min(1).max(200),
+  })
+  .refine((data) => Boolean(data.identifier || data.email), {
+    message: 'Enter your email or phone number.',
+    path: ['identifier'],
+  });
 
 export const profileUpdateSchema = z.object({
   name: z.string().trim().min(2).max(80),
