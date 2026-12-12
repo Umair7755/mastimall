@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Eye, EyeOff, Pencil, Plus, Search, Trash2 } from "lucide-react";
+import { Eye, EyeOff, Pencil, Plus, Search, Trash2, Users } from "lucide-react";
 import {
   AdminButton,
   AdminInput,
@@ -170,6 +170,19 @@ export default function AdminProductsPage() {
                 {row.title}
               </Link>
               <p className="truncate text-xs text-slate-500">{row.slug}</p>
+              {/* In the first column so it is visible on a phone without scrolling the table. */}
+              <Link
+                href={`/admin/products/${row.id}/vendors`}
+                className={cn(
+                  "mt-1.5 inline-flex h-9 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold transition",
+                  row.vendorCount
+                    ? "border-indigo-200 bg-indigo-50 text-indigo-700 hover:bg-indigo-100"
+                    : "border-dashed border-slate-300 bg-white text-slate-600 hover:border-indigo-300 hover:text-indigo-700"
+                )}
+              >
+                <Users size={14} aria-hidden="true" />
+                {row.vendorCount ? `Vendors (${row.vendorCount})` : "Add vendors"}
+              </Link>
             </div>
           </div>
         );

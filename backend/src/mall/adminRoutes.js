@@ -12,6 +12,7 @@ import { MallCustomer } from './models/MallCustomer.js';
 import { MallSetting } from './models/Setting.js';
 import { Review } from './models/Review.js';
 import { Notify } from './models/Notify.js';
+import { ProductVendor } from './models/Vendor.js';
 import { presentCategory, presentDepartment, presentProduct } from './lib/present.js';
 import { nestCategories, resolveProductCategoryIds } from './lib/categoryTree.js';
 import { createProductUploadUrl, r2Configured } from './lib/r2.js';
@@ -510,8 +511,16 @@ admin.get(
         .populate('category', 'name slug emoji parent')
         .populate('categoryParent', 'name slug emoji'),
     ]);
+    const vendorCounts = await ProductVendor.aggregate([
+      { $match: { product: { $in: items.map((item) => item._id) } } },
+      { $group: { _id: '$product', count: { $sum: 1 } } },
+    ]);
+    const vendorCount = new Map(vendorCounts.map((row) => [String(row._id), row.count]));
     res.json({
-      items: items.map(presentAdminProduct),
+      items: items.map((item) => ({
+        ...presentAdminProduct(item),
+        vendorCount: vendorCount.get(String(item._id)) || 0,
+      })),
       total,
       page,
       pages: Math.ceil(total / limit),
@@ -716,6 +725,7 @@ admin.delete(
     await Promise.all([
       Review.deleteMany({ product: productId }),
       Notify.deleteMany({ product: productId }),
+      ProductVendor.deleteMany({ product: productId }),
       MallCustomer.updateMany({ wishlist: productId }, { $pull: { wishlist: productId } }),
       Product.deleteOne({ _id: productId }),
     ]);

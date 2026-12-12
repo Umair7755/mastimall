@@ -243,3 +243,22 @@ export const supportAdminStatusSchema = z.object({
   status: z.enum(['open', 'closed']).optional(),
   markRead: z.boolean().optional(),
 });
+
+/** A vendor on a product. Only the name is required, so it can be saved quickly at the market. */
+export const productVendorSchema = z.object({
+  vendorId: z.string().min(1).optional(),
+  name: z
+    .string()
+    .trim()
+    .min(2, 'Enter the vendor name.')
+    .max(80),
+  phone: z.string().trim().max(20).optional().default(''),
+  address: z.string().trim().max(300).optional().default(''),
+  stock: z.number().int().min(0).max(10_000_000).nullable().optional().default(null),
+  price: z.number().positive().max(10_000_000).nullable().optional().default(null),
+  cards: z
+    .array(z.object({ url: z.string().max(600).regex(/^https?:\/\//i) }))
+    .max(6)
+    .optional()
+    .default([]),
+});

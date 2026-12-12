@@ -66,3 +66,29 @@ export async function uploadProductMedia(file, kind = "image") {
     alt: file.name.replace(/\.[^.]+$/, "").slice(0, 80),
   };
 }
+
+/** Shrink a phone photo before upload: faster on mobile data, and never over the 8 MB limit. */
+async function shrinkPhoto(file, maxSide = 1800) {
+  try {
+    const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
+    const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(bitmap.width * scale);
+    canvas.height = Math.round(bitmap.height * scale);
+    const context = canvas.getContext("2d");
+    context.fillStyle = "#fff";
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    bitmap.close();
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.85));
+    if (blob) return new File([blob], "visiting-card.jpg", { type: "image/jpeg" });
+  } catch {
+    /* this browser cannot read the format (e.g. HEIC): upload the original */
+  }
+  return file;
+}
+
+export async function uploadVendorCard(file) {
+  const { url } = await uploadProductMedia(await shrinkPhoto(file), "image");
+  return { url };
+}

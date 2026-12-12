@@ -1,6 +1,8 @@
 "use client";
 
+import Link from "next/link";
 import { use } from "react";
+import { Users } from "lucide-react";
 import { ProductForm } from "@/components/admin/ProductForm";
 import { ProductReviewsManager } from "@/components/admin/ProductReviewsManager";
 import { PageHeader } from "@/components/admin/ui";
@@ -12,6 +14,15 @@ export default function AdminEditProductPage({ params }) {
       <PageHeader
         title="Edit product"
         description="Update stock, price, status, details, and manage ratings & reviews."
+        actions={
+          <Link
+            href={`/admin/products/${id}/vendors`}
+            className="inline-flex h-10 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+          >
+            <Users size={16} aria-hidden="true" />
+            Vendors
+          </Link>
+        }
       />
       <ProductForm productId={id} />
       <ProductReviewsManager productId={id} />
