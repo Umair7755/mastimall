@@ -6,7 +6,7 @@ import { ListingSkeleton } from "@/components/ui/Skeleton";
 import { getCategory, getDepartments, getProducts } from "@/lib/data";
 import { productQuery } from "@/lib/paths";
 import { catalogCoverage, hasPath, listingRobots } from "@/lib/coverage";
-import { listingSeoDescription, listingSeoTitle } from "@/lib/seo";
+import { listingSeoDescription, listingSeoTitle, metaTitle } from "@/lib/seo";
 
 export async function generateStaticParams(context) {
   try {
@@ -30,7 +30,7 @@ export async function generateMetadata({ params }) {
     : `/${department}/${category}`;
   const coverage = await catalogCoverage();
   return {
-    title: listingSeoTitle(data.category.seo, data.category.name),
+    title: metaTitle(listingSeoTitle(data.category.seo, data.category.name)),
     description: listingSeoDescription(data.category.seo, data.category.name),
     alternates: { canonical },
     robots: listingRobots(hasPath(coverage, canonical)),

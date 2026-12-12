@@ -11,7 +11,6 @@ import { MallCustomer } from "./mall/models/MallCustomer.js";
 import { MallSetting } from "./mall/models/Setting.js";
 import { DEFAULT_SALE_BANNER } from "./mall/lib/saleBanner.js";
 import { seedCatalog } from "./mall/seed.js";
-import { ensureDecorCatalog } from "./mall/lib/ensureDecor.js";
 import { Category } from "./mall/models/Category.js";
 import { Product } from "./mall/models/Product.js";
 
@@ -94,10 +93,11 @@ async function ensureAdminAndBanner() {
 
 const db = await connectMongo();
 
+// Seed only a brand-new, empty database. Never re-create catalog data on a normal start:
+// categories or departments the admin deleted or hid must stay that way.
+// (Decor structure for a fresh setup comes from `npm run seed`.)
 if ((await Department.countDocuments()) === 0) {
   await seedCatalog();
-} else {
-  await ensureDecorCatalog();
 }
 await ensureCategoryParents();
 await ensureAdminAndBanner();

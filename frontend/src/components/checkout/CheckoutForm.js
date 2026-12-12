@@ -3,7 +3,8 @@
 import { useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useForm } from "react-hook-form";
+import { Controller, useForm } from "react-hook-form";
+import { SelectMenu } from "@/components/ui/SelectMenu";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { Banknote, Check, Copy, ImagePlus, Loader2, Sparkles, X } from "lucide-react";
@@ -21,6 +22,7 @@ import { formatPkr } from "@/lib/format";
 import { isPkMobile, normalizePhone } from "@/lib/phone";
 import { useCart } from "@/store/cart";
 import { cn } from "@/lib/cn";
+import { scrollToFirstError } from "@/lib/scrollToError";
 
 const MAX_RECEIPT_BYTES = 2.5 * 1024 * 1024;
 const ALLOWED_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
@@ -117,6 +119,7 @@ export function CheckoutForm() {
   const receiptInputId = useId();
   const termsId = useId();
   const fileRef = useRef(null);
+  const formRef = useRef(null);
   const cartReady = useCartReady();
   const items = useCart((state) => state.items);
   const clear = useCart((state) => state.clear);
@@ -138,6 +141,8 @@ export function CheckoutForm() {
 
   const form = useForm({
     resolver: zodResolver(schema),
+    // We scroll to the first error ourselves (centered, clear of the sticky header).
+    shouldFocusError: false,
     defaultValues: {
       name: "",
       phone: "",
@@ -322,6 +327,7 @@ export function CheckoutForm() {
           ? "Please attach your advance payment receipt (JazzCash or EasyPaisa)."
           : "Please attach your JazzCash or EasyPaisa payment receipt."
       );
+      scrollToFirstError(formRef.current);
       return;
     }
     if (advance && values.paymentMethod === "cod") {
@@ -371,6 +377,7 @@ export function CheckoutForm() {
         return;
       }
       setServerError(err.message || "Could not place the order. Please try again.");
+      scrollToFirstError(formRef.current);
     }
   }
 
@@ -386,19 +393,21 @@ export function CheckoutForm() {
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-5 pb-[calc(var(--mobile-chrome-bottom)+1.5rem)] lg:py-7 lg:pb-10">
-      <div className="flex flex-wrap items-end justify-between gap-2">
-        <div>
+      <div className="flex items-start justify-between gap-3 sm:items-end">
+        <div className="min-w-0 flex-1">
           <h1 className="font-display text-[28px] font-semibold tracking-tight lg:text-[34px]">Checkout</h1>
           <p className="mt-0.5 text-sm text-ink-muted">Pay some now &amp; save — or pay the rider later.</p>
         </div>
         {quote ? (
-          <p className="rounded-full bg-brand-soft px-3 py-1 text-sm font-semibold text-brand">
+          <p className="mt-1.5 shrink-0 whitespace-nowrap rounded-full bg-brand-soft px-3 py-1 text-sm font-semibold text-brand sm:mt-0">
             {formatPkr(quote.total)}
           </p>
         ) : null}
       </div>
 
-      <form onSubmit={handleSubmit(onSubmit)} className="mt-4 grid gap-4 lg:grid-cols-[minmax(0,1fr)_300px] lg:items-start">
+      <form
+        ref={formRef}
+        onSubmit={handleSubmit(onSubmit, () => scrollToFirstError(formRef.current))} className="mt-4 grid gap-4 lg:grid-cols-[minmax(0,1fr)_300px] lg:items-start">
         <div className="min-w-0 space-y-4">
           <div className="rounded-2xl border border-line/70 bg-white p-3.5 shadow-soft sm:p-4">
             <div className="grid gap-3 sm:grid-cols-2">
@@ -409,26 +418,23 @@ export function CheckoutForm() {
                 <Input className="h-11" inputMode="tel" autoComplete="tel" {...register("phone")} />
               </Field>
               <Field compact label="City" error={formState.errors.city?.message}>
-                <div className="relative">
-                  <select
-                    className="h-11 w-full appearance-none rounded-field border-2 border-line bg-surface px-4 pr-10 text-base text-ink focus:border-brand"
-                    autoComplete="address-level2"
-                    {...register("city")}
-                  >
-                    <option value="">Select city</option>
-                    {cities.map((item) => (
-                      <option key={item} value={item}>
-                        {item}
-                      </option>
-                    ))}
-                  </select>
-                  <span
-                    aria-hidden="true"
-                    className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-ink-muted"
-                  >
-                    ▾
-                  </span>
-                </div>
+                <Controller
+                  name="city"
+                  control={form.control}
+                  render={({ field, fieldState }) => (
+                    <SelectMenu
+                      ref={field.ref}
+                      name={field.name}
+                      value={field.value}
+                      onChange={field.onChange}
+                      onBlur={field.onBlur}
+                      invalid={Boolean(fieldState.error)}
+                      placeholder="Select city"
+                      // A saved city that is no longer in the list still shows (and stays selected).
+                      options={field.value && !cities.includes(field.value) ? [field.value, ...cities] : cities}
+                    />
+                  )}
+                />
               </Field>
             </div>
             <div className="mt-3 rounded-xl border border-dashed border-brand/25 bg-brand-soft/40 p-3">
@@ -701,7 +707,11 @@ export function CheckoutForm() {
                     )}
                   </div>
                 </div>
-                {receiptError ? <p className="mt-2 text-xs text-danger">{receiptError}</p> : null}
+                {receiptError ? (
+                  <p role="alert" className="mt-2 text-xs text-danger">
+                    {receiptError}
+                  </p>
+                ) : null}
               </div>
             ) : (
               <p className="mt-3 rounded-lg bg-teal-50 px-3 py-2 text-xs text-teal-800">
@@ -784,7 +794,11 @@ export function CheckoutForm() {
               {problem}
             </p>
           ))}
-          {serverError ? <p className="mt-2 text-sm text-danger">{serverError}</p> : null}
+          {serverError ? (
+            <p role="alert" className="mt-2 text-sm text-danger">
+              {serverError}
+            </p>
+          ) : null}
 
           {missingReceipt ? (
             <p className="mt-2 text-xs font-semibold text-amber-700">

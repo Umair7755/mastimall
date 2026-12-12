@@ -499,19 +499,41 @@ mall.get(
     if (!product) throw new HttpError(404, 'Product not found');
 
     const relatedScope = product.categoryParent?._id || product.categoryParent || product.category._id || product.category;
-    const [related, reviews] = await Promise.all([
-      Product.find({
-        _id: { $ne: product._id },
-        $or: [{ categoryParent: relatedScope }, { category: relatedScope }],
-        status: 'active',
-      })
-        .sort({ isFeatured: -1, createdAt: -1 })
-        .limit(8)
+    const tags = (product.tags || []).filter(Boolean);
+    const relatedPopulate = (query) =>
+      query
         .populate('department', 'name slug themeKey')
         .populate('category', 'name slug color emoji')
-        .populate('categoryParent', 'name slug color emoji'),
+        .populate('categoryParent', 'name slug color emoji');
+    const [tagMatches, categoryMatches, reviews] = await Promise.all([
+      // Products sharing a tag come first ("You may also like").
+      tags.length
+        ? relatedPopulate(
+            Product.find({ _id: { $ne: product._id }, status: 'active', tags: { $in: tags } })
+              .sort({ isFeatured: -1, createdAt: -1 })
+              .limit(8)
+          )
+        : [],
+      relatedPopulate(
+        Product.find({
+          _id: { $ne: product._id },
+          $or: [{ categoryParent: relatedScope }, { category: relatedScope }],
+          status: 'active',
+        })
+          .sort({ isFeatured: -1, createdAt: -1 })
+          .limit(8)
+      ),
       Review.find({ product: product._id }).sort({ createdAt: -1 }).limit(40),
     ]);
+    const seen = new Set();
+    const related = [...tagMatches, ...categoryMatches]
+      .filter((item) => {
+        const id = String(item._id);
+        if (seen.has(id)) return false;
+        seen.add(id);
+        return true;
+      })
+      .slice(0, 8);
 
     let otherReviews = [];
     if (!reviews.length) {
@@ -600,7 +622,7 @@ mall.get(
     const q = String(req.query.q || '').trim();
     if (q.length < 2) return res.json({ items: [] });
     const pattern = new RegExp(escapeRegex(q), 'i');
-    const items = await Product.find({ status: 'active', title: pattern })
+    const items = await Product.find({ status: 'active', $or: [{ title: pattern }, { tags: pattern }, { brand: pattern }] })
       .sort({ isFeatured: -1, ratingAvg: -1 })
       .limit(6)
       .populate('department', 'name slug themeKey')
@@ -1044,6 +1066,15 @@ mall.post(
       orderId: order._id,
     });
 
+    // Guest checkout counts as sign-up: their details are saved for the next order.
+    if (!req.mallUserId) {
+      try {
+        await attachGuestOrderToAccount(res, order, { name: req.body.customer.name, phone, email });
+      } catch (error) {
+        console.error('[masti-mall] could not attach order to an account', error);
+      }
+    }
+
     res.status(201).json({ orderNumber: order.orderNumber, order: presentOrder(order) });
   })
 );
@@ -1067,7 +1098,33 @@ function publicCustomer(customer) {
     email: customer.email,
     phone: customer.phone,
     role: customer.role,
+    hasPassword: Boolean(customer.passwordHash),
   };
+}
+
+/**
+ * After a guest order:
+ * - new phone → create a password-less account, link the order, and sign this device in,
+ *   so the next checkout fills itself. The shopper can set a password from Account.
+ * - phone already has an account → only link the order to it. We never sign someone in
+ *   just because they typed a phone number.
+ */
+async function attachGuestOrderToAccount(res, order, { name, phone, email }) {
+  const existing = await MallCustomer.findOne({ phone }).sort({ createdAt: -1 });
+  if (existing) {
+    await MallOrder.updateOne({ _id: order._id, user: null }, { $set: { user: existing._id } });
+    return;
+  }
+  const emailFree = email ? !(await MallCustomer.exists({ email })) : false;
+  const customer = await MallCustomer.create({
+    name: String(name || '').trim(),
+    phone,
+    ...(emailFree ? { email } : {}),
+    role: 'customer',
+    source: 'order',
+  });
+  await MallOrder.updateOne({ _id: order._id }, { $set: { user: customer._id } });
+  setMallCookie(res, signMallToken(customer));
 }
 
 mall.post(
@@ -1086,24 +1143,35 @@ mall.post(
       phone,
       email,
     });
-    const [emailTaken, phoneTaken] = await Promise.all([
-      MallCustomer.exists({ email }),
-      MallCustomer.exists({ phone }),
+    const [byEmail, byPhone] = await Promise.all([
+      MallCustomer.findOne({ email }).select('_id passwordHash'),
+      MallCustomer.find({ phone }).select('_id passwordHash').sort({ createdAt: -1 }),
     ]);
-    if (emailTaken) {
-      throw new HttpError(409, 'An account with this email already exists. Please log in instead.', 'EMAIL_TAKEN');
+    // An account made at checkout has no password yet: signing up with its phone completes it.
+    const unclaimed = byPhone.length && byPhone.every((item) => !item.passwordHash) ? byPhone[0] : null;
+    if (byEmail && (!unclaimed || String(byEmail._id) !== String(unclaimed._id))) {
+      throw new HttpError(409, 'Email already registered.', 'EMAIL_TAKEN');
     }
-    if (phoneTaken) {
-      throw new HttpError(409, 'An account with this phone number already exists. Please log in instead.', 'PHONE_TAKEN');
+    if (byPhone.length && !unclaimed) {
+      throw new HttpError(409, 'Phone number already registered.', 'PHONE_TAKEN');
     }
     const passwordHash = await bcrypt.hash(req.body.password, 10);
-    const customer = await MallCustomer.create({
-      name: req.body.name,
-      email,
-      phone,
-      passwordHash,
-      role: 'customer',
-    });
+    let customer;
+    if (unclaimed) {
+      customer = await MallCustomer.findById(unclaimed._id);
+      customer.name = String(req.body.name).trim();
+      customer.email = email;
+      customer.passwordHash = passwordHash;
+      await customer.save();
+    } else {
+      customer = await MallCustomer.create({
+        name: req.body.name,
+        email,
+        phone,
+        passwordHash,
+        role: 'customer',
+      });
+    }
     const token = signMallToken(customer);
     setMallCookie(res, token);
     res.status(201).json({ customer: publicCustomer(customer) });
@@ -1133,9 +1201,17 @@ mall.post(
         'ACCOUNT_NOT_FOUND'
       );
     }
+    if (candidates.every((candidate) => !candidate.passwordHash)) {
+      throw new HttpError(
+        401,
+        'No password set yet for this account. Tap "Create account" with the same phone number to set one.',
+        'NO_PASSWORD'
+      );
+    }
     let customer = null;
     for (const candidate of candidates) {
-      if (await bcrypt.compare(req.body.password, candidate.passwordHash || '')) {
+      if (!candidate.passwordHash) continue;
+      if (await bcrypt.compare(req.body.password, candidate.passwordHash)) {
         customer = candidate;
         break;
       }
@@ -1195,10 +1271,29 @@ mall.patch(
     const phone = normalizePhone(req.body.phone);
     if (!isPkMobile(phone)) throw new HttpError(400, 'Phone number should look like 03XX-XXXXXXX.');
     if (phone !== customer.phone && (await MallCustomer.exists({ phone, _id: { $ne: customer._id } }))) {
-      throw new HttpError(409, 'Another account already uses this phone number.', 'PHONE_TAKEN');
+      throw new HttpError(409, 'Phone number already registered.', 'PHONE_TAKEN');
     }
     customer.name = String(req.body.name).trim();
     customer.phone = phone;
+    await customer.save();
+    res.json({ customer: publicCustomer(customer) });
+  })
+);
+
+/** First password for an account made at checkout (signed in on the device that ordered). */
+mall.post(
+  '/auth/password',
+  requireMallAuth,
+  writeLimit,
+  asyncHandler(async (req, res) => {
+    const password = String(req.body?.password || '');
+    if (password.length < 8 || password.length > 80) {
+      throw new HttpError(400, 'Use at least 8 characters.', 'WEAK_PASSWORD');
+    }
+    const customer = await MallCustomer.findById(req.mallUserId);
+    if (!customer) throw new HttpError(401, 'Not authenticated');
+    if (customer.passwordHash) throw new HttpError(400, 'Your account already has a password.', 'HAS_PASSWORD');
+    customer.passwordHash = await bcrypt.hash(password, 10);
     await customer.save();
     res.json({ customer: publicCustomer(customer) });
   })

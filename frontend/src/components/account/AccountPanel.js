@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight, History, LogOut, Package, Save, UserRound } from "lucide-react";
 import { Button, ButtonLink } from "@/components/ui/Button";
@@ -10,6 +10,7 @@ import { apiFetch } from "@/lib/browser";
 import { formatPkr } from "@/lib/format";
 import { isPkMobile, normalizePhone } from "@/lib/phone";
 import { cn } from "@/lib/cn";
+import { scrollToFirstError } from "@/lib/scrollToError";
 
 const ORDER_PAGE_SIZE = 4;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -19,6 +20,7 @@ const AUTH_ERROR_FIELDS = {
   EMAIL_TAKEN: "email",
   PHONE_TAKEN: "phone",
   ACCOUNT_NOT_FOUND: "identifier",
+  NO_PASSWORD: "identifier",
   BAD_IDENTIFIER: "identifier",
   WRONG_PASSWORD: "password",
 };
@@ -42,6 +44,10 @@ export function AccountPanel() {
   const [fieldErrors, setFieldErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
   const [errorCode, setErrorCode] = useState("");
+  const authFormRef = useRef(null);
+  const [newPassword, setNewPassword] = useState("");
+  const [passwordMsg, setPasswordMsg] = useState("");
+  const [passwordError, setPasswordError] = useState("");
   const [profile, setProfile] = useState({ name: "", phone: "" });
 
   const orderPages = Math.max(1, Math.ceil(orders.length / ORDER_PAGE_SIZE));
@@ -152,7 +158,10 @@ export function AccountPanel() {
     setErrorCode("");
     const errors = validateForm();
     setFieldErrors(errors);
-    if (Object.values(errors).some(Boolean)) return;
+    if (Object.values(errors).some(Boolean)) {
+      scrollToFirstError(authFormRef.current);
+      return;
+    }
     setSubmitting(true);
     try {
       if (mode === "login") {
@@ -181,6 +190,7 @@ export function AccountPanel() {
       const field = AUTH_ERROR_FIELDS[err.code];
       if (field) setFieldErrors({ [field]: err.message });
       else setError(err.message);
+      scrollToFirstError(authFormRef.current);
       setErrorCode(err.code || "");
     } finally {
       setSubmitting(false);
@@ -214,6 +224,29 @@ export function AccountPanel() {
     }
   }
 
+  async function setPassword(event) {
+    event.preventDefault();
+    setPasswordMsg("");
+    if (newPassword.length < 8) {
+      setPasswordError("Use at least 8 characters.");
+      return;
+    }
+    setSaving(true);
+    try {
+      const data = await apiFetch("/auth/password", {
+        method: "POST",
+        body: JSON.stringify({ password: newPassword }),
+      });
+      setCustomer(data.customer);
+      setNewPassword("");
+      setPasswordMsg("Password saved. You can now log in with your phone or email.");
+    } catch (err) {
+      setPasswordError(err.message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
   async function logout() {
     await apiFetch("/auth/logout", { method: "POST" });
     setCustomer(null);
@@ -231,6 +264,7 @@ export function AccountPanel() {
           Log in to see order history, update your details, and keep your wishlist.
         </p>
         <form
+          ref={authFormRef}
           onSubmit={onSubmit}
           noValidate
           className="mt-5 grid gap-3 rounded-2xl border border-line/70 bg-white p-4 shadow-soft sm:p-5"
@@ -324,15 +358,7 @@ export function AccountPanel() {
           )}
 
           {error ? <p className="text-sm text-danger">{error}</p> : null}
-          {errorCode === "EMAIL_TAKEN" || errorCode === "PHONE_TAKEN" ? (
-            <p className="text-sm text-ink-muted">
-              Already have an account?{" "}
-              <button type="button" className="font-semibold text-brand underline" onClick={() => switchMode("login")}>
-                Log in instead
-              </button>
-            </p>
-          ) : null}
-          {errorCode === "ACCOUNT_NOT_FOUND" ? (
+          {errorCode === "ACCOUNT_NOT_FOUND" || errorCode === "NO_PASSWORD" ? (
             <p className="text-sm text-ink-muted">
               New to Masti Mall?{" "}
               <button type="button" className="font-semibold text-brand underline" onClick={() => switchMode("register")}>
@@ -384,7 +410,6 @@ export function AccountPanel() {
           <form onSubmit={saveProfile} className="grid gap-2.5">
             <Field label="Name">
               <Input
-                className="h-12"
                 value={profile.name}
                 onChange={(e) => setProfile((current) => ({ ...current, name: e.target.value }))}
                 required
@@ -392,7 +417,6 @@ export function AccountPanel() {
             </Field>
             <Field label="Phone" hint="03XX-XXXXXXX">
               <Input
-                className="h-12"
                 value={profile.phone}
                 onChange={(e) => setProfile((current) => ({ ...current, phone: e.target.value }))}
                 inputMode="tel"
@@ -408,6 +432,34 @@ export function AccountPanel() {
               {error ? <p className="text-xs text-danger">{error}</p> : null}
             </div>
           </form>
+
+          {customer.hasPassword === false ? (
+            <form onSubmit={setPassword} noValidate className="mt-4 grid gap-2.5 rounded-xl border border-dashed border-brand/30 bg-brand-soft/40 p-3">
+              <div>
+                <p className="font-display text-sm font-semibold text-ink">Set a password</p>
+                <p className="text-xs text-ink-muted">
+                  Your account was made when you placed your order. Add a password to log in on other phones too.
+                </p>
+              </div>
+              <Field label="New password" hint="At least 8 characters." error={passwordError}>
+                <Input
+                  type="password"
+                  autoComplete="new-password"
+                  value={newPassword}
+                  onChange={(e) => {
+                    setNewPassword(e.target.value);
+                    setPasswordError("");
+                  }}
+                />
+              </Field>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button type="submit" disabled={saving} className="h-10 px-3 text-sm">
+                  Save password
+                </Button>
+                {passwordMsg ? <p className="text-xs font-semibold text-emerald-600">{passwordMsg}</p> : null}
+              </div>
+            </form>
+          ) : null}
         </section>
 
         <section className="rounded-2xl border border-line/70 bg-white p-3.5 shadow-soft sm:p-4">

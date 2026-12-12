@@ -24,7 +24,8 @@ const productSchema = new Schema(
     audience: [{ type: String, enum: ['baby', 'boys', 'girls', 'unisex'] }],
     ageBands: [{ type: String, enum: ['0-1', '1-3', '3-6', '6-12', '12-plus'] }],
     brand: String,
-    tags: [String],
+    /** Search keywords, e.g. "remote control truck", "gift for kids". Never shown as a list to shoppers. */
+    tags: [{ type: String, lowercase: true, trim: true }],
     attributes: { type: Map, of: String },
     weightGrams: Number,
     fragile: { type: Boolean, default: false },

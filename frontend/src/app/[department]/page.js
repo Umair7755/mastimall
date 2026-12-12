@@ -4,7 +4,7 @@ import { DepartmentHome } from "@/components/home/DepartmentHome";
 import { ListingSkeleton } from "@/components/ui/Skeleton";
 import { getDepartment, getDepartments, getProducts } from "@/lib/data";
 import { catalogCoverage, hasPath, listingRobots } from "@/lib/coverage";
-import { listingSeoDescription, listingSeoTitle } from "@/lib/seo";
+import { listingSeoDescription, listingSeoTitle, metaTitle } from "@/lib/seo";
 
 export async function generateStaticParams() {
   try {
@@ -22,7 +22,7 @@ export async function generateMetadata({ params }) {
   if (!data?.department) return { title: "Shop" };
   const coverage = await catalogCoverage();
   return {
-    title: listingSeoTitle(data.department.seo, data.department.name),
+    title: metaTitle(listingSeoTitle(data.department.seo, data.department.name)),
     description: listingSeoDescription(data.department.seo, data.department.name),
     alternates: { canonical: `/${slug}` },
     robots: listingRobots(hasPath(coverage, `/${slug}`)),

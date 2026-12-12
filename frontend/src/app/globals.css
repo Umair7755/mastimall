@@ -576,3 +576,86 @@ button:disabled,
   animation: order-step-pulse 1.6s ease-in-out infinite;
 }
 
+
+/* ---------- Floating-label fields (components/ui/Input.js) ---------- */
+.mm-field {
+  display: block;
+  min-width: 0;
+}
+.mm-field-box {
+  position: relative;
+  display: block;
+}
+.mm-field-label {
+  position: absolute;
+  left: 0.7rem;
+  top: 50%;
+  transform: translateY(-50%);
+  max-width: calc(100% - 2.5rem);
+  overflow: hidden;
+  padding: 0 0.3rem;
+  border-radius: 4px;
+  /* Top half clear, bottom half white: hides the border line where the label sits on it. */
+  background: linear-gradient(to bottom, transparent 44%, var(--color-surface) 44%);
+  color: var(--color-ink-muted);
+  font-size: 0.95rem;
+  line-height: 1.15;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  pointer-events: none;
+  transition:
+    top 0.16s ease,
+    font-size 0.16s ease,
+    color 0.16s ease;
+}
+.mm-field:has(textarea) .mm-field-label {
+  top: 1.45rem;
+}
+/* Floated onto the border: focused, filled, autofilled, or a select (always shows its text). */
+.mm-field:focus-within .mm-field-label,
+.mm-field:has(input:not(:placeholder-shown)) .mm-field-label,
+.mm-field:has(textarea:not(:placeholder-shown)) .mm-field-label,
+.mm-field:has(select) .mm-field-label,
+.mm-field:has([data-filled="true"]) .mm-field-label {
+  top: 0;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+/* Separate rule: a browser that does not know :autofill would drop the whole list above. */
+.mm-field:has(input:-webkit-autofill) .mm-field-label {
+  top: 0;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+.mm-field:focus-within .mm-field-label {
+  color: var(--color-brand);
+}
+.mm-field :is(input, textarea, select) {
+  border-radius: 0.75rem;
+}
+/* Real placeholders (e.g. 03XX-XXXXXXX) only show once the label has moved out of the way. */
+.mm-field :is(input, textarea)::placeholder {
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+.mm-field:focus-within :is(input, textarea)::placeholder {
+  opacity: 1;
+}
+.mm-field[data-invalid] :is(input, textarea, select) {
+  border-color: var(--color-danger);
+}
+.mm-field[data-invalid] .mm-field-label {
+  color: var(--color-danger);
+}
+.mm-field-msg {
+  display: block;
+  margin-top: 0.3rem;
+  padding: 0 0.25rem;
+  color: var(--color-ink-muted);
+  font-size: 0.75rem;
+  line-height: 1.35;
+}
+.mm-field-error {
+  color: var(--color-danger);
+  font-weight: 600;
+}

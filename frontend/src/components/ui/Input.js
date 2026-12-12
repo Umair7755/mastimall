@@ -1,25 +1,36 @@
 import { cn } from "@/lib/cn";
 
-export function Field({ label, hint, error, children, compact = false }) {
+/**
+ * Outlined field with a floating label (Material style).
+ * The label sits inside the box like a placeholder; on focus, or once there is a value,
+ * it shrinks onto the top border. Styles live in globals.css (.mm-field).
+ * `compact` is kept for older callers: every field is now the compact size.
+ */
+export function Field({ label, hint, error, children, className }) {
   return (
-    <label className="block">
-      <span className={cn("block font-display text-ink", compact ? "mb-1 text-sm font-semibold" : "mb-2 text-lg")}>
-        {label}
-      </span>
-      {children}
-      {error ? <span className={cn("block text-danger", compact ? "mt-1 text-xs" : "mt-2 text-sm")}>{error}</span> : null}
-      {!error && hint ? (
-        <span className={cn("block text-ink-muted", compact ? "mt-1 text-xs" : "mt-2 text-sm")}>{hint}</span>
+    <div className={cn("mm-field", className)} data-invalid={error ? "true" : undefined}>
+      <label className="mm-field-box">
+        {children}
+        <span className="mm-field-label">{label}</span>
+      </label>
+      {error ? (
+        <span className="mm-field-msg mm-field-error" role="alert">
+          {error}
+        </span>
+      ) : hint ? (
+        <span className="mm-field-msg">{hint}</span>
       ) : null}
-    </label>
+    </div>
   );
 }
 
-export function Input({ className, ...props }) {
+// A single space keeps :placeholder-shown working, which is what floats the label.
+export function Input({ className, placeholder = " ", ...props }) {
   return (
     <input
+      placeholder={placeholder}
       className={cn(
-        "h-14 w-full rounded-field border-2 border-line bg-surface px-4 text-base text-ink focus:border-brand",
+        "h-11 w-full rounded-xl border-2 border-line bg-surface px-3.5 pt-0.5 text-base text-ink outline-none transition-colors focus:border-brand sm:h-12",
         className
       )}
       {...props}
@@ -27,11 +38,12 @@ export function Input({ className, ...props }) {
   );
 }
 
-export function TextArea({ className, ...props }) {
+export function TextArea({ className, placeholder = " ", ...props }) {
   return (
     <textarea
+      placeholder={placeholder}
       className={cn(
-        "min-h-28 w-full rounded-field border-2 border-line bg-surface px-4 py-3 text-base text-ink focus:border-brand",
+        "min-h-24 w-full rounded-xl border-2 border-line bg-surface px-3.5 py-3 text-base text-ink outline-none transition-colors focus:border-brand",
         className
       )}
       {...props}

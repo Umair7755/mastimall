@@ -281,13 +281,9 @@ export function Header({ nav = [], departments = [] }) {
               </Link>
             ) : null}
             <HeaderAction href="/wishlist" icon={Heart} label="Wishlist" tone="love" compactOnMobile />
-            <div className="hidden lg:block">
-              <HeaderAction
-                href="/account"
-                icon={UserRound}
-                label={welcomeName ? "Account" : "Account"}
-              />
-            </div>
+            {/* Icon-only on phones (beside Wishlist), icon + text from tablet up. */}
+            <HeaderAction href="/account" icon={UserRound} label="Account" compactOnMobile />
+
             <HeaderAction
               id="cart-target"
               icon={ShoppingBag}

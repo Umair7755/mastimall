@@ -33,6 +33,20 @@ export function productSeoDescription(product) {
   return clip([lead, body, tail].filter(Boolean).join(" "), 160);
 }
 
+const BRAND_RE = /masti\s*mall/i;
+
+/** Full title with the store name exactly once ("… | Masti Mall Pakistan" is kept as written). */
+export function brandedTitle(title) {
+  const text = String(title || "").trim();
+  return BRAND_RE.test(text) ? text : `${text} · Masti Mall`;
+}
+
+/** Next.js metadata title: skip the "· Masti Mall" template when the title already names the store. */
+export function metaTitle(title) {
+  const text = String(title || "").trim();
+  return BRAND_RE.test(text) ? { absolute: text } : text;
+}
+
 /** Listing page title shoppers search for, e.g. "Remote Control Toys Online in Pakistan". */
 export function listingSeoTitle(seo, name) {
   if (seo?.title) return seo.title;

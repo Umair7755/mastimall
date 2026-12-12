@@ -1590,6 +1590,32 @@ admin.post(
   })
 );
 
+/**
+ * Save a new order for sibling categories (drag and drop in admin).
+ * Body: { ids: [...] } — every id must share the same department and parent.
+ */
+admin.post(
+  '/admin/categories/reorder',
+  requireMallAdmin,
+  asyncHandler(async (req, res) => {
+    const ids = Array.isArray(req.body?.ids) ? req.body.ids.map(String) : [];
+    if (!ids.length || ids.length > 500 || new Set(ids).size !== ids.length) {
+      throw new HttpError(400, 'Send the category ids in their new order.');
+    }
+    const found = await Category.find({ _id: { $in: ids } }).select('_id department parent');
+    if (found.length !== ids.length) throw new HttpError(400, 'Some categories were not found. Reload and try again.');
+    const groupKey = (item) => `${item.department}:${item.parent || ''}`;
+    if (new Set(found.map(groupKey)).size !== 1) {
+      throw new HttpError(400, 'Only categories in the same department and level can be reordered together.');
+    }
+    await Category.bulkWrite(
+      ids.map((id, index) => ({ updateOne: { filter: { _id: id }, update: { $set: { order: (index + 1) * 10 } } } }))
+    );
+    pingRevalidate(['departments', 'home', 'products']);
+    res.json({ ok: true, order: ids.map((id, index) => ({ id, order: (index + 1) * 10 })) });
+  })
+);
+
 admin.get(
   '/admin/categories',
   requireMallAdmin,
@@ -1631,6 +1657,15 @@ admin.post(
     }
     const clash = await Category.findOne({ department: department._id, slug }).select('_id');
     if (clash) throw new HttpError(400, 'A category with this slug already exists in the department.');
+    // No order sent (admin sets it by drag and drop): place the new category last among its siblings.
+    let order = req.body.order;
+    if (order == null) {
+      const last = await Category.findOne({ department: department._id, parent: parent?._id || null })
+        .sort({ order: -1 })
+        .select('order')
+        .lean();
+      order = (last?.order || 0) + 10;
+    }
     const category = await Category.create({
       name: req.body.name,
       slug,
@@ -1639,7 +1674,7 @@ admin.post(
       emoji: req.body.emoji || '',
       image: req.body.image,
       color: req.body.color,
-      order: req.body.order ?? 0,
+      order,
       active: req.body.active !== false,
       filters: req.body.filters,
       seo: req.body.seo,

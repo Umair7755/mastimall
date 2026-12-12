@@ -15,8 +15,10 @@ import { productPath, productQuery } from "@/lib/paths";
 import { catalogCoverage, hasPath, listingRobots } from "@/lib/coverage";
 import {
   absoluteUrl,
+  brandedTitle,
   listingSeoDescription,
   listingSeoTitle,
+  metaTitle,
   productSeoDescription,
   productSeoTitle,
 } from "@/lib/seo";
@@ -48,7 +50,7 @@ export async function generateMetadata({ params }) {
     const canonical = `/${department}/${category}/${slug}`;
     const coverage = await catalogCoverage();
     return {
-      title: listingSeoTitle(subcategory.category.seo, subcategory.category.name),
+      title: metaTitle(listingSeoTitle(subcategory.category.seo, subcategory.category.name)),
       description: listingSeoDescription(subcategory.category.seo, subcategory.category.name),
       alternates: { canonical },
       robots: listingRobots(hasPath(coverage, canonical)),
@@ -66,7 +68,7 @@ export async function generateMetadata({ params }) {
     .slice(0, 4)
     .map((image) => ({ url: absoluteUrl(image.url), alt: image.alt || product.title }));
   return {
-    title,
+    title: metaTitle(title),
     description,
     keywords: [product.title, product.brand, product.category?.name, ...(product.tags || [])].filter(Boolean),
     alternates: { canonical },
@@ -75,13 +77,13 @@ export async function generateMetadata({ params }) {
       siteName: "Masti Mall",
       locale: "en_PK",
       url: canonical,
-      title: `${title} · Masti Mall`,
+      title: brandedTitle(title),
       description,
       images,
     },
     twitter: {
       card: images.length ? "summary_large_image" : "summary",
-      title: `${title} · Masti Mall`,
+      title: brandedTitle(title),
       description,
       images: images.map((image) => image.url),
     },

@@ -34,7 +34,31 @@ function emptyForm() {
     fragile: false,
     images: [],
     videos: [],
+    tags: "",
+    seoTitle: "",
+    seoDescription: "",
   };
+}
+
+/** "Remote Control Truck, gift for kids ,, " → ["remote control truck", "gift for kids"] */
+function parseTags(text) {
+  const seen = new Set();
+  return String(text || "")
+    .split(/[,\n]/)
+    .map((tag) => tag.trim().toLowerCase().replace(/\s+/g, " "))
+    .filter((tag) => tag && tag.length <= 60 && !seen.has(tag) && seen.add(tag))
+    .slice(0, 30);
+}
+
+function CharCount({ value, ideal }) {
+  const length = String(value || "").length;
+  const over = length > ideal;
+  return (
+    <span className={over ? "font-semibold text-amber-600" : "text-slate-400"}>
+      {length}/{ideal}
+      {over ? " · Google may cut this off" : ""}
+    </span>
+  );
 }
 
 export function ProductForm({ productId = null }) {
@@ -97,6 +121,9 @@ export function ProductForm({ productId = null }) {
           fragile: !!product.fragile,
           images: product.images || [],
           videos: product.videos || [],
+          tags: (product.tags || []).join(", "),
+          seoTitle: product.seo?.title || "",
+          seoDescription: product.seo?.description || "",
         });
         setSlugTouched(true);
       })
@@ -168,6 +195,8 @@ export function ProductForm({ productId = null }) {
         ? form.images.map((item) => ({ url: item.url, alt: item.alt || form.title }))
         : [{ url: `/art/${form.slug || "product"}.svg`, alt: form.title }],
       videos: (form.videos || []).map((item) => ({ url: item.url, alt: item.alt || form.title })),
+      tags: parseTags(form.tags),
+      seo: { title: form.seoTitle.trim(), description: form.seoDescription.trim() },
     };
 
     try {
@@ -280,6 +309,56 @@ export function ProductForm({ productId = null }) {
         />
         <AdminField label="Description" className="md:col-span-2">
           <AdminTextarea value={form.description} onChange={(e) => setField("description", e.target.value)} rows={4} />
+        </AdminField>
+      </Card>
+
+      <Card className="grid gap-4 p-4">
+        <div>
+          <p className="text-sm font-semibold text-slate-900">Google &amp; search</p>
+          <p className="text-xs text-slate-500">
+            Shoppers never see these as a list. They decide the Google title and snippet, and help store search and
+            &ldquo;Related toys&rdquo;. Leave SEO fields empty to build them from the title and price automatically.
+          </p>
+        </div>
+        <AdminField label="SEO title">
+          <AdminInput
+            value={form.seoTitle}
+            onChange={(e) => setField("seoTitle", e.target.value)}
+            placeholder="5-in-1 Smart Remote Control Mini Bus for Kids | Masti Mall Pakistan"
+            maxLength={120}
+          />
+          <p className="mt-1 text-[11px]">
+            <CharCount value={form.seoTitle} ideal={60} />
+          </p>
+        </AdminField>
+        <AdminField label="SEO description">
+          <AdminTextarea
+            value={form.seoDescription}
+            onChange={(e) => setField("seoDescription", e.target.value)}
+            rows={2}
+            maxLength={300}
+            placeholder="Buy the 5-in-1 smart RC mini bus online in Pakistan. Line-follow mode, USB charging. Cash on delivery."
+          />
+          <p className="mt-1 text-[11px]">
+            <CharCount value={form.seoDescription} ideal={160} />
+          </p>
+        </AdminField>
+        <AdminField label="Tags (comma separated)">
+          <AdminTextarea
+            value={form.tags}
+            onChange={(e) => setField("tags", e.target.value)}
+            rows={2}
+            placeholder="remote control bus, self-driving toy car, line follow car, smart RC car, gift for kids"
+          />
+          {parseTags(form.tags).length ? (
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {parseTags(form.tags).map((tag) => (
+                <span key={tag} className="rounded-full bg-indigo-50 px-2 py-0.5 text-[11px] font-semibold text-indigo-700">
+                  {tag}
+                </span>
+              ))}
+            </div>
+          ) : null}
         </AdminField>
       </Card>
 

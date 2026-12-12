@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { adminFetch, adminMutate, slugify } from "@/lib/admin";
+import { SortableList } from "@/components/admin/SortableList";
 import {
   AdminButton,
   AdminField,
@@ -22,7 +23,6 @@ const EMPTY = {
   parentId: "",
   emoji: "",
   color: "#EEF0FF",
-  order: "0",
   active: true,
 };
 
@@ -72,6 +72,41 @@ export default function AdminCategoriesPage() {
     }));
   }, [categories]);
 
+  /** Top-level categories grouped by department: drag and drop only reorders within one group. */
+  const groups = useMemo(() => {
+    const known = departments.map((dept) => ({
+      id: dept.id,
+      name: dept.name,
+      items: tree.filter((item) => item.departmentId === dept.id),
+    }));
+    const knownIds = new Set(departments.map((dept) => dept.id));
+    const orphans = tree.filter((item) => !knownIds.has(item.departmentId));
+    if (orphans.length) known.push({ id: "other", name: "Other", items: orphans });
+    return known.filter((group) => group.items.length);
+  }, [departments, tree]);
+
+  const [savingOrder, setSavingOrder] = useState(false);
+
+  async function saveOrder(ids) {
+    const position = new Map(ids.map((id, index) => [id, (index + 1) * 10]));
+    const previous = categories;
+    setCategories((list) => list.map((item) => (position.has(item.id) ? { ...item, order: position.get(item.id) } : item)));
+    setSavingOrder(true);
+    setError("");
+    try {
+      await adminMutate(
+        "/admin/categories/reorder",
+        { method: "POST", body: JSON.stringify({ ids }) },
+        ["departments", "products", "home"]
+      );
+    } catch (err) {
+      setCategories(previous);
+      setError(err.message || "Could not save the new order.");
+    } finally {
+      setSavingOrder(false);
+    }
+  }
+
   function resetForm() {
     setForm(EMPTY);
     setEditingId(null);
@@ -89,7 +124,6 @@ export default function AdminCategoriesPage() {
       parentId: item.parentId || "",
       emoji: item.emoji || "",
       color: item.color || "#EEF0FF",
-      order: String(item.order ?? 0),
       active: item.active !== false,
     });
     setSlugTouched(true);
@@ -119,7 +153,6 @@ export default function AdminCategoriesPage() {
       parentId: form.parentId || null,
       emoji: form.emoji || "",
       color: form.color || "#EEF0FF",
-      order: Number(form.order) || 0,
       active: !!form.active,
     };
     try {
@@ -244,14 +277,9 @@ export default function AdminCategoriesPage() {
                 </div>
               ) : null}
             </AdminField>
-            <div className="grid grid-cols-2 gap-3">
-              <AdminField label="Color">
-                <AdminInput type="color" value={form.color} onChange={(e) => setField("color", e.target.value)} />
-              </AdminField>
-              <AdminField label="Order">
-                <AdminInput type="number" value={form.order} onChange={(e) => setField("order", e.target.value)} />
-              </AdminField>
-            </div>
+            <AdminField label="Color">
+              <AdminInput type="color" value={form.color} onChange={(e) => setField("color", e.target.value)} />
+            </AdminField>
             <label className="inline-flex items-center gap-2 text-sm text-slate-700">
               <input type="checkbox" checked={form.active} onChange={(e) => setField("active", e.target.checked)} />
               Active on store
@@ -266,14 +294,28 @@ export default function AdminCategoriesPage() {
         <Card className="overflow-hidden">
           <div className="border-b border-slate-100 px-4 py-3">
             <p className="text-sm font-semibold text-slate-900">Category tree</p>
-            <p className="text-xs text-slate-500">Parents with nested subcategories</p>
+            <p className="text-xs text-slate-500">
+              Grab any row and drag it up or down to change its place in the store menu. On a phone, press and hold the row first.{" "}
+              {savingOrder ? <span className="font-semibold text-indigo-600">Saving order…</span> : null}
+            </p>
           </div>
           {loading ? <p className="p-4 text-sm text-slate-500">Loading…</p> : null}
           {!loading && !tree.length ? <p className="p-4 text-sm text-slate-500">No categories yet.</p> : null}
-          <ul className="divide-y divide-slate-100">
-            {tree.map((parent) => (
-              <li key={parent.id} className="px-4 py-3">
+          {groups.map((group) => (
+          <div key={group.id} className="select-none" style={{ userSelect: "none", WebkitUserSelect: "none" }}>
+          <p className="border-b border-slate-100 bg-slate-50 px-4 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+            {group.name}
+          </p>
+          <SortableList
+            className="divide-y divide-slate-100"
+            itemClassName="px-4 py-3"
+            items={group.items}
+            disabled={savingOrder}
+            onReorder={saveOrder}
+            renderItem={(parent, { handle }) => (
+              <>
                 <div className="flex items-center gap-2">
+                  {handle}
                   <span className="grid h-9 w-9 place-items-center rounded-xl text-lg" style={{ background: parent.color || "#EEF0FF" }}>
                     {parent.emoji || "📦"}
                   </span>
@@ -292,9 +334,15 @@ export default function AdminCategoriesPage() {
                   </button>
                 </div>
                 {parent.children?.length ? (
-                  <ul className="mt-2 space-y-1 border-l border-slate-200 pl-4">
-                    {parent.children.map((child) => (
-                      <li key={child.id} className="flex items-center gap-2 rounded-lg px-2 py-1.5 hover:bg-slate-50">
+                  <SortableList
+                    className="mt-2 space-y-1 border-l border-slate-200 pl-4"
+                    itemClassName="flex items-center gap-2 rounded-lg px-2 py-1.5 hover:bg-slate-50"
+                    items={parent.children}
+                    disabled={savingOrder}
+                    onReorder={saveOrder}
+                    renderItem={(child, { handle: childHandle }) => (
+                      <>
+                        {childHandle}
                         <span className="text-base">{child.emoji || "•"}</span>
                         <div className="min-w-0 flex-1">
                           <p className="truncate text-sm font-medium text-slate-800">{child.name}</p>
@@ -306,9 +354,9 @@ export default function AdminCategoriesPage() {
                         <button type="button" className="rounded-lg p-1.5 text-rose-500 hover:bg-rose-50" onClick={() => onDelete(child)} aria-label="Delete subcategory">
                           <Trash2 size={14} />
                         </button>
-                      </li>
-                    ))}
-                  </ul>
+                      </>
+                    )}
+                  />
                 ) : (
                   <p className="mt-2 pl-11 text-xs text-slate-400">No subcategories yet</p>
                 )}
@@ -327,9 +375,11 @@ export default function AdminCategoriesPage() {
                   <Plus size={12} />
                   Add subcategory
                 </button>
-              </li>
-            ))}
-          </ul>
+              </>
+            )}
+          />
+          </div>
+          ))}
         </Card>
       </div>
     </div>
