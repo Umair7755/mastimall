@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
@@ -11,7 +11,6 @@ import {
   Blocks,
   BookOpen,
   Car,
-  ChevronDown,
   ChevronRight,
   Flower2,
   Frame,
@@ -33,6 +32,7 @@ import {
   UtensilsCrossed,
   X,
 } from "lucide-react";
+import { SubcategorySheet } from "@/components/layout/SubcategorySheet";
 import { useCartReady } from "@/hooks/useStoreReady";
 import { useCart } from "@/store/cart";
 import { useUi } from "@/store/ui";
@@ -147,17 +147,17 @@ export function ShopSheet({ departments = [] }) {
   }, [pathname, departmentParam, tabs]);
 
   const [panel, setPanel] = useState(defaultPanel);
-  const [expandedSlug, setExpandedSlug] = useState(null);
+  const [sheetSlug, setSheetSlug] = useState(null);
 
   useEffect(() => {
     if (open) {
       setPanel(defaultPanel);
-      setExpandedSlug(null);
+      setSheetSlug(null);
     }
   }, [open, defaultPanel]);
 
   useEffect(() => {
-    setExpandedSlug(null);
+    setSheetSlug(null);
   }, [panel]);
 
   useEffect(() => {
@@ -172,338 +172,295 @@ export function ShopSheet({ departments = [] }) {
   const activeDept = tabs.find((t) => t.slug === panel);
   const showingCategories = panel === "toys" || panel === "decor";
   const isDecor = panel === "decor";
+  const sheetCategory = activeDept?.categories.find((category) => category.slug === sheetSlug) || null;
+  const sheetOpen = open && Boolean(sheetCategory);
+
+  const closeSheet = useCallback(() => setSheetSlug(null), []);
+
+  useEffect(() => {
+    // While the subcategory sheet is up, Escape closes only that sheet.
+    if (!open || sheetOpen) return undefined;
+    function onKey(event) {
+      if (event.key === "Escape") close();
+    }
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [open, sheetOpen, close]);
+
+  function closeAll() {
+    setSheetSlug(null);
+    close();
+  }
 
   return (
-    <AnimatePresence>
-      {open ? (
-        <motion.div
-          className="fixed inset-0 z-50 flex flex-col bg-[#f4f1eb]"
-          initial={{ opacity: reduce ? 1 : 0, y: reduce ? 0 : 18 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: reduce ? 1 : 0, y: reduce ? 0 : 12 }}
-          transition={reduce ? { duration: 0.01 } : { type: "spring", duration: 0.32, bounce: 0 }}
-        >
-          <header className="flex shrink-0 items-center justify-between gap-3 border-b border-line/50 bg-white/90 px-3 py-3 backdrop-blur sm:px-4">
-            <div>
-              <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-ink-muted">Masti Mall</p>
-              <h2 className="font-display text-lg font-semibold text-ink">Browse menu</h2>
-            </div>
-            <button
-              type="button"
+    <>
+      <AnimatePresence>
+        {open ? (
+          <div className="fixed inset-0 z-50" inert={sheetOpen}>
+            <motion.div
+              className="absolute inset-0 bg-ink/50"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: reduce ? 0.01 : 0.3 }}
               onClick={close}
-              aria-label="Close menu"
-              className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-ink text-white"
+              aria-hidden="true"
+            />
+            {/* Slides in from the left. Phones and tablets keep a strip of the page visible; desktop fills the screen. */}
+            <motion.div
+              className="absolute inset-y-0 left-0 flex w-[92%] max-w-md flex-col overflow-hidden bg-[#f4f1eb] shadow-[16px_0_48px_-12px_rgba(15,23,42,0.45)] lg:w-full lg:max-w-none"
+              initial={reduce ? { opacity: 0 } : { x: "-100%" }}
+              animate={reduce ? { opacity: 1 } : { x: 0 }}
+              exit={reduce ? { opacity: 0 } : { x: "-100%" }}
+              transition={reduce ? { duration: 0.01 } : { duration: 0.38, ease: [0.4, 0, 0.2, 1] }}
             >
-              <X aria-hidden="true" size={18} />
-            </button>
-          </header>
+              <header className="flex shrink-0 items-center justify-between gap-3 border-b border-line/50 bg-white/90 px-3 py-3 backdrop-blur sm:px-4">
+                <div>
+                  <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-ink-muted">Masti Mall</p>
+                  <h2 className="font-display text-lg font-semibold text-ink">Browse menu</h2>
+                </div>
+                <button
+                  type="button"
+                  onClick={close}
+                  aria-label="Close menu"
+                  className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-ink text-white"
+                >
+                  <X aria-hidden="true" size={18} />
+                </button>
+              </header>
 
-          <div className="flex min-h-0 flex-1">
-            {/* Sidebar — all main menu items */}
-            <aside
-              className="flex w-[4.85rem] shrink-0 flex-col gap-1 overflow-y-auto border-r border-line/50 bg-[#ebe6dc] px-1.5 py-2 sm:w-[5.25rem]"
-              aria-label="Menu sections"
-            >
-              <SidebarButton
-                label="Home"
-                icon={Home}
-                href="/"
-                active={pathname === "/" && panel !== "toys" && panel !== "decor"}
-                onClick={close}
-              />
-              <SidebarButton
-                label="Toys"
-                icon={Gift}
-                tone="toys"
-                active={panel === "toys"}
-                onClick={() => setPanel("toys")}
-              />
-              <SidebarButton
-                label="Decor"
-                icon={Sofa}
-                tone="decor"
-                active={panel === "decor"}
-                onClick={() => setPanel("decor")}
-              />
-              <SidebarButton
-                label="Sales"
-                icon={Percent}
-                tone="sale"
-                active={panel === "sales"}
-                onClick={() => setPanel("sales")}
-              />
-              <SidebarButton
-                label="Account"
-                icon={UserRound}
-                active={panel === "account"}
-                onClick={() => setPanel("account")}
-              />
-              <SidebarButton
-                label="Wishlist"
-                icon={Heart}
-                active={panel === "wishlist"}
-                onClick={() => setPanel("wishlist")}
-              />
-              <SidebarButton
-                label="Track"
-                icon={PackageSearch}
-                active={panel === "track"}
-                onClick={() => setPanel("track")}
-              />
-              <SidebarButton
-                label="Cart"
-                icon={ShoppingBag}
-                badge={cartBadge}
-                active={panel === "cart"}
-                onClick={() => {
-                  close();
-                  openCart();
-                }}
-              />
-            </aside>
-
-            {/* Content panel */}
-            <section className="min-w-0 flex-1 overflow-y-auto px-3 py-3 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:px-4">
-              {showingCategories && activeDept ? (
-                <>
-                  <div className="mb-3">
-                    <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-ink-muted">
-                      {isDecor ? "Home décor" : "Kids toys"}
-                    </p>
-                    <h3 className="font-display text-xl font-semibold text-ink">{activeDept.name} categories</h3>
-                    <p className="mt-0.5 text-xs text-ink-muted">Tap a category to expand its subcategories.</p>
-                  </div>
-
-                  <Link
-                    href={`/${activeDept.slug}`}
+              <div className="flex min-h-0 flex-1">
+                {/* Sidebar — all main menu items */}
+                <aside
+                  className="flex w-[4.85rem] shrink-0 flex-col gap-1 overflow-y-auto border-r border-line/50 bg-[#ebe6dc] px-1.5 py-2 sm:w-[5.25rem]"
+                  aria-label="Menu sections"
+                >
+                  <SidebarButton
+                    label="Home"
+                    icon={Home}
+                    href="/"
+                    active={pathname === "/" && panel !== "toys" && panel !== "decor"}
                     onClick={close}
-                    className={cn(
-                      "mb-3 flex min-h-12 items-center justify-between gap-3 rounded-2xl border px-3.5 py-2.5 font-display text-sm font-semibold transition active:scale-[0.99]",
-                      isDecor
-                        ? "border-teal-600/30 bg-[#ecfdf5] text-teal-900"
-                        : "border-[#4f46e5]/30 bg-[#eef2ff] text-[#3730a3]"
-                    )}
-                  >
-                    <span className="inline-flex items-center gap-2">
-                      <Sparkles size={15} aria-hidden="true" />
-                      Shop all {activeDept.name}
-                    </span>
-                    <ChevronRight size={16} aria-hidden="true" />
-                  </Link>
+                  />
+                  <SidebarButton
+                    label="Toys"
+                    icon={Gift}
+                    tone="toys"
+                    active={panel === "toys"}
+                    onClick={() => setPanel("toys")}
+                  />
+                  <SidebarButton
+                    label="Decor"
+                    icon={Sofa}
+                    tone="decor"
+                    active={panel === "decor"}
+                    onClick={() => setPanel("decor")}
+                  />
+                  <SidebarButton
+                    label="Sales"
+                    icon={Percent}
+                    tone="sale"
+                    active={panel === "sales"}
+                    onClick={() => setPanel("sales")}
+                  />
+                  <SidebarButton
+                    label="Account"
+                    icon={UserRound}
+                    active={panel === "account"}
+                    onClick={() => setPanel("account")}
+                  />
+                  <SidebarButton
+                    label="Wishlist"
+                    icon={Heart}
+                    active={panel === "wishlist"}
+                    onClick={() => setPanel("wishlist")}
+                  />
+                  <SidebarButton
+                    label="Track"
+                    icon={PackageSearch}
+                    active={panel === "track"}
+                    onClick={() => setPanel("track")}
+                  />
+                  <SidebarButton
+                    label="Cart"
+                    icon={ShoppingBag}
+                    badge={cartBadge}
+                    active={panel === "cart"}
+                    onClick={() => {
+                      close();
+                      openCart();
+                    }}
+                  />
+                </aside>
 
-                  {(activeDept.categories || []).length ? (
-                    <ul className="space-y-2">
-                      {activeDept.categories.map((category) => {
-                        const Icon = categoryIcon(category.slug, activeDept.slug);
-                        const children = category.children || [];
-                        const hasChildren = children.length > 0;
-                        const href = `/${activeDept.slug}/${category.slug}`;
-                        const expanded = expandedSlug === category.slug;
-                        const isActive =
-                          pathname === href ||
-                          pathname.startsWith(`${href}/`) ||
-                          children.some((child) => pathname.includes(`/${category.slug}/${child.slug}`));
+                {/* Content panel */}
+                <section className="min-w-0 flex-1 overflow-y-auto px-3 py-3 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:px-4">
+                  {showingCategories && activeDept ? (
+                    <>
+                      <div className="mb-3">
+                        <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-ink-muted">
+                          {isDecor ? "Home décor" : "Kids toys"}
+                        </p>
+                        <h3 className="font-display text-xl font-semibold text-ink">{activeDept.name} categories</h3>
+                        <p className="mt-0.5 text-xs text-ink-muted">Tap a category to see what is inside.</p>
+                      </div>
 
-                        return (
-                          <li
-                            key={category.id || category.slug}
-                            className={cn(
-                              "overflow-hidden rounded-2xl border bg-white shadow-[0_8px_20px_-16px_rgba(15,23,42,0.35)] transition",
-                              expanded
-                                ? isDecor
-                                  ? "border-teal-500/35 ring-1 ring-teal-500/10"
-                                  : "border-brand/35 ring-1 ring-brand/10"
-                                : isActive
-                                  ? "border-brand/30"
-                                  : "border-line/55"
-                            )}
-                          >
-                            <div className="flex items-stretch">
-                              {hasChildren ? (
-                                <button
-                                  type="button"
-                                  aria-expanded={expanded}
-                                  onClick={() => setExpandedSlug(expanded ? null : category.slug)}
-                                  className="flex min-h-14 min-w-0 flex-1 items-center gap-3 px-3 py-2.5 text-left transition active:bg-canvas"
-                                >
-                                  <CategoryGlyph category={category} Icon={Icon} isDecor={isDecor} />
-                                  <span className="min-w-0 flex-1">
-                                    <span className="block font-display text-[15px] font-semibold text-ink">{category.name}</span>
-                                    <span className="text-[11px] text-ink-muted">
-                                      {children.length} subcategor{children.length === 1 ? "y" : "ies"}
-                                    </span>
-                                  </span>
-                                  <ChevronDown
-                                    size={18}
-                                    className={cn(
-                                      "shrink-0 text-ink-muted transition-transform duration-200",
-                                      expanded && "rotate-180 text-ink"
-                                    )}
-                                    aria-hidden="true"
-                                  />
-                                </button>
-                              ) : (
-                                <Link
-                                  href={href}
-                                  prefetch={false}
-                                  onClick={close}
-                                  className="flex min-h-14 min-w-0 flex-1 items-center gap-3 px-3 py-2.5 text-left transition active:bg-canvas"
-                                >
-                                  <CategoryGlyph category={category} Icon={Icon} isDecor={isDecor} />
-                                  <span className="min-w-0 flex-1 font-display text-[15px] font-semibold text-ink">
-                                    {category.name}
-                                  </span>
-                                  <ChevronRight size={16} className="shrink-0 text-ink-muted" aria-hidden="true" />
-                                </Link>
-                              )}
-                            </div>
+                      <Link
+                        href={`/${activeDept.slug}`}
+                        onClick={close}
+                        className={cn(
+                          "mb-3 flex min-h-12 items-center justify-between gap-3 rounded-2xl border px-3.5 py-2.5 font-display text-sm font-semibold transition active:scale-[0.99]",
+                          isDecor
+                            ? "border-teal-600/30 bg-[#ecfdf5] text-teal-900"
+                            : "border-[#4f46e5]/30 bg-[#eef2ff] text-[#3730a3]"
+                        )}
+                      >
+                        <span className="inline-flex items-center gap-2">
+                          <Sparkles size={15} aria-hidden="true" />
+                          Shop all {activeDept.name}
+                        </span>
+                        <ChevronRight size={16} aria-hidden="true" />
+                      </Link>
 
-                            <AnimatePresence initial={false}>
-                              {hasChildren && expanded ? (
-                                <motion.div
-                                  key={`${category.slug}-subs`}
-                                  initial={reduce ? false : { height: 0, opacity: 0 }}
-                                  animate={{ height: "auto", opacity: 1 }}
-                                  exit={reduce ? undefined : { height: 0, opacity: 0 }}
-                                  transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-                                  className="overflow-hidden"
-                                >
-                                  <div
-                                    className={cn(
-                                      "border-t px-2.5 pb-2.5 pt-2",
-                                      isDecor ? "border-teal-500/15 bg-[#f0fdfa]/70" : "border-brand/10 bg-[#f8f7ff]"
-                                    )}
-                                  >
+                      {(activeDept.categories || []).length ? (
+                        <ul className="space-y-2">
+                          {activeDept.categories.map((category) => {
+                            const Icon = categoryIcon(category.slug, activeDept.slug);
+                            const children = category.children || [];
+                            const hasChildren = children.length > 0;
+                            const href = `/${activeDept.slug}/${category.slug}`;
+                            const isActive =
+                              pathname === href ||
+                              pathname.startsWith(`${href}/`) ||
+                              children.some((child) => pathname.includes(`/${category.slug}/${child.slug}`));
+
+                            return (
+                              <li
+                                key={category.id || category.slug}
+                                className={cn(
+                                  "overflow-hidden rounded-2xl border bg-white shadow-[0_8px_20px_-16px_rgba(15,23,42,0.35)] transition",
+                                  isActive ? "border-brand/30" : "border-line/55"
+                                )}
+                              >
+                                <div className="flex items-stretch">
+                                  {hasChildren ? (
+                                    <button
+                                      type="button"
+                                      aria-haspopup="dialog"
+                                      onClick={() => setSheetSlug(category.slug)}
+                                      className="flex min-h-14 min-w-0 flex-1 items-center gap-3 px-3 py-2.5 text-left transition active:bg-canvas"
+                                    >
+                                      <CategoryGlyph category={category} Icon={Icon} isDecor={isDecor} />
+                                      <span className="min-w-0 flex-1">
+                                        <span className="block font-display text-[15px] font-semibold text-ink">{category.name}</span>
+                                        <span className="text-[11px] text-ink-muted">
+                                          {children.length} subcategor{children.length === 1 ? "y" : "ies"}
+                                        </span>
+                                      </span>
+                                      <ChevronRight size={16} className="shrink-0 text-ink-muted" aria-hidden="true" />
+                                    </button>
+                                  ) : (
                                     <Link
                                       href={href}
                                       prefetch={false}
                                       onClick={close}
-                                      className={cn(
-                                        "mb-2 flex min-h-10 items-center justify-between gap-2 rounded-xl px-2.5 text-[13px] font-semibold transition active:scale-[0.99]",
-                                        isDecor ? "bg-white/80 text-teal-900" : "bg-white/80 text-[#3730a3]"
-                                      )}
+                                      className="flex min-h-14 min-w-0 flex-1 items-center gap-3 px-3 py-2.5 text-left transition active:bg-canvas"
                                     >
-                                      <span className="inline-flex items-center gap-1.5">
-                                        <Sparkles size={13} aria-hidden="true" />
-                                        Shop all {category.name}
+                                      <CategoryGlyph category={category} Icon={Icon} isDecor={isDecor} />
+                                      <span className="min-w-0 flex-1 font-display text-[15px] font-semibold text-ink">
+                                        {category.name}
                                       </span>
-                                      <ChevronRight size={14} aria-hidden="true" />
+                                      <ChevronRight size={16} className="shrink-0 text-ink-muted" aria-hidden="true" />
                                     </Link>
-                                    <ul className="grid gap-1.5">
-                                      {children.map((child) => {
-                                        const ChildIcon = categoryIcon(child.slug, activeDept.slug);
-                                        const childHref = `/${activeDept.slug}/${category.slug}/${child.slug}`;
-                                        const childActive = pathname === childHref || pathname.startsWith(`${childHref}/`);
-                                        return (
-                                          <li key={child.id || child.slug}>
-                                            <Link
-                                              href={childHref}
-                                              prefetch={false}
-                                              onClick={close}
-                                              aria-current={childActive ? "page" : undefined}
-                                              className={cn(
-                                                "flex min-h-12 items-center gap-2.5 rounded-xl border px-2.5 py-2 transition active:scale-[0.99]",
-                                                childActive
-                                                  ? "border-brand/35 bg-white shadow-sm"
-                                                  : "border-transparent bg-white/70 hover:border-line/60 hover:bg-white"
-                                              )}
-                                            >
-                                              <span
-                                                className="grid h-9 w-9 shrink-0 place-items-center rounded-xl text-base leading-none"
-                                                style={{
-                                                  backgroundColor:
-                                                    child.color || category.color || (isDecor ? "#ecfdf5" : "#eef2ff"),
-                                                }}
-                                              >
-                                                {child.emoji || (
-                                                  <ChildIcon size={15} className="text-ink" aria-hidden="true" />
-                                                )}
-                                              </span>
-                                              <span className="min-w-0 flex-1 font-display text-[13px] font-semibold leading-snug text-ink">
-                                                {child.name}
-                                              </span>
-                                              <ChevronRight size={14} className="shrink-0 text-ink-muted" aria-hidden="true" />
-                                            </Link>
-                                          </li>
-                                        );
-                                      })}
-                                    </ul>
-                                  </div>
-                                </motion.div>
-                              ) : null}
-                            </AnimatePresence>
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  ) : (
-                    <p className="rounded-2xl border border-dashed border-line bg-white/70 px-4 py-8 text-center text-sm text-ink-muted">
-                      No categories in this section yet.
-                    </p>
-                  )}
-                </>
-              ) : null}
+                                  )}
+                                </div>
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      ) : (
+                        <p className="rounded-2xl border border-dashed border-line bg-white/70 px-4 py-8 text-center text-sm text-ink-muted">
+                          No categories in this section yet.
+                        </p>
+                      )}
+                    </>
+                  ) : null}
 
-              {panel === "sales" ? (
-                <PanelCard
-                  title="Sale deals"
-                  text="All discounted toys and décor in one place."
-                  href="/sales"
-                  icon={Percent}
-                  tone="sale"
-                  cta="Browse sales"
-                  onClick={close}
-                />
-              ) : null}
+                  {panel === "sales" ? (
+                    <PanelCard
+                      title="Sale deals"
+                      text="All discounted toys and décor in one place."
+                      href="/sales"
+                      icon={Percent}
+                      tone="sale"
+                      cta="Browse sales"
+                      onClick={close}
+                    />
+                  ) : null}
 
-              {panel === "account" ? (
-                <PanelCard
-                  title="Your account"
-                  text="Orders, profile, and saved checkout details."
-                  href="/account"
-                  icon={UserRound}
-                  cta="Open account"
-                  onClick={close}
-                />
-              ) : null}
+                  {panel === "account" ? (
+                    <PanelCard
+                      title="Your account"
+                      text="Orders, profile, and saved checkout details."
+                      href="/account"
+                      icon={UserRound}
+                      cta="Open account"
+                      onClick={close}
+                    />
+                  ) : null}
 
-              {panel === "wishlist" ? (
-                <PanelCard
-                  title="Wishlist"
-                  text="Items you saved for later."
-                  href="/wishlist"
-                  icon={Heart}
-                  cta="Open wishlist"
-                  onClick={close}
-                />
-              ) : null}
+                  {panel === "wishlist" ? (
+                    <PanelCard
+                      title="Wishlist"
+                      text="Items you saved for later."
+                      href="/wishlist"
+                      icon={Heart}
+                      cta="Open wishlist"
+                      onClick={close}
+                    />
+                  ) : null}
 
-              {panel === "track" ? (
-                <PanelCard
-                  title="Track order"
-                  text="Use your order number and checkout phone."
-                  href="/track"
-                  icon={PackageSearch}
-                  cta="Track an order"
-                  onClick={close}
-                />
-              ) : null}
+                  {panel === "track" ? (
+                    <PanelCard
+                      title="Track order"
+                      text="Use your order number and checkout phone."
+                      href="/track"
+                      icon={PackageSearch}
+                      cta="Track an order"
+                      onClick={close}
+                    />
+                  ) : null}
 
-              {!showingCategories && !["sales", "account", "wishlist", "track"].includes(panel) ? (
-                <PanelCard
-                  title="Welcome"
-                  text="Pick Toys or Decor from the left to browse categories."
-                  href="/"
-                  icon={Home}
-                  cta="Go home"
-                  onClick={close}
-                />
-              ) : null}
-            </section>
+                  {!showingCategories && !["sales", "account", "wishlist", "track"].includes(panel) ? (
+                    <PanelCard
+                      title="Welcome"
+                      text="Pick Toys or Decor from the left to browse categories."
+                      href="/"
+                      icon={Home}
+                      cta="Go home"
+                      onClick={close}
+                    />
+                  ) : null}
+                </section>
+              </div>
+            </motion.div>
           </div>
-        </motion.div>
-      ) : null}
-    </AnimatePresence>
+        ) : null}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {sheetOpen ? (
+          <SubcategorySheet
+            key={sheetCategory.slug}
+            category={sheetCategory}
+            departmentSlug={activeDept.slug}
+            pathname={pathname}
+            onClose={closeSheet}
+            onNavigate={closeAll}
+          />
+        ) : null}
+      </AnimatePresence>
+    </>
   );
 }
 

@@ -208,7 +208,7 @@ async function ProductContent({ params }) {
           },
         }}
       />
-      <div className="grid gap-8 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">
         <Gallery product={product} />
         <div>
           <h1 className="font-display text-[28px] font-semibold leading-tight sm:text-[32px] lg:text-[44px]">
