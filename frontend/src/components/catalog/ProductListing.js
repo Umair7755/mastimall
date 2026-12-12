@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { SlidersHorizontal, X } from "lucide-react";
-import { PictureTile } from "@/components/home/PictureTile";
 import { FilterLinks } from "@/components/catalog/FilterLinks";
 import { MobileFilters } from "@/components/catalog/MobileFilters";
 import { SortBar } from "@/components/catalog/SortBar";
@@ -96,7 +95,6 @@ export function ProductListing({
   searchParams = {},
   result,
   filters,
-  categories = [],
   breadcrumbs,
   hideAdult = false,
   hideMobileFind = false,
@@ -109,6 +107,9 @@ export function ProductListing({
   const activeFilters = filters?.length ? filters : DEFAULT_FILTERS;
   const department = one(searchParams.department);
   const noun = department === "decor" ? "item" : department === "toys" ? "toy" : "item";
+  const hasFilters = ["age", "audience", "brand", "minPrice", "maxPrice", "inStock", "onSale", "q"].some((key) =>
+    Boolean(one(searchParams[key]))
+  );
   const nounPlural = department === "decor" ? "items" : department === "toys" ? "toys" : "items";
 
   return (
@@ -196,29 +197,30 @@ export function ProductListing({
             </>
           ) : null}
           {!problem && !items.length ? (
-            <div className="rounded-2xl border border-dashed border-line bg-white/70 p-8">
-              <p className="font-display text-2xl">No {nounPlural} match those filters.</p>
-              <p className="mt-2 text-ink-muted">Try clearing a filter, or pick another category.</p>
-              <Link
-                href={pathname}
-                className="mt-4 inline-flex min-h-11 items-center rounded-lg bg-brand px-4 text-sm font-semibold text-white"
-              >
-                Clear filters
-              </Link>
-              {categories.length ? (
-                <div className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-3">
-                  {categories.map((category) => (
-                    <PictureTile
-                      key={category.href || category.slug}
-                      href={category.href}
-                      title={category.name}
-                      image={category.image?.url || category.image}
-                      emoji={category.emoji || ""}
-                      color={category.color}
-                    />
-                  ))}
-                </div>
-              ) : null}
+            <div className="rounded-2xl border border-dashed border-line bg-white/70 p-8 text-center">
+              {hasFilters ? (
+                <>
+                  <p className="font-display text-2xl">No {nounPlural} match those filters.</p>
+                  <p className="mt-2 text-ink-muted">Try clearing a filter to see more.</p>
+                  <Link
+                    href={pathname}
+                    className="mt-4 inline-flex min-h-11 items-center rounded-lg bg-brand px-4 text-sm font-semibold text-white"
+                  >
+                    Clear filters
+                  </Link>
+                </>
+              ) : (
+                <>
+                  <p className="font-display text-2xl">No products added yet.</p>
+                  <p className="mt-2 text-ink-muted">New {nounPlural} are coming soon. Please check back later.</p>
+                  <Link
+                    href="/"
+                    className="mt-4 inline-flex min-h-11 items-center rounded-lg bg-brand px-4 text-sm font-semibold text-white"
+                  >
+                    Continue shopping
+                  </Link>
+                </>
+              )}
             </div>
           ) : null}
         </div>

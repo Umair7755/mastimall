@@ -135,12 +135,13 @@ export function ReviewsPanel({ product, initialReviews = [], otherReviews = [] }
   const showOther = !reviews.length && otherReviews.length > 0;
 
   return (
-    <section className="mt-12 grid gap-8 lg:grid-cols-[1fr_1.1fr]">
-      <div>
-        <h2 className="font-display text-2xl lg:text-[32px]">Customer reviews</h2>
-        <div className="mt-4 rounded-2xl border border-line/70 bg-white p-5 shadow-soft">
-          <div className="flex flex-wrap items-end gap-3">
-            <p className="font-display text-5xl font-semibold text-ink">{ratingAvg > 0 ? ratingAvg.toFixed(1) : "—"}</p>
+    <section className="mt-12">
+      <h2 className="font-display text-2xl lg:text-[32px]">Customer reviews</h2>
+      <div className="mt-4 grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:gap-8">
+      <div className="min-w-0">
+        <div className="rounded-2xl border border-line/70 bg-white p-5 shadow-soft">
+          <div className="flex flex-wrap items-center gap-3">
+            <p className="font-display text-5xl font-semibold text-ink">{ratingAvg > 0 ? ratingAvg.toFixed(1) : "0.0"}</p>
             <div>
               <StarRating value={ratingAvg} count={ratingCount} size={20} />
               <p className="mt-1 text-sm text-ink-muted">
@@ -197,7 +198,7 @@ export function ReviewsPanel({ product, initialReviews = [], otherReviews = [] }
         </form>
       </div>
 
-      <div className="rounded-2xl border border-line/70 bg-white px-4 shadow-soft sm:px-5">
+      <div className="min-w-0 rounded-2xl border border-line/70 bg-white px-4 shadow-soft sm:px-5">
         {reviews.length ? (
           <div>
             <h3 className="pt-5 font-display text-lg font-semibold text-ink">
@@ -210,11 +211,11 @@ export function ReviewsPanel({ product, initialReviews = [], otherReviews = [] }
             </div>
           </div>
         ) : (
-          <div className="py-8">
-            <p className="text-center text-sm text-ink-muted">This product hasn’t received any reviews yet</p>
+          <div className="py-5">
+            <p className="rounded-xl bg-surface px-4 py-3 text-center text-sm text-ink-muted">This product hasn’t received any reviews yet</p>
 
             {showOther ? (
-              <div className="mt-8">
+              <div className="mt-5">
                 <h3 className="font-display text-lg font-semibold text-ink">
                   Reviews for other products ({otherReviews.length})
                 </h3>
@@ -231,6 +232,7 @@ export function ReviewsPanel({ product, initialReviews = [], otherReviews = [] }
             )}
           </div>
         )}
+      </div>
       </div>
     </section>
   );

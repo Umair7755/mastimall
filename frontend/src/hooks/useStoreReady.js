@@ -9,13 +9,9 @@ import { useWishlist } from "@/store/wishlist";
  * Mount-only is not enough — persist can finish after the first client paint.
  */
 function usePersistReady(api) {
-  const [ready, setReady] = useState(() => {
-    try {
-      return Boolean(api?.persist?.hasHydrated?.());
-    } catch {
-      return false;
-    }
-  });
+  // Always start "not ready" so the first client render matches the server HTML
+  // (the server never sees localStorage). Reading hasHydrated() here caused hydration errors.
+  const [ready, setReady] = useState(false);
 
   useEffect(() => {
     const persist = api?.persist;
