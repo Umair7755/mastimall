@@ -34,7 +34,7 @@ export function DepartmentHome({ department, all = [], newArrivals = [] }) {
   const slug = department?.slug || "toys";
   const themeKey = department?.themeKey || slug;
   const isDecor = slug === "decor" || themeKey === "decor";
-  const groups = buildDepartmentFinderGroups(slug);
+  const groups = buildDepartmentFinderGroups(slug, { categories: department?.categories || [] });
   const name = department?.name || slug;
   const findTitle = isDecor ? "Style the home" : "Find faster";
   const seeAllHref = `/search?department=${slug}`;

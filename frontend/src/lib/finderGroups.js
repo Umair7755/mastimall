@@ -113,34 +113,42 @@ const BUILDERS = {
     Icon: Wallet,
     items: budgetItems(budgetLimits, { department }),
   }),
-  category: ({ department = "decor" } = {}) => ({
-    key: "type",
-    label: "Type",
-    hint: "Decor",
-    tone: "bg-teal-700 text-white ring-teal-200",
-    Icon: ImageIcon,
-    items: DECOR_TYPES.map((item) => ({
-      key: item.slug,
-      href: `/${department}/${item.slug}`,
-      label: item.label,
-      color: item.color,
-      ChipIcon: item.Icon,
-    })),
-  }),
+  // Real categories from the database only: if the admin deletes them, the chips disappear too.
+  category: ({ department = "decor", categories = [] } = {}) => {
+    const live = (categories || []).filter((item) => item?.slug && item.active !== false);
+    if (!live.length) return null;
+    return {
+      key: "type",
+      label: "Type",
+      hint: "Decor",
+      tone: "bg-teal-700 text-white ring-teal-200",
+      Icon: ImageIcon,
+      items: live.map((item) => {
+        const known = DECOR_TYPES.find((type) => type.slug === item.slug);
+        return {
+          key: item.slug,
+          href: `/${department}/${item.slug}`,
+          label: known?.label || item.name,
+          color: item.color || known?.color || "#F1F5F9",
+          ChipIcon: known?.Icon || Sparkles,
+        };
+      }),
+    };
+  },
   /** Alias so older “room” keys still resolve to decor types */
   room: (opts) => BUILDERS.category(opts),
 };
 
 /** Finder groups for one department page. */
-export function buildDepartmentFinderGroups(slug, { budgetLimits } = {}) {
+export function buildDepartmentFinderGroups(slug, { budgetLimits, categories = [] } = {}) {
   const keys = DEPARTMENT_FINDER[slug] || ["budget"];
-  return keys.map((key) => BUILDERS[key]?.({ budgetLimits, department: slug })).filter(Boolean);
+  return keys.map((key) => BUILDERS[key]?.({ budgetLimits, department: slug, categories })).filter(Boolean);
 }
 
 /**
  * Mall home: union of groups from active departments (audience/age once, type once, budget once).
  */
-export function buildMallFinderGroups(departmentSlugs = ["toys", "decor"], { budgetLimits } = {}) {
+export function buildMallFinderGroups(departmentSlugs = ["toys", "decor"], { budgetLimits, categoriesBySlug = {} } = {}) {
   const seen = new Set();
   const groups = [];
   for (const slug of departmentSlugs) {
@@ -151,6 +159,7 @@ export function buildMallFinderGroups(departmentSlugs = ["toys", "decor"], { bud
       const group = BUILDERS[key]?.({
         budgetLimits,
         department: key === "budget" ? undefined : slug,
+        categories: categoriesBySlug[slug] || [],
       });
       if (group) groups.push(group);
     }

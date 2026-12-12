@@ -250,17 +250,17 @@ function HomeFinderBoard({ id, groups, title, subtitle, seeAllHref, shell, reduc
               <div
                 key={row.key}
                 className={cn(
-                  "rounded-[1rem] border border-white/70 bg-gradient-to-r p-1.5 shadow-sm ring-1 ring-black/[0.03]",
+                  "rounded-[1rem] border border-white/70 bg-gradient-to-r p-2.5 shadow-sm ring-1 ring-black/[0.03]",
                   row.tint
                 )}
               >
-                <div className="mb-1 flex items-center gap-2 px-1">
-                  <span className="rounded-full bg-ink px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.12em] text-sun">
+                <div className="mb-2 flex items-center gap-2 px-1">
+                  <span className="rounded-full bg-ink px-2.5 py-1 text-[11px] font-bold uppercase tracking-[0.12em] text-sun">
                     {row.eyebrow}
                   </span>
-                  <span className="text-[10px] font-semibold text-ink-muted">{row.caption}</span>
+                  <span className="text-xs font-semibold text-ink-muted">{row.caption}</span>
                 </div>
-                <div className="flex flex-wrap items-center gap-1.5">
+                <div className="flex flex-wrap items-center gap-2">
                   {row.groups.map((group, groupIndex) => (
                     <GroupStrip
                       key={group.key}
@@ -283,17 +283,17 @@ function GroupStrip({ group, groupIndex, showDivider, reduceMotion, touch = fals
   const Icon = group.Icon;
   return (
     <div className="flex flex-wrap items-center gap-1.5">
-      {showDivider ? <span className="mx-0.5 hidden h-7 w-px shrink-0 bg-line/80 sm:inline-block" aria-hidden="true" /> : null}
+      {showDivider ? <span className="mx-1 hidden h-8 w-px shrink-0 bg-line/80 sm:inline-block" aria-hidden="true" /> : null}
       <span
         className={cn(
-          "inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 text-[10px] font-bold uppercase tracking-[0.05em] shadow-sm ring-1",
-          touch ? "h-11" : "h-8",
+          "inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-bold uppercase tracking-[0.05em] shadow-sm ring-1",
+          touch ? "h-11" : "h-10",
           group.tone
         )}
       >
-        <Icon size={touch ? 13 : 11} aria-hidden="true" strokeWidth={2.5} />
+        <Icon size={touch ? 13 : 15} aria-hidden="true" strokeWidth={2.5} />
         <span className="leading-none">{group.label}</span>
-        <span className="rounded-full bg-white/25 px-1 py-px text-[8px] font-bold normal-case tracking-normal opacity-90">
+        <span className="rounded-full bg-white/25 px-1.5 py-0.5 text-[10px] font-bold normal-case tracking-normal opacity-90">
           {group.hint}
         </span>
       </span>
@@ -388,8 +388,9 @@ function TiltChip({ href, label, sub, image, color, emphasis, ChipIcon, delay = 
       <Link
         href={href}
         className={cn(
-          "group relative flex items-center gap-1 rounded-full border px-1.5 pr-2.5 shadow-sm transition",
-          touch ? "h-11 min-w-[2.75rem]" : "h-8",
+          "group relative flex items-center rounded-full border shadow-sm transition",
+          touch || wrap ? "gap-1 px-1.5 pr-2.5" : "gap-1.5 px-1 pr-3.5",
+          touch ? "h-11 min-w-[2.75rem]" : "h-10",
           wrap && "min-h-11",
           "hover:z-10 hover:shadow-soft",
           emphasis === "age" && "border-[#f59e0b]/35 ring-1 ring-[#f59e0b]/20",
@@ -404,7 +405,7 @@ function TiltChip({ href, label, sub, image, color, emphasis, ChipIcon, delay = 
           <span
             className={cn(
               "relative grid place-items-center overflow-hidden rounded-full bg-white/80 ring-1 ring-black/5",
-              touch || wrap ? "h-8 w-8" : "h-6 w-6"
+              "h-8 w-8"
             )}
           >
             <ToyImage src={image} alt="" sizes="32px" className="object-contain p-0.5 transition duration-300 group-hover:scale-110" />
@@ -413,19 +414,19 @@ function TiltChip({ href, label, sub, image, color, emphasis, ChipIcon, delay = 
           <span
             className={cn(
               "grid place-items-center rounded-full bg-white/80 text-ink ring-1 ring-black/5",
-              touch || wrap ? "h-8 w-8" : "h-6 w-6"
+              "h-8 w-8"
             )}
           >
-            <ChipIcon size={touch || wrap ? 14 : 12} aria-hidden="true" />
+            <ChipIcon size={touch || wrap ? 14 : 16} aria-hidden="true" />
           </span>
         ) : null}
         <span className="flex flex-col">
           <span
             className={cn(
               "font-display leading-none text-ink",
-              emphasis === "budget" ? "text-[11px] font-bold tabular-nums" : "text-[11px] font-semibold",
-              emphasis === "age" && "text-[12px] font-bold",
-              (touch || wrap) && "text-[12px]"
+              emphasis === "budget" ? "font-bold tabular-nums" : "font-semibold",
+              emphasis === "age" && "font-bold",
+              touch || wrap ? "text-[12px]" : "text-sm"
             )}
           >
             {label}
@@ -433,7 +434,8 @@ function TiltChip({ href, label, sub, image, color, emphasis, ChipIcon, delay = 
           {sub ? (
             <span
               className={cn(
-                "mt-px text-[8px] font-bold uppercase tracking-[0.06em]",
+                "font-bold uppercase tracking-[0.06em]",
+                touch || wrap ? "mt-px text-[8px]" : "mt-0.5 text-[10px]",
                 emphasis === "age" && "text-[#b45309]",
                 emphasis === "budget" && "text-[#047857]"
               )}

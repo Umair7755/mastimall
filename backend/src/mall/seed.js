@@ -819,6 +819,18 @@ const invokedDirectly = process.argv[1]?.endsWith('seed.js');
 if (invokedDirectly) {
   assertEnv();
   await mongoose.connect(env.mongoUri);
+  // seedCatalog() WIPES departments, categories, products and reviews.
+  // Never let it run against a database that already has a store in it (e.g. the live DB)
+  // unless someone types the flag on purpose.
+  const existing = (await Department.countDocuments()) + (await Product.countDocuments());
+  if (existing > 0 && !process.argv.includes('--wipe-everything')) {
+    console.error(
+      'Refusing to seed: this database already has departments/products.\n' +
+        'Seeding would DELETE all catalog data. If you really mean it: npm run seed -- --wipe-everything'
+    );
+    await mongoose.disconnect();
+    process.exit(1);
+  }
   await seedCatalog();
   await mongoose.disconnect();
 }

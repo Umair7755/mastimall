@@ -103,7 +103,7 @@ function HeaderAction({ href, onClick, icon: Icon, label, tone = "soft", badge, 
   };
   const className = cn(
     "relative inline-flex h-9 shrink-0 cursor-pointer items-center gap-2 rounded-full border text-sm font-semibold transition sm:h-12",
-    compactOnMobile ? "px-2 sm:px-3.5" : "px-3.5",
+    compactOnMobile ? "w-9 justify-center px-0 sm:w-auto sm:px-3.5" : "px-3.5",
     tones[tone] || tones.soft
   );
 
@@ -157,7 +157,9 @@ export function Header({ nav = [], departments = [] }) {
     if (pathname === "/decor" || pathname.startsWith("/decor/")) {
       return {
         key: "decor",
-        groups: buildDepartmentFinderGroups("decor"),
+        groups: buildDepartmentFinderGroups("decor", {
+          categories: departments.find((d) => d.slug === "decor")?.categories || [],
+        }),
         title: "Style the home",
         seeAllHref: "/search?department=decor",
         tone: "decor",
@@ -166,7 +168,8 @@ export function Header({ nav = [], departments = [] }) {
     return {
       key: "mall",
       groups: buildMallFinderGroups(
-        departments.length ? departments.map((d) => d.slug) : ["toys", "decor"]
+        departments.length ? departments.map((d) => d.slug) : ["toys", "decor"],
+        { categoriesBySlug: Object.fromEntries(departments.map((d) => [d.slug, d.categories || []])) }
       ),
       title: "Find faster",
       seeAllHref: "/search",
@@ -230,7 +233,7 @@ export function Header({ nav = [], departments = [] }) {
         initial={{ scale: 0.7 }}
         animate={{ scale: [1, 1.15, 1] }}
         transition={{ duration: 0.28 }}
-        className="ml-0.5 grid h-5 min-w-5 place-items-center rounded-full bg-sun px-1.5 text-[11px] font-bold text-ink"
+        className="absolute -right-1.5 -top-1.5 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-[#ef4444] px-1 text-[10px] font-bold leading-none text-white ring-2 ring-white sm:static sm:ml-0.5 sm:h-5 sm:min-w-5 sm:bg-sun sm:px-1.5 sm:text-[11px] sm:text-ink sm:ring-0"
       >
         {count}
       </motion.span>

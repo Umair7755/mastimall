@@ -38,7 +38,10 @@ export function StoreHome({ hero, departments = [], newArrivals = [] }) {
     [delivery.farFee, delivery.freeShippingAt, delivery.nearFee]
   );
   const finderGroups = useMemo(
-    () => buildMallFinderGroups(departments.length ? departments.map((d) => d.slug) : ["toys", "decor"]),
+    () =>
+      buildMallFinderGroups(departments.length ? departments.map((d) => d.slug) : ["toys", "decor"], {
+        categoriesBySlug: Object.fromEntries(departments.map((d) => [d.slug, d.categories || []])),
+      }),
     [departments]
   );
 

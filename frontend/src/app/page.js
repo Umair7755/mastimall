@@ -37,6 +37,7 @@ export default async function HomePage() {
     slug: dept.slug,
     name: dept.name,
     weight: DEPARTMENT_MIX_WEIGHT[dept.slug] ?? 0.2,
+    categories: (dept.categories || []).map((c) => ({ slug: c.slug, name: c.name, color: c.color || "", active: c.active })),
     all: allBuckets[index] || [],
   }));
 
