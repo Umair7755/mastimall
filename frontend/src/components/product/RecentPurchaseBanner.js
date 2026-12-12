@@ -120,7 +120,7 @@ export function RecentPurchaseBanner({ productTitle = "this toy" }) {
   const color = AVATAR_COLORS[index % AVATAR_COLORS.length];
 
   return (
-    <div className="pointer-events-none fixed bottom-[calc(var(--mobile-chrome-bottom)+0.5rem)] left-3 z-40 sm:left-5 lg:!bottom-6">
+    <div className="hide-on-keyboard pointer-events-none fixed bottom-[calc(var(--mobile-chrome-bottom)+0.5rem)] left-3 z-40 sm:left-5 lg:!bottom-6">
       <AnimatePresence>
         {visible ? (
           <motion.aside

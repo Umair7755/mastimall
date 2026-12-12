@@ -659,3 +659,14 @@ button:disabled,
   color: var(--color-danger);
   font-weight: 600;
 }
+
+/* Phones: while typing in a page form, give the form the whole screen (see KeyboardWatcher). */
+@media (max-width: 1023px) {
+  html[data-keyboard="open"] header.sticky {
+    position: relative;
+  }
+  html[data-keyboard="open"] .help-chat-dock,
+  html[data-keyboard="open"] .hide-on-keyboard {
+    display: none !important;
+  }
+}

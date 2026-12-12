@@ -336,6 +336,7 @@ export function HelpChat() {
 
   return (
     <div
+      data-keyboard-ignore
       className={cn(
         "pointer-events-none fixed z-[45] flex flex-col items-end gap-3",
         open
