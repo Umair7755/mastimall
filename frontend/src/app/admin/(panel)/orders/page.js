@@ -1,12 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { ChevronDown, MessageCircle, Phone } from "lucide-react";
 import {
   AdminButton,
-  AdminInput,
   AdminSelect,
   Badge,
   Card,
+  FilterBar,
   PageHeader,
   Pagination,
   StatCard,
@@ -18,7 +19,7 @@ import { whatsappChatUrl } from "@/lib/phone";
 
 const STATUSES = ["new", "confirmed", "packed", "shipped", "delivered", "cancelled", "returned"];
 const ADVANCE_FILTERS = [
-  { value: "", label: "All advance plans" },
+  { value: "", label: "All plans" },
   { value: "none", label: "COD only" },
   { value: "25", label: "Advance 25%" },
   { value: "50", label: "Advance 50%" },
@@ -86,6 +87,7 @@ export default function AdminOrdersPage() {
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
+  const [showStats, setShowStats] = useState(false);
 
   async function load({
     nextQ = q,
@@ -169,7 +171,7 @@ export default function AdminOrdersPage() {
     <div>
       <PageHeader title="Orders" description="Track fulfillment, advance payments, and receipts." />
 
-      <div className="mb-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="mb-2 grid grid-cols-2 gap-2 sm:mb-4 sm:gap-3 xl:grid-cols-4">
         <button type="button" className="cursor-pointer text-left" onClick={() => filterByStatus("")}>
           <StatCard
             label="All orders"
@@ -200,7 +202,19 @@ export default function AdminOrdersPage() {
         />
       </div>
 
-      <div className="mb-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      {/* On a phone the orders matter most, so the remaining numbers stay folded away. */}
+      <button
+        type="button"
+        onClick={() => setShowStats((open) => !open)}
+        aria-expanded={showStats}
+        className="mb-2 flex min-h-11 w-full items-center justify-center gap-1.5 text-sm font-semibold text-indigo-600 lg:hidden"
+      >
+        {showStats ? "Fewer stats" : "More stats"}
+        <ChevronDown size={16} aria-hidden="true" className={cn("transition", showStats && "rotate-180")} />
+      </button>
+
+      <div className={cn(!showStats && "hidden lg:block")}>
+      <div className="mb-2 grid grid-cols-2 gap-2 sm:mb-4 sm:gap-3 xl:grid-cols-4">
         <StatCard
           label="Advance collected"
           value={formatMoney(stats.advanceCollected ?? 0)}
@@ -221,7 +235,7 @@ export default function AdminOrdersPage() {
         </button>
       </div>
 
-      <div className="mb-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+      <div className="mb-4 grid grid-cols-2 gap-2 sm:gap-3 xl:grid-cols-5">
         {[
           { key: "packed", tone: "indigo", hint: "Being prepared" },
           { key: "shipped", tone: "indigo", hint: "With courier" },
@@ -239,16 +253,11 @@ export default function AdminOrdersPage() {
           </button>
         ))}
       </div>
+      </div>
 
       <Card className="mb-4 p-3">
-        <form className="flex flex-wrap gap-2" onSubmit={search}>
-          <AdminInput
-            className="min-w-[220px] flex-1"
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder="Search order #, phone, city…"
-          />
-          <AdminSelect className="w-44" value={status} onChange={(e) => filterByStatus(e.target.value)}>
+        <FilterBar value={q} onChange={setQ} onSubmit={search} placeholder="Search order #, phone, city…">
+          <AdminSelect className="lg:w-44" value={status} onChange={(e) => filterByStatus(e.target.value)} aria-label="Order status">
             <option value="">All statuses</option>
             {STATUSES.map((item) => (
               <option key={item} value={item}>
@@ -256,30 +265,27 @@ export default function AdminOrdersPage() {
               </option>
             ))}
           </AdminSelect>
-          <AdminSelect className="w-48" value={advancePlan} onChange={(e) => filterByAdvance(e.target.value)}>
+          <AdminSelect className="lg:w-48" value={advancePlan} onChange={(e) => filterByAdvance(e.target.value)} aria-label="Advance plan">
             {ADVANCE_FILTERS.map((item) => (
               <option key={item.value || "all"} value={item.value}>
                 {item.label}
               </option>
             ))}
           </AdminSelect>
-          <AdminButton type="submit" variant="secondary">
-            Search
-          </AdminButton>
-        </form>
+        </FilterBar>
       </Card>
 
       {error ? <p className="mb-3 text-sm text-rose-600">{error}</p> : null}
 
-      <div className="grid gap-3">
+      <div data-list-top className="grid scroll-mt-16 grid-cols-1 gap-3">
         {loading && !data ? <p className="text-sm text-slate-500">Loading…</p> : null}
         {(data?.items || []).map((order) => {
           const plan = order.payment?.advancePlan || "none";
           const hasAdvance = plan !== "none";
           return (
-            <Card key={order.id} className="p-4">
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div>
+            <Card key={order.id} className="p-3 sm:p-4">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                <div className="min-w-0 break-words">
                   <div className="flex flex-wrap items-center gap-2">
                     <p className="text-base font-semibold text-slate-900">{order.orderNumber}</p>
                     <Badge tone={tone(order.status)}>{statusLabel(order.status)}</Badge>
@@ -323,8 +329,9 @@ export default function AdminOrdersPage() {
                     </p>
                   )}
                 </div>
-                <div className="text-right">
-                  <p className="text-base font-semibold tabular-nums">{formatMoney(order.total)}</p>
+                {/* Phone: shaded strip with the total on the left. Wider: right-aligned column. */}
+                <div className="rounded-lg bg-slate-50 p-3 sm:shrink-0 sm:bg-transparent sm:p-0 sm:text-right">
+                  <p className="text-lg font-semibold tabular-nums sm:text-base">{formatMoney(order.total)}</p>
                   {hasAdvance ? (
                     <div className="mt-1 space-y-0.5 text-xs text-slate-600">
                       <p>
@@ -336,7 +343,7 @@ export default function AdminOrdersPage() {
                       <p>Balance {formatMoney(order.payment?.balanceAmount || 0)}</p>
                     </div>
                   ) : null}
-                  <div className="mt-1 flex justify-end">
+                  <div className="mt-1 flex sm:justify-end">
                     <Badge tone={paymentTone(order.payment?.method)}>{paymentLabel(order.payment?.method)}</Badge>
                   </div>
                   <p className="mt-1 text-xs uppercase tracking-wide text-slate-500">
@@ -344,9 +351,31 @@ export default function AdminOrdersPage() {
                   </p>
                 </div>
               </div>
-              <ul className="mt-3 grid gap-1 border-t border-slate-100 pt-3 text-sm text-slate-600">
+              {order.customer?.phone ? (
+                <div className="mt-3 grid auto-cols-fr grid-flow-col gap-2 lg:hidden">
+                  <a
+                    href={`tel:${order.customer.phone.replace(/[^\d+]/g, "")}`}
+                    className="inline-flex h-11 items-center justify-center gap-2 rounded-lg border border-indigo-200 bg-indigo-50 text-sm font-semibold text-indigo-700"
+                  >
+                    <Phone size={16} aria-hidden="true" />
+                    Call
+                  </a>
+                  {whatsappChatUrl(order.customer.whatsapp || order.customer.phone) ? (
+                    <a
+                      href={whatsappChatUrl(order.customer.whatsapp || order.customer.phone)}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex h-11 items-center justify-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 text-sm font-semibold text-emerald-700"
+                    >
+                      <MessageCircle size={16} aria-hidden="true" />
+                      WhatsApp
+                    </a>
+                  ) : null}
+                </div>
+              ) : null}
+              <ul className="mt-3 grid grid-cols-1 gap-1 border-t border-slate-100 pt-3 text-sm text-slate-600">
                 {(order.items || []).map((item, index) => (
-                  <li key={`${order.id}-${index}`}>
+                  <li key={`${order.id}-${index}`} className="break-words">
                     {item.qty} × {item.title}
                   </li>
                 ))}
@@ -361,7 +390,7 @@ export default function AdminOrdersPage() {
                       href={order.payment.receipt.url}
                       target="_blank"
                       rel="noreferrer"
-                      className="text-xs font-semibold text-indigo-600 hover:underline"
+                      className="-my-2 inline-flex min-h-11 shrink-0 items-center text-xs font-semibold text-indigo-600 hover:underline lg:my-0 lg:min-h-0"
                     >
                       Open full size
                     </a>
@@ -380,9 +409,10 @@ export default function AdminOrdersPage() {
                   {hasAdvance ? "Advance receipt missing." : "No payment receipt attached."}
                 </p>
               )}
-              <div className="mt-3 flex flex-wrap items-center gap-2">
+              <div className="mt-3 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
                 <AdminSelect
-                  className={cn("w-52")}
+                  className="col-span-2 sm:w-52"
+                  aria-label={`Status of ${order.orderNumber}`}
                   value={order.status}
                   onChange={(e) => updateStatus(order.id, e.target.value)}
                 >
@@ -411,13 +441,23 @@ export default function AdminOrdersPage() {
                       Reject advance
                     </AdminButton>
                     {order.payment?.balanceAmount > 0 ? (
-                      <AdminButton type="button" variant="secondary" onClick={() => updatePayment(order.id, "paid")}>
+                      <AdminButton
+                        type="button"
+                        variant="secondary"
+                        className="col-span-2"
+                        onClick={() => updatePayment(order.id, "paid")}
+                      >
                         Mark fully paid
                       </AdminButton>
                     ) : null}
                   </>
                 ) : (
-                  <AdminButton type="button" variant="secondary" onClick={() => updatePayment(order.id, "paid")}>
+                  <AdminButton
+                    type="button"
+                    variant="secondary"
+                    className="col-span-2"
+                    onClick={() => updatePayment(order.id, "paid")}
+                  >
                     Mark paid
                   </AdminButton>
                 )}

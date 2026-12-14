@@ -30,7 +30,7 @@ function DeskCard({ product }) {
             src={image?.url}
             alt={image?.alt || product.title}
             sizes="220px"
-            className="object-contain p-4 transition duration-300 group-hover:scale-105"
+            className="object-cover transition duration-300 group-hover:scale-105"
           />
           {onSale ? (
             <span className="absolute left-2 top-2">

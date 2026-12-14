@@ -124,7 +124,7 @@ export default function AdminShippingPage() {
         description="Set one delivery fee for the whole order. Checkout, cart, and product pages read these live values."
       />
 
-      <div className="mb-5 grid gap-3 sm:grid-cols-3">
+      <div className="mb-4 grid grid-cols-3 gap-2 sm:gap-3 lg:mb-5">
         <StatCard
           label="Near cities"
           value={formatRs(preview.nearFee)}
@@ -145,7 +145,7 @@ export default function AdminShippingPage() {
         />
       </div>
 
-      <form onSubmit={onSubmit} className="grid gap-4 xl:grid-cols-[minmax(0,1.2fr)_minmax(20rem,0.8fr)]">
+      <form onSubmit={onSubmit} className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.2fr)_minmax(20rem,0.8fr)]">
         <Card className="overflow-hidden">
           <div className="border-b border-slate-100 bg-gradient-to-r from-slate-50 via-white to-emerald-50/60 px-4 py-3">
             <div className="flex items-center gap-2">
@@ -159,10 +159,11 @@ export default function AdminShippingPage() {
             </div>
           </div>
 
-          <div className="grid gap-4 p-4 sm:grid-cols-3">
+          <div className="grid grid-cols-2 gap-3 p-3 sm:grid-cols-3 sm:gap-4 sm:p-4">
             <AdminField label="Near-city fee (Rs)">
               <AdminInput
                 type="number"
+                inputMode="numeric"
                 min="0"
                 step="1"
                 value={form.nearFee}
@@ -173,6 +174,7 @@ export default function AdminShippingPage() {
             <AdminField label="Other-city fee (Rs)">
               <AdminInput
                 type="number"
+                inputMode="numeric"
                 min="0"
                 step="1"
                 value={form.farFee}
@@ -180,9 +182,10 @@ export default function AdminShippingPage() {
                 required
               />
             </AdminField>
-            <AdminField label="Free shipping from (Rs)">
+            <AdminField label="Free shipping from (Rs)" className="col-span-2 sm:col-span-1">
               <AdminInput
                 type="number"
+                inputMode="numeric"
                 min="0"
                 step="1"
                 value={form.freeAt}
@@ -191,7 +194,7 @@ export default function AdminShippingPage() {
               />
             </AdminField>
 
-            <AdminField label="Near cities" className="sm:col-span-3">
+            <AdminField label="Near cities" className="col-span-2 sm:col-span-3">
               <textarea
                 value={citiesText}
                 onChange={(e) => {
@@ -220,7 +223,7 @@ export default function AdminShippingPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-3 border-t border-slate-100 px-4 py-3">
-            <AdminButton type="submit" disabled={pending}>
+            <AdminButton type="submit" disabled={pending} className="w-full sm:w-auto">
               {pending ? "Saving…" : "Save shipping"}
             </AdminButton>
             {saved ? <p className="text-sm font-medium text-emerald-600">Saved — live on storefront.</p> : null}

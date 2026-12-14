@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { adminFetch, adminMutate, slugify } from "@/lib/admin";
+import { cn } from "@/lib/cn";
 import { SortableList } from "@/components/admin/SortableList";
 import {
   AdminButton,
@@ -36,6 +37,13 @@ export default function AdminCategoriesPage() {
   const [slugTouched, setSlugTouched] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [loading, setLoading] = useState(true);
+  /** Phones only: the form is always visible next to the list on desktop. */
+  const [formOpen, setFormOpen] = useState(false);
+
+  function openForm() {
+    setFormOpen(true);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
 
   async function load() {
     setLoading(true);
@@ -112,6 +120,7 @@ export default function AdminCategoriesPage() {
     setEditingId(null);
     setSlugTouched(false);
     setPickerOpen(false);
+    setFormOpen(false);
     setError("");
   }
 
@@ -129,7 +138,7 @@ export default function AdminCategoriesPage() {
     setSlugTouched(true);
     setPickerOpen(false);
     setError("");
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    openForm();
   }
 
   function setField(key, value) {
@@ -200,14 +209,25 @@ export default function AdminCategoriesPage() {
             <AdminButton type="button" variant="secondary" onClick={resetForm}>
               Cancel edit
             </AdminButton>
-          ) : null
+          ) : formOpen ? (
+            <AdminButton type="button" variant="secondary" className="lg:hidden" onClick={resetForm}>
+              Close form
+            </AdminButton>
+          ) : (
+            <AdminButton type="button" className="lg:hidden" onClick={openForm}>
+              <Plus size={16} aria-hidden="true" />
+              Add category
+            </AdminButton>
+          )
         }
       />
 
-      <div className="grid gap-5 lg:grid-cols-[360px_minmax(0,1fr)]">
-        <Card className="p-4">
+      {error && !formOpen ? <p className="mb-3 text-sm text-rose-600 lg:hidden">{error}</p> : null}
+
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[360px_minmax(0,1fr)] lg:gap-5">
+        <Card className={cn("p-3 sm:p-4", !formOpen && "hidden lg:block")}>
           <p className="text-sm font-semibold text-slate-900">{editingId ? "Edit category" : "Add category"}</p>
-          <form onSubmit={onSubmit} className="mt-3 grid gap-3">
+          <form onSubmit={onSubmit} className="mt-3 grid grid-cols-1 gap-3">
             <AdminField label="Name">
               <AdminInput value={form.name} onChange={(e) => setField("name", e.target.value)} required />
             </AdminField>
@@ -247,7 +267,7 @@ export default function AdminCategoriesPage() {
                 <button
                   type="button"
                   onClick={() => setPickerOpen((open) => !open)}
-                  className="grid h-10 w-12 place-items-center rounded-lg border border-slate-200 bg-slate-50 text-xl"
+                  className="grid h-11 w-12 shrink-0 place-items-center lg:h-10 rounded-lg border border-slate-200 bg-slate-50 text-xl"
                   aria-label="Pick emoji"
                 >
                   {form.emoji || "＋"}
@@ -280,7 +300,7 @@ export default function AdminCategoriesPage() {
             <AdminField label="Color">
               <AdminInput type="color" value={form.color} onChange={(e) => setField("color", e.target.value)} />
             </AdminField>
-            <label className="inline-flex items-center gap-2 text-sm text-slate-700">
+            <label className="inline-flex min-h-11 items-center gap-2 text-sm text-slate-700 lg:min-h-0">
               <input type="checkbox" checked={form.active} onChange={(e) => setField("active", e.target.checked)} />
               Active on store
             </label>
@@ -292,7 +312,7 @@ export default function AdminCategoriesPage() {
         </Card>
 
         <Card className="overflow-hidden">
-          <div className="border-b border-slate-100 px-4 py-3">
+          <div className="border-b border-slate-100 px-3 py-3 sm:px-4">
             <p className="text-sm font-semibold text-slate-900">Category tree</p>
             <p className="text-xs text-slate-500">
               Grab any row and drag it up or down to change its place in the store menu. On a phone, press and hold the row first.{" "}
@@ -308,7 +328,7 @@ export default function AdminCategoriesPage() {
           </p>
           <SortableList
             className="divide-y divide-slate-100"
-            itemClassName="px-4 py-3"
+            itemClassName="px-3 py-3 sm:px-4"
             items={group.items}
             disabled={savingOrder}
             onReorder={saveOrder}
@@ -316,27 +336,27 @@ export default function AdminCategoriesPage() {
               <>
                 <div className="flex items-center gap-2">
                   {handle}
-                  <span className="grid h-9 w-9 place-items-center rounded-xl text-lg" style={{ background: parent.color || "#EEF0FF" }}>
+                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl text-lg" style={{ background: parent.color || "#EEF0FF" }}>
                     {parent.emoji || "📦"}
                   </span>
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-semibold text-slate-900">{parent.name}</p>
-                    <p className="text-xs text-slate-500">
+                    <p className="truncate text-xs text-slate-500">
                       {parent.departmentName || parent.departmentSlug} · /{parent.slug}
                       {!parent.active ? " · hidden" : ""}
                     </p>
                   </div>
-                  <button type="button" className="rounded-lg p-2 text-slate-500 hover:bg-slate-100" onClick={() => startEdit(parent)} aria-label="Edit">
+                  <button type="button" className="grid h-11 w-11 shrink-0 place-items-center rounded-lg text-slate-500 hover:bg-slate-100 lg:h-9 lg:w-9" onClick={() => startEdit(parent)} aria-label="Edit">
                     <Pencil size={15} />
                   </button>
-                  <button type="button" className="rounded-lg p-2 text-rose-500 hover:bg-rose-50" onClick={() => onDelete(parent)} aria-label="Delete">
+                  <button type="button" className="-ml-2 grid h-11 w-11 shrink-0 place-items-center rounded-lg text-rose-600 hover:bg-rose-50 lg:ml-0 lg:h-9 lg:w-9" onClick={() => onDelete(parent)} aria-label="Delete">
                     <Trash2 size={15} />
                   </button>
                 </div>
                 {parent.children?.length ? (
                   <SortableList
-                    className="mt-2 space-y-1 border-l border-slate-200 pl-4"
-                    itemClassName="flex items-center gap-2 rounded-lg px-2 py-1.5 hover:bg-slate-50"
+                    className="mt-2 space-y-1 border-l border-slate-200 pl-1 sm:pl-4"
+                    itemClassName="flex items-center gap-2 rounded-lg py-0.5 pl-1 hover:bg-slate-50 sm:px-2 lg:py-1.5"
                     items={parent.children}
                     disabled={savingOrder}
                     onReorder={saveOrder}
@@ -346,12 +366,12 @@ export default function AdminCategoriesPage() {
                         <span className="text-base">{child.emoji || "•"}</span>
                         <div className="min-w-0 flex-1">
                           <p className="truncate text-sm font-medium text-slate-800">{child.name}</p>
-                          <p className="text-[11px] text-slate-500">/{child.slug}</p>
+                          <p className="truncate text-[11px] text-slate-500">/{child.slug}</p>
                         </div>
-                        <button type="button" className="rounded-lg p-1.5 text-slate-500 hover:bg-white" onClick={() => startEdit(child)} aria-label="Edit subcategory">
+                        <button type="button" className="grid h-11 w-11 shrink-0 place-items-center rounded-lg text-slate-500 hover:bg-white lg:h-7 lg:w-7" onClick={() => startEdit(child)} aria-label="Edit subcategory">
                           <Pencil size={14} />
                         </button>
-                        <button type="button" className="rounded-lg p-1.5 text-rose-500 hover:bg-rose-50" onClick={() => onDelete(child)} aria-label="Delete subcategory">
+                        <button type="button" className="-ml-2 grid h-11 w-11 shrink-0 place-items-center rounded-lg text-rose-600 hover:bg-rose-50 lg:ml-0 lg:h-7 lg:w-7" onClick={() => onDelete(child)} aria-label="Delete subcategory">
                           <Trash2 size={14} />
                         </button>
                       </>
@@ -362,7 +382,7 @@ export default function AdminCategoriesPage() {
                 )}
                 <button
                   type="button"
-                  className="mt-2 inline-flex items-center gap-1 pl-11 text-xs font-semibold text-indigo-600"
+                  className="inline-flex min-h-11 items-center gap-1 pl-11 text-xs font-semibold text-indigo-600 lg:mt-2 lg:min-h-0"
                   onClick={() => {
                     resetForm();
                     setForm((prev) => ({
@@ -370,6 +390,7 @@ export default function AdminCategoriesPage() {
                       departmentId: parent.departmentId,
                       parentId: parent.id,
                     }));
+                    openForm();
                   }}
                 >
                   <Plus size={12} />

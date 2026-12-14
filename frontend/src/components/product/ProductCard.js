@@ -47,15 +47,13 @@ export function ProductCard({ product, hot = false, index = 0, compact = false }
         <Link href={href} prefetch={false} className="block">
           <div
             ref={mediaRef}
-            className={`relative overflow-hidden bg-gradient-to-br from-[#fff7ec] via-[#f3f0ff] to-[#ffe8f1] ${
-              compact ? "aspect-square" : "aspect-square sm:aspect-[5/4]"
-            }`}
+            className="relative aspect-square overflow-hidden bg-gradient-to-br from-[#fff7ec] via-[#f3f0ff] to-[#ffe8f1]"
           >
             <ToyImage
               src={image?.url}
               alt={image?.alt || product.title}
               sizes={compact ? "(min-width: 1024px) 14vw, 42vw" : "(min-width: 1024px) 22vw, 48vw"}
-              className={`object-cover transition duration-300 group-hover:scale-105 sm:object-contain ${compact ? "sm:p-2.5" : "sm:p-4"}`}
+              className="object-cover transition duration-300 group-hover:scale-105"
             />
 
             {hot ? (

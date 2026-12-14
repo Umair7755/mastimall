@@ -14,6 +14,15 @@ const categorySchema = new Schema(
     color: { type: String, default: '#EEF0FF' },
     order: { type: Number, default: 0 },
     active: { type: Boolean, default: true },
+    /** Smart fill from product details; see lib/categoryRules.js. Missing = 'auto' (read from the name). */
+    rule: {
+      mode: { type: String, enum: ['auto', 'custom', 'off'] },
+      audience: { type: [String], default: undefined },
+      ageBands: { type: [String], default: undefined },
+      minPrice: Number,
+      maxPrice: Number,
+      onSale: Boolean,
+    },
     filters: [
       {
         key: { type: String },

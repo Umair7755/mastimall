@@ -161,7 +161,7 @@ export function VendorForm({ productId, link = null, savedVendors = [], onSaved,
     "flex min-h-14 flex-1 cursor-pointer items-center justify-center gap-2 rounded-xl border text-sm font-semibold transition focus-within:ring-2 focus-within:ring-indigo-300";
 
   return (
-    <div ref={formRef} className="scroll-mt-32 lg:scroll-mt-20">
+    <div ref={formRef} className="scroll-mt-16 lg:scroll-mt-20">
       <Card className="mb-4">
         <form
           noValidate
@@ -183,7 +183,7 @@ export function VendorForm({ productId, link = null, savedVendors = [], onSaved,
             </button>
           </div>
 
-          <div className="grid gap-4 p-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 p-3 sm:grid-cols-2 sm:p-4">
             <div className="sm:col-span-2">
               <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500">Visiting card photo</p>
               {form.cards.length || uploading ? (
@@ -330,7 +330,7 @@ export function VendorForm({ productId, link = null, savedVendors = [], onSaved,
             </AdminField>
           </div>
 
-          <div className="sticky bottom-0 rounded-b-xl border-t border-slate-100 bg-white px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3">
+          <div className="sticky bottom-[var(--admin-bar)] rounded-b-xl border-t border-slate-100 bg-white px-3 py-3 sm:px-4">
             {error ? (
               <p role="alert" className="mb-2 text-sm font-medium text-rose-600">
                 {error}

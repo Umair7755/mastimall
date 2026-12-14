@@ -1,3 +1,5 @@
+import { effectiveRule } from './categoryRules.js';
+
 function ref(doc, fields) {
   if (!doc) return null;
   if (doc._id && doc.slug) {
@@ -71,6 +73,9 @@ export function presentCategory(category) {
     color: doc.color || '#EEF0FF',
     order: doc.order || 0,
     active: doc.active !== false,
+    rule: { mode: 'auto', ...(doc.rule || {}) },
+    /** What actually fills the category right now (null = only products placed by hand). */
+    effectiveRule: effectiveRule(doc),
     filters: doc.filters || [],
     seo: doc.seo || {},
     children: Array.isArray(doc.children) ? doc.children : undefined,

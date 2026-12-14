@@ -17,7 +17,7 @@ export default function AdminEditProductPage({ params }) {
         actions={
           <Link
             href={`/admin/products/${id}/vendors`}
-            className="inline-flex h-10 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+            className="inline-flex h-11 items-center lg:h-10 gap-2 rounded-lg border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 hover:bg-slate-50"
           >
             <Users size={16} aria-hidden="true" />
             Vendors

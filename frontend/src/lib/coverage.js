@@ -1,4 +1,4 @@
-import { getProductSlugs } from "@/lib/data";
+import { getCatalogIndex } from "@/lib/data";
 
 /**
  * Which listing pages actually have products.
@@ -7,11 +7,12 @@ import { getProductSlugs } from "@/lib/data";
  * Returns null when the catalog can't be read, and callers then treat every page as full.
  */
 export async function catalogCoverage() {
-  const slugs = await getProductSlugs().catch(() => null);
-  if (!Array.isArray(slugs)) return null;
+  const index = await getCatalogIndex().catch(() => null);
+  if (!index) return null;
+  const { slugs, listingPaths } = index;
 
   const detailed = slugs.some((item) => Array.isArray(item.ageBands));
-  const paths = new Set();
+  const paths = new Set(listingPaths);
   const ages = new Set();
   const audiences = new Set();
   const prices = [];
@@ -26,6 +27,7 @@ export async function catalogCoverage() {
       if (who === "unisex") {
         audiences.add("boys");
         audiences.add("girls");
+        if ((item.ageBands || []).some((band) => band === "0-1" || band === "1-3")) audiences.add("baby");
       }
     }
     if (Number.isFinite(item.price)) prices.push(item.price);

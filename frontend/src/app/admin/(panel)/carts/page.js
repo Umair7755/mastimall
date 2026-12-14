@@ -6,15 +6,16 @@ import { Suspense, useEffect, useState } from "react";
 import { Ban, Trash2 } from "lucide-react";
 import {
   AdminButton,
-  AdminInput,
   AdminSelect,
   Badge,
   Card,
+  FilterBar,
   PageHeader,
   Pagination,
 } from "@/components/admin/ui";
 import { adminFetch } from "@/lib/admin";
 import { refreshAdminBadges } from "@/lib/adminEvents";
+import { cn } from "@/lib/cn";
 
 function formatWhen(value) {
   if (!value) return "—";
@@ -195,34 +196,29 @@ function AdminCartsPageInner() {
         description="Each number is shoppers (people), not products. Open a row to see which items they added."
       />
 
-      <div className="mb-4 grid gap-3 sm:grid-cols-3">
+      <div className="mb-4 grid grid-cols-3 gap-2 sm:gap-3">
         <Card className="p-3">
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Left without buying</p>
+          <p className="text-xs font-semibold leading-tight text-slate-500 sm:text-[11px] sm:uppercase sm:tracking-wide">Left without buying</p>
           <p className="mt-1 text-2xl font-semibold tabular-nums">{summary.abandoned}</p>
-          <p className="text-xs text-slate-500">Shoppers idle 2h+ with items still in cart</p>
+          <p className="hidden text-xs text-slate-500 sm:block">Shoppers idle 2h+ with items still in cart</p>
         </Card>
         <Card className="p-3">
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Shopping now</p>
+          <p className="text-xs font-semibold leading-tight text-slate-500 sm:text-[11px] sm:uppercase sm:tracking-wide">Shopping now</p>
           <p className="mt-1 text-2xl font-semibold tabular-nums">{summary.open}</p>
-          <p className="text-xs text-slate-500">Shoppers active in the last 2 hours</p>
+          <p className="hidden text-xs text-slate-500 sm:block">Shoppers active in the last 2 hours</p>
         </Card>
         <Card className="p-3">
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Total shoppers</p>
+          <p className="text-xs font-semibold leading-tight text-slate-500 sm:text-[11px] sm:uppercase sm:tracking-wide">Total shoppers</p>
           <p className="mt-1 text-2xl font-semibold tabular-nums">{summary.all}</p>
-          <p className="text-xs text-slate-500">People with items in cart (not product count)</p>
+          <p className="hidden text-xs text-slate-500 sm:block">People with items in cart (not product count)</p>
         </Card>
       </div>
 
       <Card className="mb-4 p-3">
-        <form className="flex flex-wrap gap-2" onSubmit={search}>
-          <AdminInput
-            className="min-w-[220px] flex-1"
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder="Search name, phone, email, product…"
-          />
+        <FilterBar value={q} onChange={setQ} onSubmit={search} placeholder="Search name, phone, product…">
           <AdminSelect
-            className="w-44"
+            className="lg:w-56"
+            aria-label="Cart type"
             value={kind}
             onChange={(e) => {
               setKind(e.target.value);
@@ -233,23 +229,20 @@ function AdminCartsPageInner() {
             <option value="open">Shopping now</option>
             <option value="all">All shoppers with cart</option>
           </AdminSelect>
-          <AdminButton type="submit" variant="secondary">
-            Search
-          </AdminButton>
-        </form>
+        </FilterBar>
       </Card>
 
       {error ? <p className="mb-3 text-sm text-rose-600">{error}</p> : null}
       {loading && !data ? <p className="text-sm text-slate-500">Loading carts…</p> : null}
 
-      <div className="grid gap-3">
+      <div data-list-top className="grid scroll-mt-16 grid-cols-1 gap-3">
         {(data?.items || []).length ? (
           data.items.map((cart) => {
             const contactBits = [cart.contact?.name, cart.contact?.phone, cart.contact?.email].filter(Boolean);
             const wa = whatsappHref(cart.contact?.phone, cart);
             return (
               <Card key={cart.id} className="overflow-hidden">
-                <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 px-4 py-3">
+                <div className="flex flex-col gap-3 border-b border-slate-100 px-3 py-3 sm:px-4 lg:flex-row lg:items-start lg:justify-between">
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
                       <p className="text-sm font-semibold text-slate-900">
@@ -260,7 +253,7 @@ function AdminCartsPageInner() {
                       </Badge>
                       {cart.registered ? <Badge tone="indigo">Account</Badge> : <Badge tone="slate">Guest</Badge>}
                     </div>
-                    <p className="mt-1 text-xs text-slate-500">
+                    <p className="mt-1 break-words text-xs text-slate-500">
                       {contactBits.length ? contactBits.join(" · ") : "No phone/email yet — browsing only"}
                     </p>
                     <p className="mt-0.5 text-xs text-slate-500">
@@ -268,13 +261,16 @@ function AdminCartsPageInner() {
                       {cart.itemCount === 1 ? "" : "s"}
                     </p>
                   </div>
-                  <div className="flex flex-wrap gap-2">
+                  <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap lg:shrink-0">
                     {wa ? (
                       <a
                         href={wa}
                         target="_blank"
                         rel="noreferrer"
-                        className="inline-flex h-9 items-center rounded-lg bg-emerald-600 px-3 text-xs font-semibold text-white hover:bg-emerald-500"
+                        className={cn(
+                          "inline-flex h-11 items-center justify-center rounded-lg bg-emerald-700 px-3 text-sm font-semibold text-white hover:bg-emerald-600 lg:h-9 lg:text-xs",
+                          !cart.userId && "col-span-2"
+                        )}
                       >
                         WhatsApp offer
                       </a>
@@ -282,7 +278,10 @@ function AdminCartsPageInner() {
                     {cart.userId ? (
                       <Link
                         href={`/admin/users/${cart.userId}`}
-                        className="inline-flex h-9 items-center rounded-lg bg-slate-100 px-3 text-xs font-semibold text-slate-700 hover:bg-slate-200"
+                        className={cn(
+                          "inline-flex h-11 items-center justify-center rounded-lg bg-slate-100 px-3 text-sm font-semibold text-slate-700 hover:bg-slate-200 lg:h-9 lg:text-xs",
+                          !wa && "col-span-2"
+                        )}
                       >
                         View user
                       </Link>
@@ -314,7 +313,7 @@ function AdminCartsPageInner() {
 
                 <div className="divide-y divide-slate-100">
                   {(cart.items || []).map((item) => (
-                    <div key={`${cart.id}-${item.productId}`} className="flex items-center gap-3 px-4 py-2.5">
+                    <div key={`${cart.id}-${item.productId}`} className="flex items-center gap-3 px-3 py-2.5 sm:px-4">
                       <div className="h-12 w-12 shrink-0 overflow-hidden rounded-lg bg-slate-100">
                         {item.image ? (
                           // eslint-disable-next-line @next/next/no-img-element
@@ -323,7 +322,7 @@ function AdminCartsPageInner() {
                       </div>
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-sm font-medium text-slate-900">{item.title || "Product"}</p>
-                        <p className="text-xs text-slate-500">
+                        <p className="truncate text-xs text-slate-500">
                           Qty {item.qty}
                           {item.slug ? ` · ${item.slug}` : ""}
                         </p>
@@ -332,7 +331,7 @@ function AdminCartsPageInner() {
                         <Link
                           href={item.href}
                           target="_blank"
-                          className="shrink-0 text-xs font-semibold text-indigo-600 hover:underline"
+                          className="inline-flex min-h-11 shrink-0 items-center px-2 text-xs font-semibold text-indigo-600 hover:underline lg:min-h-0 lg:px-0"
                         >
                           View
                         </Link>

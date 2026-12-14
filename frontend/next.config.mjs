@@ -1,5 +1,14 @@
+import { existsSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+
+/** "Our story" photo, picked up at build time. See src/components/about/StoryVisual.js. */
+const storyPhoto = ["jpg", "jpeg", "png", "webp"]
+  .map((type) => `/brand/our-story.${type}`)
+  .find((path) => existsSync(fileURLToPath(new URL(`./public${path}`, import.meta.url))));
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  env: { OUR_STORY_PHOTO: storyPhoto || "" },
   cacheComponents: true,
   // Avoid aggressive background refetch loops during local/admin work
   partialPrefetching: false,

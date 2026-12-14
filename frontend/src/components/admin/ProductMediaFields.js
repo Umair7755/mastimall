@@ -69,12 +69,12 @@ export function ProductMediaFields({ images = [], videos = [], onChange, disable
   }
 
   return (
-    <div className="grid gap-4 md:col-span-2">
+    <div className="col-span-2 grid grid-cols-1 gap-4">
       <div>
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
           <div>
             <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Photos</p>
-            <p className="text-[11px] text-slate-400">Click “Set cover” on the image that should show on cards &amp; search.</p>
+            <p className="text-[11px] text-slate-400">Tap “Set cover” on the image that should show on cards &amp; search.</p>
           </div>
           <div className="flex flex-wrap gap-2">
             <input
@@ -89,7 +89,7 @@ export function ProductMediaFields({ images = [], videos = [], onChange, disable
             />
             <label
               htmlFor={imageInputId}
-              className={`inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-xl bg-indigo-600 px-3.5 text-sm font-semibold text-white ${
+              className={`inline-flex min-h-11 cursor-pointer lg:min-h-10 items-center gap-2 rounded-xl bg-indigo-600 px-3.5 text-sm font-semibold text-white ${
                 disabled || busy ? "pointer-events-none opacity-60" : "hover:bg-indigo-500"
               }`}
             >
@@ -117,7 +117,7 @@ export function ProductMediaFields({ images = [], videos = [], onChange, disable
                     type="button"
                     onClick={() => removeImage(index)}
                     disabled={disabled || Boolean(busy)}
-                    className="absolute right-1.5 top-1.5 grid h-8 w-8 place-items-center rounded-full bg-white/95 text-rose-600 shadow-sm"
+                    className="absolute right-1.5 top-1.5 grid h-10 w-10 place-items-center rounded-full bg-white/95 text-rose-600 lg:h-8 lg:w-8 shadow-sm"
                     aria-label="Remove photo"
                   >
                     <Trash2 size={14} />
@@ -132,7 +132,7 @@ export function ProductMediaFields({ images = [], videos = [], onChange, disable
                       type="button"
                       onClick={() => setCover(index)}
                       disabled={disabled || Boolean(busy)}
-                      className="absolute bottom-1.5 left-1.5 inline-flex items-center gap-1 rounded-full bg-white/95 px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-slate-700 shadow-sm hover:bg-indigo-50 hover:text-indigo-700"
+                      className="absolute bottom-1.5 left-1.5 inline-flex items-center gap-1 min-h-9 rounded-full bg-white/95 px-3 py-1 text-[11px] lg:min-h-0 lg:px-2 lg:text-[10px] font-bold uppercase tracking-wide text-slate-700 shadow-sm hover:bg-indigo-50 hover:text-indigo-700"
                     >
                       <Star size={10} aria-hidden="true" />
                       Set cover
@@ -180,7 +180,7 @@ export function ProductMediaFields({ images = [], videos = [], onChange, disable
             />
             <label
               htmlFor={videoInputId}
-              className={`inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 text-sm font-semibold text-slate-800 ${
+              className={`inline-flex min-h-11 cursor-pointer lg:min-h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 text-sm font-semibold text-slate-800 ${
                 disabled || busy ? "pointer-events-none opacity-60" : "hover:bg-slate-50"
               }`}
             >
@@ -205,7 +205,7 @@ export function ProductMediaFields({ images = [], videos = [], onChange, disable
                   type="button"
                   onClick={() => removeVideo(index)}
                   disabled={disabled || Boolean(busy)}
-                  className="absolute right-1.5 top-1.5 grid h-8 w-8 place-items-center rounded-full bg-white/95 text-rose-600 shadow-sm"
+                  className="absolute right-1.5 top-1.5 grid h-10 w-10 place-items-center rounded-full bg-white/95 text-rose-600 lg:h-8 lg:w-8 shadow-sm"
                   aria-label="Remove video"
                 >
                   <Trash2 size={14} />

@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
+import { X } from "lucide-react";
 import { adminFetch, adminMutate, slugify } from "@/lib/admin";
 import {
   AdminButton,
@@ -26,6 +27,7 @@ function emptyForm() {
     departmentId: "",
     categoryId: "",
     subcategoryId: "",
+    extraCategoryIds: [],
     audience: [],
     ageBands: [],
     status: "active",
@@ -113,6 +115,7 @@ export function ProductForm({ productId = null }) {
           departmentId: product.departmentId || "",
           categoryId: product.categoryId || "",
           subcategoryId: product.subcategoryId || "",
+          extraCategoryIds: product.extraCategoryIds || [],
           audience: product.audience || [],
           ageBands: product.ageBands || [],
           status: product.status || "active",
@@ -146,6 +149,22 @@ export function ProductForm({ productId = null }) {
     return list.filter((item) => item.parentId === form.categoryId);
   }, [options, form.categoryId]);
 
+  /** Places a product can also be listed: every category without subcategories, grouped by its parent. */
+  const extraGroups = useMemo(() => {
+    const list = (options?.categories || []).filter((item) => item.departmentId === form.departmentId);
+    return list
+      .filter((item) => !item.parentId)
+      .map((parent) => {
+        const children = list.filter((item) => item.parentId === parent.id);
+        return { id: parent.id, name: parent.name, items: children.some((item) => item.active) ? children : [parent, ...children] };
+      });
+  }, [options, form.departmentId]);
+
+  const mainCategoryId = form.subcategoryId || form.categoryId;
+  const extraCategories = extraGroups
+    .flatMap((group) => group.items)
+    .filter((item) => item.id !== mainCategoryId && form.extraCategoryIds.includes(item.id));
+
   function setField(key, value) {
     setForm((prev) => {
       const next = { ...prev, [key]: value };
@@ -153,6 +172,7 @@ export function ProductForm({ productId = null }) {
       if (key === "departmentId") {
         next.categoryId = "";
         next.subcategoryId = "";
+        next.extraCategoryIds = [];
       }
       if (key === "categoryId") next.subcategoryId = "";
       return next;
@@ -185,6 +205,8 @@ export function ProductForm({ productId = null }) {
       departmentId: form.departmentId,
       categoryId: form.categoryId,
       subcategoryId: form.subcategoryId || null,
+      // Without the category list we can't tell what is still valid, so leave the saved ones alone.
+      extraCategoryIds: options ? extraCategories.map((item) => item.id) : undefined,
       audience: form.audience,
       ageBands: form.ageBands,
       status: form.status,
@@ -227,12 +249,12 @@ export function ProductForm({ productId = null }) {
   if (!options && !error) return <p className="text-sm text-slate-500">Loading form…</p>;
 
   return (
-    <form onSubmit={onSubmit} className="grid gap-4">
-      <Card className="grid gap-4 p-4 md:grid-cols-2">
-        <AdminField label="Title">
+    <form onSubmit={onSubmit} className="grid grid-cols-1 gap-4">
+      <Card className="grid grid-cols-2 gap-3 p-3 sm:gap-4 sm:p-4">
+        <AdminField label="Title" className="col-span-2 md:col-span-1">
           <AdminInput value={form.title} onChange={(e) => setField("title", e.target.value)} required />
         </AdminField>
-        <AdminField label="Slug">
+        <AdminField label="Slug" className="col-span-2 md:col-span-1">
           <AdminInput
             value={form.slug}
             onChange={(e) => {
@@ -243,18 +265,18 @@ export function ProductForm({ productId = null }) {
           />
         </AdminField>
         <AdminField label="Price (Rs)">
-          <AdminInput type="number" min="1" value={form.price} onChange={(e) => setField("price", e.target.value)} required />
+          <AdminInput type="number" inputMode="numeric" min="1" value={form.price} onChange={(e) => setField("price", e.target.value)} required />
         </AdminField>
         <AdminField label="Sale price">
-          <AdminInput type="number" min="0" value={form.salePrice} onChange={(e) => setField("salePrice", e.target.value)} />
+          <AdminInput type="number" inputMode="numeric" min="0" value={form.salePrice} onChange={(e) => setField("salePrice", e.target.value)} />
         </AdminField>
         <AdminField label="Stock">
-          <AdminInput type="number" min="0" value={form.stock} onChange={(e) => setField("stock", e.target.value)} />
+          <AdminInput type="number" inputMode="numeric" min="0" value={form.stock} onChange={(e) => setField("stock", e.target.value)} />
         </AdminField>
         <AdminField label="Brand">
           <AdminInput value={form.brand} onChange={(e) => setField("brand", e.target.value)} />
         </AdminField>
-        <AdminField label="Department">
+        <AdminField label="Department" className="col-span-2 md:col-span-1">
           <AdminSelect value={form.departmentId} onChange={(e) => setField("departmentId", e.target.value)} required>
             <option value="">Select…</option>
             {(options?.departments || []).map((item) => (
@@ -264,7 +286,7 @@ export function ProductForm({ productId = null }) {
             ))}
           </AdminSelect>
         </AdminField>
-        <AdminField label="Category">
+        <AdminField label="Category" className="col-span-2 md:col-span-1">
           <AdminSelect value={form.categoryId} onChange={(e) => setField("categoryId", e.target.value)} required>
             <option value="">Select…</option>
             {parentCategories.map((item) => (
@@ -275,7 +297,7 @@ export function ProductForm({ productId = null }) {
             ))}
           </AdminSelect>
         </AdminField>
-        <AdminField label="Subcategory">
+        <AdminField label="Subcategory" className="col-span-2 md:col-span-1">
           <AdminSelect
             value={form.subcategoryId}
             onChange={(e) => setField("subcategoryId", e.target.value)}
@@ -291,6 +313,60 @@ export function ProductForm({ productId = null }) {
             ))}
           </AdminSelect>
         </AdminField>
+        {form.departmentId ? (
+          <div className="col-span-2">
+            <AdminField label="Also show in (optional)">
+              <AdminSelect
+                value=""
+                onChange={(e) => {
+                  if (e.target.value) toggleList("extraCategoryIds", e.target.value);
+                }}
+              >
+                <option value="">Add another category…</option>
+                {extraGroups.map((group) => {
+                  const items = group.items.filter(
+                    (item) => item.id !== mainCategoryId && !form.extraCategoryIds.includes(item.id)
+                  );
+                  return items.length ? (
+                    <optgroup key={group.id} label={group.name}>
+                      {items.map((item) => (
+                        <option key={item.id} value={item.id}>
+                          {item.emoji ? `${item.emoji} ` : ""}
+                          {item.name}
+                          {item.effectiveRule ? " (fills itself)" : ""}
+                        </option>
+                      ))}
+                    </optgroup>
+                  ) : null;
+                })}
+              </AdminSelect>
+            </AdminField>
+            {extraCategories.length ? (
+              <ul className="mt-2 flex flex-wrap gap-2">
+                {extraCategories.map((item) => (
+                  <li key={item.id} className="max-w-full">
+                    <button
+                      type="button"
+                      onClick={() => toggleList("extraCategoryIds", item.id)}
+                      aria-label={`Remove from ${item.name}`}
+                      className="inline-flex min-h-11 max-w-full items-center gap-2 rounded-lg bg-indigo-50 px-3 py-1.5 text-left text-sm font-semibold text-indigo-700 lg:min-h-0 lg:text-xs"
+                    >
+                      <span className="min-w-0 break-words">
+                        {item.emoji ? `${item.emoji} ` : ""}
+                        {item.name}
+                      </span>
+                      <X aria-hidden="true" size={14} className="shrink-0" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+            <p className="mt-1.5 text-xs text-slate-500">
+              Use this when a toy fits two places, like a flying car in RC Cars and Drones. Categories marked
+              &ldquo;fills itself&rdquo; use the audience, age and price you set, so you don&apos;t need to add them.
+            </p>
+          </div>
+        ) : null}
         <AdminField label="Status">
           <AdminSelect value={form.status} onChange={(e) => setField("status", e.target.value)}>
             <option value="active">Visible on store</option>
@@ -307,12 +383,12 @@ export function ProductForm({ productId = null }) {
           disabled={pending}
           onChange={({ images, videos }) => setForm((prev) => ({ ...prev, images, videos }))}
         />
-        <AdminField label="Description" className="md:col-span-2">
+        <AdminField label="Description" className="col-span-2">
           <AdminTextarea value={form.description} onChange={(e) => setField("description", e.target.value)} rows={4} />
         </AdminField>
       </Card>
 
-      <Card className="grid gap-4 p-4">
+      <Card className="grid grid-cols-1 gap-4 p-3 sm:p-4">
         <div>
           <p className="text-sm font-semibold text-slate-900">Google &amp; search</p>
           <p className="text-xs text-slate-500">
@@ -362,7 +438,7 @@ export function ProductForm({ productId = null }) {
         </AdminField>
       </Card>
 
-      <Card className="grid gap-4 p-4">
+      <Card className="grid grid-cols-1 gap-4 p-3 sm:p-4">
         <div>
           <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Audience</p>
           <div className="flex flex-wrap gap-2">
@@ -371,7 +447,7 @@ export function ProductForm({ productId = null }) {
                 key={item}
                 type="button"
                 onClick={() => toggleList("audience", item)}
-                className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${
+                className={`min-h-11 min-w-11 rounded-lg px-3 py-1.5 text-sm font-semibold lg:min-h-0 lg:min-w-0 lg:text-xs ${
                   form.audience.includes(item) ? "bg-indigo-600 text-white" : "bg-slate-100 text-slate-700"
                 }`}
               >
@@ -388,7 +464,7 @@ export function ProductForm({ productId = null }) {
                 key={item}
                 type="button"
                 onClick={() => toggleList("ageBands", item)}
-                className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${
+                className={`min-h-11 min-w-11 rounded-lg px-3 py-1.5 text-sm font-semibold lg:min-h-0 lg:min-w-0 lg:text-xs ${
                   form.ageBands.includes(item) ? "bg-indigo-600 text-white" : "bg-slate-100 text-slate-700"
                 }`}
               >
@@ -397,31 +473,37 @@ export function ProductForm({ productId = null }) {
             ))}
           </div>
         </div>
-        <div className="flex flex-wrap gap-4 text-sm text-slate-700">
-          <label className="inline-flex items-center gap-2">
+        <div className="flex flex-wrap gap-x-5 gap-y-1 text-sm text-slate-700">
+          <label className="inline-flex min-h-11 items-center gap-2 lg:min-h-0">
             <input type="checkbox" checked={form.isNew} onChange={(e) => setField("isNew", e.target.checked)} />
             New
           </label>
-          <label className="inline-flex items-center gap-2">
+          <label className="inline-flex min-h-11 items-center gap-2 lg:min-h-0">
             <input type="checkbox" checked={form.isFeatured} onChange={(e) => setField("isFeatured", e.target.checked)} />
             Featured
           </label>
-          <label className="inline-flex items-center gap-2">
+          <label className="inline-flex min-h-11 items-center gap-2 lg:min-h-0">
             <input type="checkbox" checked={form.fragile} onChange={(e) => setField("fragile", e.target.checked)} />
             Fragile
           </label>
         </div>
       </Card>
 
-      {error ? <p className="text-sm text-rose-600">{error}</p> : null}
-
-      <div className="flex gap-2">
-        <AdminButton type="submit" disabled={pending}>
+      {/* Phone: Save stays on screen, so a quick price or stock change needs no scrolling to the end. */}
+      <div className="sticky bottom-[var(--admin-bar)] z-10 -mx-3 border-t border-slate-200 bg-white px-3 py-2 sm:-mx-4 sm:px-4 lg:static lg:mx-0 lg:border-0 lg:bg-transparent lg:p-0">
+        {error ? (
+          <p role="alert" className="mb-2 text-sm text-rose-600 lg:mb-4">
+            {error}
+          </p>
+        ) : null}
+        <div className="flex gap-2">
+        <AdminButton type="submit" disabled={pending} className="flex-1 lg:flex-none">
           {pending ? "Saving…" : productId ? "Save changes" : "Create product"}
         </AdminButton>
         <AdminButton type="button" variant="secondary" disabled={pending} onClick={() => router.push("/admin/products")}>
           Cancel
         </AdminButton>
+        </div>
       </div>
     </form>
   );

@@ -60,12 +60,17 @@ export async function getProduct(slug) {
   return apiGet(`/products/${slug}`);
 }
 
-export async function getProductSlugs() {
+/** Every product's path, plus listing pages filled by smart rules or "also show in" categories. */
+export async function getCatalogIndex() {
   "use cache";
   cacheLife("hours");
-  cacheTag("products");
+  cacheTag("products", "departments");
   const data = await apiGet("/products/slugs");
-  return data?.slugs || [];
+  return { slugs: data?.slugs || [], listingPaths: data?.listingPaths || [] };
+}
+
+export async function getProductSlugs() {
+  return (await getCatalogIndex()).slugs;
 }
 
 export async function loadShell() {

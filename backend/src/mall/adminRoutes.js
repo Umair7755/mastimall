@@ -14,7 +14,7 @@ import { Review } from './models/Review.js';
 import { Notify } from './models/Notify.js';
 import { ProductVendor } from './models/Vendor.js';
 import { presentCategory, presentDepartment, presentProduct } from './lib/present.js';
-import { nestCategories, resolveProductCategoryIds } from './lib/categoryTree.js';
+import { nestCategories, resolveExtraCategoryIds, resolveProductCategoryIds } from './lib/categoryTree.js';
 import { createProductUploadUrl, r2Configured } from './lib/r2.js';
 import { presentReview, refreshProductRating } from './lib/reviews.js';
 import { pingRevalidate } from './lib/revalidate.js';
@@ -226,6 +226,7 @@ function presentAdminProduct(product) {
     departmentId: doc.department?._id ? String(doc.department._id) : String(doc.department || ''),
     categoryId: parentId,
     subcategoryId: leafIsChild ? leafId : '',
+    extraCategoryIds: (doc.extraCategories || []).map((item) => String(item?._id || item)),
     description: doc.description || '',
     highlights: doc.highlights || [],
     tags: doc.tags || [],
@@ -652,6 +653,11 @@ admin.post(
     const resolved = await resolveProductCategoryIds(body.categoryId, body.subcategoryId || null);
     body.category = resolved.category;
     body.categoryParent = resolved.categoryParent;
+    body.extraCategories = await resolveExtraCategoryIds(body.extraCategoryIds, {
+      department: body.department,
+      primary: resolved.category,
+    });
+    delete body.extraCategoryIds;
     if (body.isNew != null) body.newlyAdded = body.isNew;
     delete body.isNew;
     delete body.departmentId;
@@ -694,6 +700,15 @@ admin.patch(
       delete body.subcategoryId;
     } else {
       delete body.subcategoryId;
+    }
+    if (body.extraCategoryIds) {
+      body.extraCategories = await resolveExtraCategoryIds(body.extraCategoryIds, {
+        department: body.department || product.department,
+        primary: body.category || product.category,
+      });
+      delete body.extraCategoryIds;
+    } else if (body.department && String(body.department) !== String(product.department)) {
+      body.extraCategories = [];
     }
     if (body.isNew != null) {
       body.newlyAdded = body.isNew;
@@ -1686,6 +1701,7 @@ admin.post(
       color: req.body.color,
       order,
       active: req.body.active !== false,
+      rule: req.body.rule,
       filters: req.body.filters,
       seo: req.body.seo,
     });
@@ -1770,6 +1786,8 @@ admin.delete(
     if (childCount > 0) throw new HttpError(400, 'Delete or reassign subcategories first.');
     if (productCount > 0) throw new HttpError(400, 'Reassign products in this category before deleting it.');
     await Category.deleteOne({ _id: category._id });
+    // Products only "also shown" here keep their main category, so just drop the link.
+    await Product.updateMany({ extraCategories: category._id }, { $pull: { extraCategories: category._id } });
     pingRevalidate(['departments', 'home', 'products']);
     res.json({ ok: true, removed: true });
   })

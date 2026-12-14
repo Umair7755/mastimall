@@ -15,6 +15,7 @@ import { Review } from './models/Review.js';
 import { presentReview, refreshProductRating } from './lib/reviews.js';
 import { presentCategory, presentDepartment, presentOrder, presentProduct } from './lib/present.js';
 import { categoryProductScope, nestCategories } from './lib/categoryTree.js';
+import { ON_SALE, audienceMatch, categoriesMatch, effectiveRule } from './lib/categoryRules.js';
 import { pingRevalidate } from './lib/revalidate.js';
 import { readStoreRevisions } from './lib/catalogRevision.js';
 import { isPkMobile, normalizePhone } from './lib/phone.js';
@@ -261,7 +262,8 @@ mall.get(
     const children = await Category.find({ parent: category._id, active: true }).sort({ order: 1, name: 1 });
     const scope = await categoryProductScope(department._id, category.slug);
     const brands = await Product.distinct('brand', {
-      ...(scope?.category ? { category: scope.category } : { category: category._id }),
+      department: scope.department,
+      ...scope.match,
       status: 'active',
       brand: { $nin: [null, ''] },
     });
@@ -286,16 +288,44 @@ mall.get(
   })
 );
 
+/**
+ * Listing pages that have products only through "also show in" categories or smart rules.
+ * The store uses this to keep those pages in the sitemap and indexable.
+ */
+async function extraListingPaths(products) {
+  const categories = await Category.find({ active: true }).select('name slug parent department rule').populate('department', 'slug active').lean();
+  const byId = new Map(categories.map((item) => [String(item._id), item]));
+  const listed = new Set(products.flatMap((item) => (item.extraCategories || []).map(String)));
+  const paths = new Set();
+  await Promise.all(
+    categories.map(async (item) => {
+      if (!item.department?.active) return;
+      const parent = item.parent ? byId.get(String(item.parent)) : null;
+      if (item.parent && !parent) return;
+      const filled =
+        listed.has(String(item._id)) ||
+        (effectiveRule(item) &&
+          (await Product.exists({ status: 'active', department: item.department._id, ...categoriesMatch([item]) })));
+      if (!filled) return;
+      const base = `/${item.department.slug}`;
+      if (parent) paths.add(`${base}/${parent.slug}`);
+      paths.add(parent ? `${base}/${parent.slug}/${item.slug}` : `${base}/${item.slug}`);
+    })
+  );
+  return [...paths];
+}
+
 mall.get(
   '/products/slugs',
   asyncHandler(async (_req, res) => {
     const products = await Product.find({ status: 'active' })
-      .select('slug images updatedAt ageBands audience price salePrice effectivePrice')
+      .select('slug images updatedAt ageBands audience price salePrice effectivePrice extraCategories')
       .populate('department', 'slug')
       .populate('category', 'slug')
       .populate('categoryParent', 'slug')
       .lean();
     res.json({
+      listingPaths: await extraListingPaths(products),
       slugs: products
         .filter((item) => item.department?.slug && (item.categoryParent?.slug || item.category?.slug))
         .map((item) => ({
@@ -330,21 +360,20 @@ async function productFacets(scope) {
       { $unwind: '$ageBands' },
       { $group: { _id: '$ageBands', count: { $sum: 1 } } },
     ]),
-    Product.aggregate([
-      { $match: scope },
-      { $unwind: '$audience' },
-      { $group: { _id: '$audience', count: { $sum: 1 } } },
-    ]),
+    // Counted with the same match the filter uses, so "Boys 12" really opens 12 items.
+    Promise.all(
+      AUDIENCES.map(async (value) => ({
+        _id: value,
+        count: await Product.countDocuments({ $and: [scope, audienceMatch([value])] }),
+      }))
+    ),
     Product.aggregate([
       { $match: { ...scope, brand: { $nin: [null, ''] } } },
       { $group: { _id: '$brand', count: { $sum: 1 } } },
       { $sort: { _id: 1 } },
     ]),
     Product.countDocuments({ ...scope, stock: { $gt: 0 } }),
-    Product.countDocuments({
-      ...scope,
-      $expr: { $and: [{ $gt: ['$salePrice', 0] }, { $lt: ['$salePrice', '$price'] }] },
-    }),
+    Product.countDocuments({ ...scope, ...ON_SALE }),
   ]);
 
   const ageCounts = Object.fromEntries(ageRows.map((row) => [row._id, row.count]));
@@ -408,7 +437,7 @@ mall.get(
             },
           });
         }
-        scope.category = scoped.category;
+        scope.$and = [scoped.match];
       }
     }
 
@@ -437,9 +466,7 @@ mall.get(
         .map((value) => value.trim())
         .filter((value) => AUDIENCES.includes(value));
       if (audience.length) {
-        const values = new Set(audience);
-        if (!values.has('unisex')) values.add('unisex');
-        query.audience = { $in: [...values] };
+        query.$and = [...(query.$and || []), audienceMatch(audience)];
       }
     }
 
@@ -454,7 +481,7 @@ mall.get(
     if (req.query.brand) query.brand = String(req.query.brand).trim();
     if (req.query.inStock === '1') query.stock = { $gt: 0 };
     if (req.query.onSale === '1') {
-      query.$expr = { $and: [{ $gt: ['$salePrice', 0] }, { $lt: ['$salePrice', '$price'] }] };
+      Object.assign(query, ON_SALE);
     }
     if (req.query.featured === '1') query.isFeatured = true;
     if (req.query.isNew === '1') query.newlyAdded = true;
@@ -517,7 +544,11 @@ mall.get(
       relatedPopulate(
         Product.find({
           _id: { $ne: product._id },
-          $or: [{ categoryParent: relatedScope }, { category: relatedScope }],
+          $or: [
+            { categoryParent: relatedScope },
+            { category: { $in: [relatedScope, ...(product.extraCategories || [])] } },
+            { extraCategories: { $in: [product.category._id, ...(product.extraCategories || [])] } },
+          ],
           status: 'active',
         })
           .sort({ isFeatured: -1, createdAt: -1 })

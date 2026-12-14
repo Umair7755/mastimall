@@ -4,9 +4,11 @@ import Link from "next/link";
 import {
   Baby,
   FileText,
+  Gift,
   Globe,
   Heart,
   HeartHandshake,
+  Info,
   Mail,
   MessageCircle,
   Package,
@@ -15,12 +17,14 @@ import {
   Search,
   ShieldCheck,
   ShoppingBag,
+  Sofa,
   Store,
   Truck,
   UserRound,
   Wallet,
 } from "lucide-react";
 import { MastiLogo } from "@/components/brand/MastiLogo";
+import { SocialLinks } from "@/components/brand/SocialLinks";
 import { TrustBar } from "@/components/home/TrustBar";
 import { useCheckoutSettings } from "@/hooks/useCheckoutSettings";
 import { AGE_BANDS, AUDIENCES, BUDGETS } from "@/lib/constants";
@@ -35,6 +39,9 @@ import { CONTAINER } from "@/lib/layout";
 
 const SITE_DOMAIN = "mastimall.pk";
 const SITE_URL = "https://mastimall.pk";
+
+/** Same icons as the header menu. */
+const DEPARTMENT_ICONS = { toys: Gift, decor: Sofa };
 
 function FootLink({ href, icon: Icon, children, external = false }) {
   const className =
@@ -139,6 +146,8 @@ export function Footer({ departments = [], whatsapp = "" }) {
                 WhatsApp help
               </a>
             ) : null}
+            <p className="mt-6 font-display text-lg">Follow us</p>
+            <SocialLinks className="mt-2.5" />
           </div>
 
           <div>
@@ -146,7 +155,7 @@ export function Footer({ departments = [], whatsapp = "" }) {
             <ul className="mt-3 grid gap-1">
               {departments.map((department) => (
                 <li key={department.id}>
-                  <FootLink href={`/${department.slug}`} icon={Store}>
+                  <FootLink href={`/${department.slug}`} icon={DEPARTMENT_ICONS[department.slug] || Store}>
                     {department.name}
                   </FootLink>
                 </li>
@@ -184,6 +193,11 @@ export function Footer({ departments = [], whatsapp = "" }) {
           <div>
             <p className="font-display text-lg">Contact & help</p>
             <ul className="mt-3 grid gap-1">
+              <li>
+                <FootLink href="/about" icon={Info}>
+                  About us
+                </FootLink>
+              </li>
               <li>
                 <FootLink href={`mailto:${SUPPORT_EMAIL}`} icon={Mail} external>
                   {SUPPORT_EMAIL}
@@ -265,6 +279,12 @@ export function Footer({ departments = [], whatsapp = "" }) {
               <a href={`tel:${SUPPORT_PHONE}`} className="underline-offset-2 hover:text-sun hover:underline">
                 {SUPPORT_PHONE_DISPLAY}
               </a>
+              <span className="text-white/40" aria-hidden="true">
+                ·
+              </span>
+              <Link href="/about" className="underline-offset-2 hover:text-sun hover:underline">
+                About us
+              </Link>
               <span className="text-white/40" aria-hidden="true">
                 ·
               </span>

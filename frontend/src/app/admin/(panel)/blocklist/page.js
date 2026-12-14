@@ -4,10 +4,10 @@ import { useEffect, useState } from "react";
 import { Ban, Trash2 } from "lucide-react";
 import {
   AdminButton,
-  AdminInput,
   AdminSelect,
   Badge,
   Card,
+  FilterBar,
   PageHeader,
   Pagination,
 } from "@/components/admin/ui";
@@ -97,15 +97,10 @@ export default function AdminBlocklistPage() {
       />
 
       <Card className="mb-4 p-3">
-        <form className="flex flex-wrap gap-2" onSubmit={search}>
-          <AdminInput
-            className="min-w-[220px] flex-1"
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder="Search value, label, reason…"
-          />
+        <FilterBar value={q} onChange={setQ} onSubmit={search} placeholder="Search name, phone, reason…">
           <AdminSelect
-            className="w-40"
+            className="lg:w-40"
+            aria-label="Kind"
             value={kind}
             onChange={(e) => {
               setKind(e.target.value);
@@ -118,23 +113,20 @@ export default function AdminBlocklistPage() {
             <option value="phone">Phone</option>
             <option value="email">Email</option>
           </AdminSelect>
-          <AdminButton type="submit" variant="secondary">
-            Search
-          </AdminButton>
-        </form>
+        </FilterBar>
       </Card>
 
       {error ? <p className="mb-3 text-sm text-rose-600">{error}</p> : null}
       {loading && !data ? <p className="text-sm text-slate-500">Loading blocklist…</p> : null}
 
-      <div className="grid gap-3">
+      <div data-list-top className="grid scroll-mt-16 grid-cols-1 gap-3">
         {(data?.items || []).length ? (
           data.items.map((row) => (
-            <Card key={row.id} className="flex flex-wrap items-start justify-between gap-3 px-4 py-3">
+            <Card key={row.id} className="flex flex-col gap-3 px-3 py-3 sm:flex-row sm:items-start sm:justify-between sm:px-4">
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
                   <Ban size={14} className="text-rose-500" aria-hidden="true" />
-                  <p className="text-sm font-semibold text-slate-900">{row.label || row.value}</p>
+                  <p className="min-w-0 break-words text-sm font-semibold text-slate-900">{row.label || row.value}</p>
                   <Badge tone={kindTone(row.kind)}>{row.kind}</Badge>
                 </div>
                 <p className="mt-1 break-all text-xs text-slate-500">{row.value}</p>
@@ -144,7 +136,7 @@ export default function AdminBlocklistPage() {
               <AdminButton
                 type="button"
                 variant="secondary"
-                className="inline-flex h-9 items-center gap-1.5 text-xs"
+                className="inline-flex h-9 shrink-0 items-center gap-1.5 text-xs"
                 disabled={busyId === row.id}
                 onClick={() => unblock(row)}
               >

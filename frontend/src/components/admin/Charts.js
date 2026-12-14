@@ -34,7 +34,7 @@ export function SalesAreaChart({ data = [] }) {
   return (
     <Card>
       <CardHeader title="Sales (14 days)" description="Revenue and order volume" />
-      <div className="h-72 w-full px-2 pb-3 pt-4">
+      <div className="h-60 w-full sm:h-72 px-2 pb-3 pt-4">
         <ResponsiveContainer width="100%" height="100%">
           <AreaChart data={chartData} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
             <defs>
@@ -92,7 +92,7 @@ export function StatusPieChart({ data = [] }) {
   return (
     <Card>
       <CardHeader title="Orders by status" description="Pipeline snapshot" />
-      <div className="h-72 w-full px-2 pb-3 pt-2">
+      <div className="h-60 w-full sm:h-72 px-2 pb-3 pt-2">
         {empty ? (
           <div className="grid h-full place-items-center text-sm text-slate-500">No orders yet</div>
         ) : (
@@ -132,7 +132,7 @@ export function UserOrdersTrendChart({ data = [] }) {
   return (
     <Card>
       <CardHeader title="Order activity" description="Orders vs cancellations by day" />
-      <div className="h-72 w-full px-2 pb-3 pt-4">
+      <div className="h-60 w-full sm:h-72 px-2 pb-3 pt-4">
         {!chartData.length ? (
           <div className="grid h-full place-items-center text-sm text-slate-500">No order history yet</div>
         ) : (
@@ -162,7 +162,7 @@ export function VisitsAreaChart({ data = [] }) {
   return (
     <Card>
       <CardHeader title="Store visits (30 days)" description="Unique visitors per day" />
-      <div className="h-72 w-full px-2 pb-3 pt-4">
+      <div className="h-60 w-full sm:h-72 px-2 pb-3 pt-4">
         {!chartData.length ? (
           <div className="grid h-full place-items-center text-sm text-slate-500">No visits yet</div>
         ) : (
@@ -213,7 +213,7 @@ export function TopProductsChart({ data = [] }) {
   return (
     <Card>
       <CardHeader title="Top products" description="Units sold" />
-      <div className="h-72 w-full px-2 pb-3 pt-4">
+      <div className="h-60 w-full sm:h-72 px-2 pb-3 pt-4">
         {!chartData.length ? (
           <div className="grid h-full place-items-center text-sm text-slate-500">No sales yet</div>
         ) : (

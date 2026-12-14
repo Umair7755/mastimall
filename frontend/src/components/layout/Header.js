@@ -95,6 +95,16 @@ function navMeta(item) {
   return { Icon: Sparkles, label: label || "Shop", hint: label, tone: "default" };
 }
 
+/** Keep an open menu inside the screen: never past the right edge, never below the fold. */
+function fitMenu(node) {
+  if (!node) return;
+  const gap = 12;
+  const { right, top } = node.getBoundingClientRect();
+  const overflow = right - (document.documentElement.clientWidth - gap);
+  if (overflow > 0) node.style.left = `${-overflow}px`;
+  node.style.maxHeight = `${Math.max(240, window.innerHeight - top - gap)}px`;
+}
+
 function HeaderAction({ href, onClick, icon: Icon, label, tone = "soft", badge, id, compactOnMobile = false }) {
   const tones = {
     soft: "border-line/70 bg-white text-ink hover:border-brand/30 hover:bg-brand-soft hover:text-brand",
@@ -102,7 +112,7 @@ function HeaderAction({ href, onClick, icon: Icon, label, tone = "soft", badge, 
     love: "border-coral/20 bg-[#fff1f4] text-[#be123c] hover:bg-coral hover:text-white",
   };
   const className = cn(
-    "relative inline-flex h-9 shrink-0 cursor-pointer items-center gap-2 rounded-full border text-sm font-semibold transition sm:h-12",
+    "relative inline-flex h-9 shrink-0 cursor-pointer items-center gap-2 rounded-full border text-sm font-semibold transition sm:h-12 lg:h-11",
     compactOnMobile ? "w-9 justify-center px-0 sm:w-auto sm:px-3.5" : "px-3.5",
     tones[tone] || tones.soft
   );
@@ -246,7 +256,7 @@ export function Header({ nav = [], departments = [] }) {
         scrolled && "shadow-nav"
       )}
     >
-      <div className={`${CONTAINER} py-1.5 sm:py-3`}>
+      <div className={`${CONTAINER} py-1.5 sm:py-3 lg:py-2`}>
         <div className="flex min-w-0 items-center gap-2 sm:gap-3 lg:gap-4">
           <button
             type="button"
@@ -265,7 +275,7 @@ export function Header({ nav = [], departments = [] }) {
               slogan="moods"
               orbit={false}
               tagline={false}
-              className="!h-[3.1rem] !w-[8.4rem] sm:!h-[4.6rem] sm:!w-[12.2rem] lg:!h-[6rem] lg:!w-[16rem]"
+              className="!h-[3.1rem] !w-[8.4rem] sm:!h-[4.6rem] sm:!w-[12.2rem] lg:!h-[4.9rem] lg:!w-[13rem]"
             />
           </Link>
 
@@ -318,7 +328,7 @@ export function Header({ nav = [], departments = [] }) {
 
         <nav
           aria-label="Primary"
-          className="mt-3 hidden items-center gap-2 rounded-2xl border border-line/60 bg-[#f7f4ee]/80 p-1.5 lg:flex"
+          className="mt-2 hidden items-center gap-2 rounded-2xl border border-line/60 bg-[#f7f4ee]/80 p-1 lg:flex"
         >
           <button
             type="button"
@@ -326,7 +336,7 @@ export function Header({ nav = [], departments = [] }) {
               setOpenSlug("");
               openShop();
             }}
-            className="group relative inline-flex h-12 shrink-0 cursor-pointer items-center gap-2.5 overflow-hidden rounded-full border border-[#f59e0b]/40 bg-gradient-to-r from-sun via-[#fbbf24] to-[#f59e0b] px-4 font-display text-base font-bold text-ink shadow-[0_3px_0_0_#c9860a] transition hover:-translate-y-0.5 hover:brightness-105 active:translate-y-0 active:shadow-none"
+            className="group relative inline-flex h-11 shrink-0 cursor-pointer items-center gap-2.5 overflow-hidden rounded-full border border-[#f59e0b]/40 bg-gradient-to-r from-sun via-[#fbbf24] to-[#f59e0b] px-4 font-display text-base font-bold text-ink shadow-[0_3px_0_0_#c9860a] transition hover:-translate-y-0.5 hover:brightness-105 active:translate-y-0 active:shadow-none"
           >
             <span className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_20%_30%,rgb(255_255_255_/_0.45),transparent_45%)]" aria-hidden="true" />
             <span className="relative grid h-8 w-8 place-items-center rounded-full bg-ink text-sun shadow-sm">
@@ -352,7 +362,7 @@ export function Header({ nav = [], departments = [] }) {
                   <span
                     key={item.label}
                     title={`${label} is coming soon`}
-                    className="inline-flex h-12 cursor-default items-center rounded-full border border-[#e8d9b0] bg-gradient-to-r from-[#fff8e8] via-[#fff3d6] to-[#f7e7b8] px-1.5 shadow-sm"
+                    className="inline-flex h-11 cursor-default items-center rounded-full border border-[#e8d9b0] bg-gradient-to-r from-[#fff8e8] via-[#fff3d6] to-[#f7e7b8] px-1.5 shadow-sm"
                   >
                     <span className="inline-flex items-center gap-2 rounded-full bg-white/75 py-1 pl-2 pr-3 ring-1 ring-[#e8d9b0]/80">
                       <span className="grid h-7 w-7 place-items-center rounded-full bg-[#f3e4b8] text-[#8a7020]">
@@ -380,7 +390,7 @@ export function Header({ nav = [], departments = [] }) {
                     title={hint}
                     onClick={() => setOpenSlug("")}
                     className={cn(
-                      "group inline-flex h-12 cursor-pointer items-center gap-2 rounded-full border px-3.5 font-display text-base font-semibold transition",
+                      "group inline-flex h-11 cursor-pointer items-center gap-2 rounded-full border px-3.5 font-display text-base font-semibold transition",
                       theme.shell
                     )}
                   >
@@ -404,7 +414,7 @@ export function Header({ nav = [], departments = [] }) {
                 <div key={item.label} className="relative" ref={menuOpen ? menuRef : null}>
                   <div
                     className={cn(
-                      "inline-flex h-12 items-stretch overflow-hidden rounded-full border font-display text-base font-semibold transition",
+                      "inline-flex h-11 items-stretch overflow-hidden rounded-full border font-display text-base font-semibold transition",
                       theme.shell,
                       menuOpen && theme.open
                     )}
@@ -444,8 +454,11 @@ export function Header({ nav = [], departments = [] }) {
                     </button>
                   </div>
                   {menuOpen ? (
-                    <div className="absolute left-0 top-[calc(100%+0.5rem)] z-30 w-[min(44rem,calc(100vw-2rem))] rounded-2xl border border-line/70 bg-white p-4 shadow-lift">
-                      <div className="mb-3 flex items-center justify-between gap-3">
+                    <div
+                      ref={fitMenu}
+                      className="absolute left-0 top-[calc(100%+0.5rem)] z-30 flex max-h-[calc(100dvh-12rem)] w-[min(52rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border border-line/70 bg-white shadow-lift"
+                    >
+                      <div className="flex shrink-0 px-4 pb-2.5 pt-3 items-center justify-between gap-3">
                         <div>
                           <p className="font-display text-base font-semibold text-ink">
                             {isDecorDept ? "Pick a décor type" : "Pick a toy type"}
@@ -463,8 +476,8 @@ export function Header({ nav = [], departments = [] }) {
                         </Link>
                       </div>
                       {cats.length ? (
-                        <div className="grid grid-cols-3 gap-3 sm:grid-cols-4">
-                          {cats.slice(0, 12).map((category) => (
+                        <div className="grid min-h-0 grid-cols-5 gap-x-2 gap-y-3 overflow-y-auto overscroll-contain px-4 pb-4 pt-1.5 xl:grid-cols-6">
+                          {cats.map((category) => (
                             <PictureTile
                               key={category.id}
                               href={`/${department.slug}/${category.slug}`}
@@ -473,12 +486,13 @@ export function Header({ nav = [], departments = [] }) {
                               emoji={category.emoji || ""}
                               color={category.color}
                               shape="circle"
+                              compact
                               onClick={() => setOpenSlug("")}
                             />
                           ))}
                         </div>
                       ) : (
-                        <p className="rounded-xl bg-canvas px-3 py-4 text-sm text-ink-muted">
+                        <p className="mx-4 mb-4 rounded-xl bg-canvas px-3 py-4 text-sm text-ink-muted">
                           Categories will show here once this department is stocked.
                         </p>
                       )}

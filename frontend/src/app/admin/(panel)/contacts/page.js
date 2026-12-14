@@ -1,12 +1,12 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Check, ChevronRight, MessageCircle, RefreshCw, SkipForward, X } from "lucide-react";
+import { Check, ChevronRight, MessageCircle, Phone, RefreshCw, SkipForward, X } from "lucide-react";
 import {
   AdminButton,
-  AdminInput,
   Badge,
   Card,
+  FilterBar,
   PageHeader,
   StatCard,
 } from "@/components/admin/ui";
@@ -164,7 +164,7 @@ export default function AdminContactsPage() {
   }
 
   return (
-    <div className={cn(queueActive || queueFinished ? "pb-28" : undefined)}>
+    <div className={cn(queueActive || queueFinished ? "pb-36 lg:pb-28" : undefined)}>
       <PageHeader
         title="Contacts"
         description="Select people, write one message, then send one-by-one in a single WhatsApp tab."
@@ -176,30 +176,17 @@ export default function AdminContactsPage() {
         }
       />
 
-      <div className="mb-4 grid gap-3 sm:grid-cols-3">
+      <div className="mb-4 grid grid-cols-3 gap-2 sm:gap-3">
         <StatCard label="Contacts" value={data?.total ?? "—"} />
         <StatCard label="With WhatsApp" value={data?.withWhatsApp ?? "—"} />
         <StatCard label="With email" value={data?.withEmail ?? "—"} />
       </div>
 
-      <Card className="mb-4 p-4">
-        <form onSubmit={search} className="flex flex-wrap items-end gap-2">
-          <label className="min-w-[220px] flex-1 text-xs font-semibold uppercase tracking-wide text-slate-500">
-            Search
-            <AdminInput
-              className="mt-1"
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-              placeholder="Name, phone, WhatsApp, email, city…"
-            />
-          </label>
-          <AdminButton type="submit" variant="secondary">
-            Search
-          </AdminButton>
-        </form>
+      <Card className="mb-4 p-3">
+        <FilterBar value={q} onChange={setQ} onSubmit={search} placeholder="Search name, phone, city…" />
       </Card>
 
-      <Card className="mb-4 p-4">
+      <Card className="mb-4 p-3 sm:p-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h2 className="font-display text-base font-semibold text-slate-900">WhatsApp broadcast</h2>
@@ -207,7 +194,7 @@ export default function AdminContactsPage() {
               Easy flow: 1 tab only → tap Send in WhatsApp → click <strong>Next person</strong> here.
             </p>
           </div>
-          <div className="flex flex-wrap gap-2">
+          <div className="grid w-full grid-cols-[1fr_auto] gap-2 sm:flex sm:w-auto">
             <AdminButton type="button" variant="secondary" onClick={selectAllWhatsApp} disabled={!waItems.length}>
               Select all WhatsApp
             </AdminButton>
@@ -234,6 +221,7 @@ export default function AdminContactsPage() {
             type="button"
             onClick={startBroadcast}
             disabled={queueActive || !selectedList.length}
+            className="w-full sm:w-auto"
           >
             <MessageCircle className="h-4 w-4" />
             Start sending ({selectedList.length})
@@ -247,7 +235,90 @@ export default function AdminContactsPage() {
 
       {error ? <p className="mb-3 text-sm text-rose-600">{error}</p> : null}
 
-      <Card className="overflow-hidden p-0">
+      <Card className="overflow-hidden p-0 xl:hidden">
+        {!items.length ? (
+          <p className="px-4 py-8 text-center text-sm text-slate-500">
+            {loading ? "Loading contacts…" : "No checkout contacts yet. New orders with email / WhatsApp will appear here."}
+          </p>
+        ) : null}
+        <ul className="grid grid-cols-1 divide-y divide-slate-100">
+          {items.map((row) => {
+            const isCurrent = active?.id === row.id;
+            const checked = selected.has(row.id);
+            const chat = row.canWhatsApp ? whatsappChatUrl(row.whatsapp) : "";
+            return (
+              <li
+                key={row.id}
+                className={cn("flex items-start gap-1 pr-3", isCurrent ? "bg-emerald-50" : checked && "bg-indigo-50/60")}
+              >
+                {/* The whole left side picks the person, not just the small box. */}
+                <label className={cn("flex min-w-0 flex-1 items-start gap-3 py-3 pl-3", row.canWhatsApp && "cursor-pointer")}>
+                  <input
+                    type="checkbox"
+                    className="mt-0.5"
+                    checked={checked}
+                    disabled={!row.canWhatsApp || queueActive}
+                    onChange={() => toggle(row.id)}
+                    aria-label={`Select ${row.name || row.whatsapp || row.email}`}
+                  />
+                  <span className="min-w-0 flex-1">
+                    <span className="flex flex-wrap items-center gap-2 text-sm font-semibold text-slate-900">
+                      <span className="min-w-0 break-words">{row.name || "No name"}</span>
+                      {isCurrent ? <Badge tone="green">Now</Badge> : null}
+                    </span>
+                    <span className="block text-sm tabular-nums text-slate-600">{row.whatsapp || row.phone || "No phone"}</span>
+                    {row.email ? <span className="block break-all text-xs text-slate-500">{row.email}</span> : null}
+                    <span className="block text-xs text-slate-500">
+                      {[
+                        row.city,
+                        `${row.orderCount} order${row.orderCount === 1 ? "" : "s"}`,
+                        row.lastOrderAt &&
+                          `last ${new Date(row.lastOrderAt).toLocaleDateString("en-PK", { day: "numeric", month: "short" })}`,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </span>
+                  </span>
+                </label>
+                <span className="flex shrink-0 gap-2 py-3">
+                  {row.phone || row.whatsapp ? (
+                    <a
+                      href={`tel:${String(row.phone || row.whatsapp).replace(/[^\d+]/g, "")}`}
+                      aria-label={`Call ${row.name || "contact"}`}
+                      className="grid h-11 w-11 place-items-center rounded-lg border border-indigo-200 bg-indigo-50 text-indigo-700"
+                    >
+                      <Phone size={18} aria-hidden="true" />
+                    </a>
+                  ) : null}
+                  {chat ? (
+                    <a
+                      href={chat}
+                      target={WA_WINDOW_NAME}
+                      rel="noreferrer"
+                      aria-label={`WhatsApp ${row.name || "contact"}`}
+                      className="grid h-11 w-11 place-items-center rounded-lg border border-emerald-200 bg-emerald-50 text-emerald-700"
+                    >
+                      <MessageCircle size={18} aria-hidden="true" />
+                    </a>
+                  ) : null}
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      </Card>
+
+      {/* Phone: start right after picking people, without going back up to the message box. */}
+      {selectedList.length && !queue.length ? (
+        <div className="hide-on-keyboard sticky bottom-[calc(var(--admin-bar)+0.5rem)] z-10 mt-3 lg:hidden">
+          <AdminButton type="button" onClick={startBroadcast} className="h-12 w-full rounded-xl shadow-lg">
+            <MessageCircle className="h-4 w-4" />
+            Start sending ({selectedList.length})
+          </AdminButton>
+        </div>
+      ) : null}
+
+      <Card className="hidden overflow-hidden p-0 xl:block">
         <div className="overflow-x-auto">
           <table className="min-w-full text-left text-sm">
             <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
@@ -354,7 +425,7 @@ export default function AdminContactsPage() {
       </Card>
 
       {queueActive || queueFinished ? (
-        <div className="fixed inset-x-0 bottom-0 z-40 border-t border-emerald-200 bg-white/95 px-4 py-3 shadow-[0_-12px_40px_-20px_rgba(15,23,42,0.35)] backdrop-blur">
+        <div className="fixed inset-x-0 bottom-[var(--admin-bar)] z-20 border-t border-emerald-200 bg-white px-3 py-3 sm:px-4 lg:z-40 lg:bg-white/95 shadow-[0_-12px_40px_-20px_rgba(15,23,42,0.35)] backdrop-blur">
           <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3">
             {queueFinished ? (
               <>
@@ -382,7 +453,7 @@ export default function AdminContactsPage() {
                     Tap <span className="font-semibold">Send</span> in WhatsApp, then come back and press Next.
                   </p>
                 </div>
-                <div className="flex flex-wrap gap-2">
+                <div className="grid w-full grid-cols-[auto_auto_1fr] gap-2 sm:flex sm:w-auto">
                   <AdminButton type="button" variant="secondary" onClick={stopBroadcast}>
                     <X className="h-4 w-4" />
                     Stop

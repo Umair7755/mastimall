@@ -1,6 +1,7 @@
 import { Category } from '../models/Category.js';
 import { HttpError } from '../../utils/httpError.js';
 import { presentCategory } from './present.js';
+import { categoriesMatch } from './categoryRules.js';
 
 /** Nest flat category docs into parent → children trees. */
 export function nestCategories(categories = []) {
@@ -55,6 +56,27 @@ export async function resolveProductCategoryIds(categoryId, subcategoryId) {
   return { category: parent._id, categoryParent: parent._id, leaf: parent, parent };
 }
 
+/** Check the "also show in" categories of a product. Same rules as the main one: same department, no subcategories. */
+export async function resolveExtraCategoryIds(ids = [], { department, primary }) {
+  const wanted = [...new Set(ids.map(String))].filter((id) => id !== String(primary));
+  if (!wanted.length) return [];
+  const [found, parents] = await Promise.all([
+    Category.find({ _id: { $in: wanted } }).select('name department'),
+    Category.distinct('parent', { parent: { $in: wanted }, active: true }),
+  ]);
+  if (found.length !== wanted.length) throw new HttpError(400, 'One of the extra categories no longer exists.');
+  const hasChildren = new Set(parents.map(String));
+  for (const item of found) {
+    if (String(item.department) !== String(department)) {
+      throw new HttpError(400, `"${item.name}" is in another department. Extra categories must be in the same one.`);
+    }
+    if (hasChildren.has(String(item._id))) {
+      throw new HttpError(400, `"${item.name}" has subcategories. Please choose one of them.`);
+    }
+  }
+  return wanted;
+}
+
 /** Product query scope for a category slug (parent includes children). */
 export async function categoryProductScope(departmentId, categorySlug) {
   const category = await Category.findOne({
@@ -63,10 +85,8 @@ export async function categoryProductScope(departmentId, categorySlug) {
     active: true,
   });
   if (!category) return null;
-  if (category.parent) {
-    return { category: category._id, categoryDoc: category };
-  }
-  const children = await Category.find({ parent: category._id, active: true }).select('_id');
-  const ids = [category._id, ...children.map((item) => item._id)];
-  return { category: { $in: ids }, categoryDoc: category, childIds: children.map((item) => item._id) };
+  const children = category.parent
+    ? []
+    : await Category.find({ parent: category._id, active: true }).select('name rule');
+  return { department: departmentId, match: categoriesMatch([category, ...children]) };
 }

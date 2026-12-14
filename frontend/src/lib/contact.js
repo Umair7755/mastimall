@@ -6,3 +6,11 @@ export const SUPPORT_WHATSAPP_INTL = "923234008282";
 export const SUPPORT_WHATSAPP_URL = `https://wa.me/${SUPPORT_WHATSAPP_INTL}`;
 export const SUPPORT_MAILTO = `mailto:${SUPPORT_EMAIL}`;
 export const SUPPORT_TEL = `tel:${SUPPORT_PHONE}`;
+
+export const SOCIAL_LINKS = [
+  { id: "instagram", label: "Instagram", href: "https://www.instagram.com/mastimall.pk/" },
+  { id: "facebook", label: "Facebook", href: "https://web.facebook.com/mastimall.pk" },
+  { id: "threads", label: "Threads", href: "https://www.threads.com/@mastimall.pk" },
+  { id: "tiktok", label: "TikTok", href: "https://www.tiktok.com/@mastimall.pk" },
+  { id: "whatsapp", label: "WhatsApp Channel", href: "https://whatsapp.com/channel/0029VbE1Z6KBVJl5WJYU8b1F" },
+];

@@ -4,5 +4,6 @@ export const metadata = {
 };
 
 export default function AdminRootLayout({ children }) {
-  return children;
+  // "contents" keeps the page layout untouched; the class only scopes the admin phone styles.
+  return <div className="admin-ui contents">{children}</div>;
 }

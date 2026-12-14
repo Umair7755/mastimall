@@ -11,12 +11,13 @@ import { cn } from "@/lib/cn";
 
 export function PageHeader({ title, description, actions }) {
   return (
-    <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight text-slate-900">{title}</h1>
-        {description ? <p className="mt-1 text-sm text-slate-500">{description}</p> : null}
+    <div className="mb-4 lg:mb-5">
+      {/* The button shares the title's line, so the description can use the full phone width. */}
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+        <h1 className="min-w-0 break-words text-xl font-semibold tracking-tight text-slate-900 sm:text-2xl">{title}</h1>
+        {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
       </div>
-      {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
+      {description ? <p className="mt-1 break-words text-sm text-slate-500">{description}</p> : null}
     </div>
   );
 }
@@ -31,12 +32,12 @@ export function Card({ className, children }) {
 
 export function CardHeader({ title, description, action }) {
   return (
-    <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-4 py-3">
-      <div>
+    <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-3 py-3 sm:px-4">
+      <div className="min-w-0">
         <p className="text-sm font-semibold text-slate-900">{title}</p>
         {description ? <p className="text-xs text-slate-500">{description}</p> : null}
       </div>
-      {action}
+      {action ? <div className="shrink-0">{action}</div> : null}
     </div>
   );
 }
@@ -51,10 +52,10 @@ export function StatCard({ label, value, hint, tone = "slate" }) {
     sky: "from-sky-50 to-white",
   };
   return (
-    <Card className={cn("bg-gradient-to-br p-4", tones[tone] || tones.slate)}>
-      <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">{label}</p>
-      <p className="mt-2 text-2xl font-semibold tabular-nums text-slate-900">{value}</p>
-      {hint ? <p className="mt-1 text-xs text-slate-500">{hint}</p> : null}
+    <Card className={cn("h-full bg-gradient-to-br p-3 sm:p-4", tones[tone] || tones.slate)}>
+      <p className="text-xs font-semibold leading-tight text-slate-500 sm:text-[11px] sm:uppercase sm:tracking-wide">{label}</p>
+      <p className="mt-1 break-words text-lg font-semibold tabular-nums text-slate-900 sm:mt-2 sm:text-2xl">{value}</p>
+      {hint ? <p className="mt-0.5 text-xs leading-snug text-slate-500 sm:mt-1">{hint}</p> : null}
     </Card>
   );
 }
@@ -100,6 +101,35 @@ export function AdminSelect({ className, children, ...props }) {
   );
 }
 
+/**
+ * Search row used at the top of list screens.
+ * Phone: search box + button on one line, filters (children) below. Desktop: everything on one line.
+ */
+export function FilterBar({ value, onChange, onSubmit, placeholder, children, className }) {
+  return (
+    <form
+      onSubmit={onSubmit}
+      className={cn("grid grid-cols-[minmax(0,1fr)_auto] gap-2 lg:flex lg:flex-wrap", className)}
+    >
+      <AdminInput
+        className="lg:min-w-[220px] lg:flex-1"
+        type="search"
+        enterKeyHint="search"
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        placeholder={placeholder}
+        aria-label={placeholder}
+      />
+      <AdminButton type="submit" variant="secondary" className="lg:order-last">
+        Search
+      </AdminButton>
+      {children ? (
+        <div className="col-span-2 grid auto-cols-fr grid-flow-col gap-2 lg:contents">{children}</div>
+      ) : null}
+    </form>
+  );
+}
+
 function PageIconButton({ label, disabled, onClick, children }) {
   return (
     <button
@@ -124,6 +154,14 @@ export function Pagination({ page = 1, pages = 1, total = 0, limit = 10, onPageC
   const from = total === 0 ? 0 : (current - 1) * limit + 1;
   const to = Math.min(total, current * limit);
 
+  // The pager sits under the list, so on a phone a page change goes back up to the first row.
+  function go(next) {
+    onPageChange?.(next);
+    if (window.innerWidth < 1024) {
+      document.querySelector("[data-list-top]")?.scrollIntoView({ block: "start" });
+    }
+  }
+
   const pageItems = [];
   const windowSize = 5;
   let start = Math.max(1, current - Math.floor(windowSize / 2));
@@ -132,14 +170,14 @@ export function Pagination({ page = 1, pages = 1, total = 0, limit = 10, onPageC
   for (let i = start; i <= end; i += 1) pageItems.push(i);
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-4 py-3">
+    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-3 py-3 sm:px-4">
       <p className="text-xs text-slate-500">
         Showing <span className="font-semibold text-slate-700">{from}</span>–
         <span className="font-semibold text-slate-700">{to}</span> of{" "}
         <span className="font-semibold text-slate-700">{total}</span>
       </p>
 
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="contents sm:flex sm:flex-wrap sm:items-center sm:gap-3">
         {onLimitChange ? (
           <label className="flex items-center gap-2 text-xs text-slate-500">
             <span className="hidden sm:inline">Rows</span>
@@ -158,18 +196,34 @@ export function Pagination({ page = 1, pages = 1, total = 0, limit = 10, onPageC
           </label>
         ) : null}
 
-        <div className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-50/80 p-1">
+        {safePages > 1 ? (
+          <div className="grid w-full grid-cols-[1fr_auto_1fr] items-center gap-2 sm:hidden">
+            <AdminButton type="button" variant="secondary" disabled={current <= 1} onClick={() => go(current - 1)}>
+              <ChevronLeft size={16} aria-hidden="true" />
+              Previous
+            </AdminButton>
+            <span className="px-1 text-sm font-semibold tabular-nums text-slate-700">
+              {current} / {safePages}
+            </span>
+            <AdminButton type="button" variant="secondary" disabled={current >= safePages} onClick={() => go(current + 1)}>
+              Next
+              <ChevronRight size={16} aria-hidden="true" />
+            </AdminButton>
+          </div>
+        ) : null}
+
+        <div className="hidden items-center gap-1 rounded-xl border border-slate-200 bg-slate-50/80 p-1 sm:inline-flex">
           <PageIconButton
             label="First page"
             disabled={current <= 1}
-            onClick={() => onPageChange?.(1)}
+            onClick={() => go(1)}
           >
             <ChevronsLeft size={16} strokeWidth={2.25} aria-hidden="true" />
           </PageIconButton>
           <PageIconButton
             label="Previous page"
             disabled={current <= 1}
-            onClick={() => onPageChange?.(current - 1)}
+            onClick={() => go(current - 1)}
           >
             <ChevronLeft size={16} strokeWidth={2.25} aria-hidden="true" />
           </PageIconButton>
@@ -178,7 +232,7 @@ export function Pagination({ page = 1, pages = 1, total = 0, limit = 10, onPageC
             <button
               key={item}
               type="button"
-              onClick={() => onPageChange?.(item)}
+              onClick={() => go(item)}
               aria-current={item === current ? "page" : undefined}
               className={cn(
                 "inline-flex h-9 min-w-9 cursor-pointer items-center justify-center rounded-lg px-2 text-sm font-semibold transition",
@@ -194,14 +248,14 @@ export function Pagination({ page = 1, pages = 1, total = 0, limit = 10, onPageC
           <PageIconButton
             label="Next page"
             disabled={current >= safePages}
-            onClick={() => onPageChange?.(current + 1)}
+            onClick={() => go(current + 1)}
           >
             <ChevronRight size={16} strokeWidth={2.25} aria-hidden="true" />
           </PageIconButton>
           <PageIconButton
             label="Last page"
             disabled={current >= safePages}
-            onClick={() => onPageChange?.(safePages)}
+            onClick={() => go(safePages)}
           >
             <ChevronsRight size={16} strokeWidth={2.25} aria-hidden="true" />
           </PageIconButton>
@@ -233,7 +287,7 @@ export function AdminButton({ variant = "primary", className, ...props }) {
   return (
     <button
       className={cn(
-        "inline-flex h-10 items-center justify-center gap-2 rounded-lg px-3 text-sm font-semibold transition disabled:opacity-50",
+        "inline-flex h-10 min-h-11 items-center justify-center gap-2 rounded-lg px-3 text-sm font-semibold transition disabled:opacity-50 lg:min-h-0",
         variants[variant] || variants.primary,
         className
       )}
@@ -257,12 +311,21 @@ export function Badge({ children, tone = "slate" }) {
   );
 }
 
-export function DataTable({ columns, rows, empty = "No data yet." }) {
+/** Table on desktop. On phones each row becomes a card (`renderCard`), so nothing scrolls sideways. */
+export function DataTable({ columns, rows, renderCard, empty = "No data yet." }) {
   if (!rows?.length) {
     return <p className="px-4 py-8 text-center text-sm text-slate-500">{empty}</p>;
   }
   return (
-    <div className="overflow-x-auto">
+    <>
+    <ul data-list-top className="grid scroll-mt-16 divide-y divide-slate-100 xl:hidden">
+      {rows.map((row) => (
+        <li key={row.id} className={cn("min-w-0 p-3 sm:p-4", row.blocked && "bg-rose-50/40")}>
+          {renderCard(row)}
+        </li>
+      ))}
+    </ul>
+    <div className="hidden overflow-x-auto xl:block">
       <table className="min-w-full text-left text-sm">
         <thead className="border-b border-slate-100 bg-slate-50/80 text-[11px] uppercase tracking-wide text-slate-500">
           <tr>
@@ -292,5 +355,6 @@ export function DataTable({ columns, rows, empty = "No data yet." }) {
         </tbody>
       </table>
     </div>
+    </>
   );
 }

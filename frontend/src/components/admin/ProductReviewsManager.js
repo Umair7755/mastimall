@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Pencil, Plus, Star, Trash2, X } from "lucide-react";
 import { AdminButton, AdminField, AdminInput, AdminSelect, AdminTextarea, Badge, Card, CardHeader } from "@/components/admin/ui";
 import { adminFetch, adminMutate } from "@/lib/admin";
@@ -38,6 +38,7 @@ export function ProductReviewsManager({ productId }) {
   const [pending, setPending] = useState(false);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState("all");
+  const formRef = useRef(null);
 
   async function load() {
     if (!productId) return;
@@ -75,6 +76,8 @@ export function ProductReviewsManager({ productId }) {
       text: review.text || "",
       rating: String(review.rating || 5),
     });
+    // On a phone the form is above the list, so bring it into view.
+    if (window.innerWidth < 1024) formRef.current?.scrollIntoView({ block: "start", behavior: "smooth" });
   }
 
   function resetForm() {
@@ -175,8 +178,8 @@ export function ProductReviewsManager({ productId }) {
         }
       />
 
-      <div className="grid gap-4 border-b border-slate-100 p-4 lg:grid-cols-[1fr_1.1fr]">
-        <form onSubmit={onSubmit} className="grid gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3">
+      <div className="grid grid-cols-1 gap-4 border-b border-slate-100 p-3 sm:p-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
+        <form ref={formRef} onSubmit={onSubmit} className="grid scroll-mt-16 grid-cols-1 gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3">
           <div className="flex items-center justify-between gap-2">
             <p className="text-sm font-semibold text-slate-800">
               {editingId ? "Edit review" : "Add review / rating"}
@@ -185,7 +188,7 @@ export function ProductReviewsManager({ productId }) {
               <button
                 type="button"
                 onClick={resetForm}
-                className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-semibold text-slate-600 hover:bg-white"
+                className="inline-flex h-11 items-center gap-1 rounded-lg lg:h-8 px-2 text-xs font-semibold text-slate-600 hover:bg-white"
               >
                 <X size={13} />
                 Cancel edit
@@ -193,7 +196,7 @@ export function ProductReviewsManager({ productId }) {
             ) : null}
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-2 gap-3">
             <AdminField label="Name">
               <AdminInput
                 value={form.name}
@@ -211,7 +214,7 @@ export function ProductReviewsManager({ productId }) {
             </AdminField>
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-[140px_1fr]">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-[140px_1fr]">
             <AdminField label="Rating">
               <AdminSelect
                 value={form.rating}
@@ -245,7 +248,7 @@ export function ProductReviewsManager({ productId }) {
 
           {error ? <p className="text-sm text-rose-600">{error}</p> : null}
 
-          <AdminButton type="submit" disabled={pending} className="w-fit">
+          <AdminButton type="submit" disabled={pending} className="w-full lg:w-fit">
             {editingId ? (
               <>
                 <Pencil size={14} />
@@ -261,7 +264,7 @@ export function ProductReviewsManager({ productId }) {
         </form>
 
         <div>
-          <div className="mb-3 flex flex-wrap items-center gap-2">
+          <div className="mb-3 grid grid-cols-2 items-center gap-2 sm:flex sm:flex-wrap">
             {[
               { id: "all", label: "All" },
               { id: "low", label: "Low (1–2★)" },
@@ -273,7 +276,7 @@ export function ProductReviewsManager({ productId }) {
                 type="button"
                 onClick={() => setFilter(item.id)}
                 className={cn(
-                  "inline-flex h-8 items-center rounded-full border px-3 text-xs font-semibold transition",
+                  "inline-flex h-11 items-center justify-center rounded-full lg:h-8 border px-3 text-xs font-semibold transition",
                   filter === item.id
                     ? "border-indigo-300 bg-indigo-50 text-indigo-700"
                     : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
@@ -286,7 +289,7 @@ export function ProductReviewsManager({ productId }) {
 
           {loading ? <p className="text-sm text-slate-500">Loading reviews…</p> : null}
 
-          <div className="grid max-h-[28rem] gap-2 overflow-auto pr-1">
+          <div className="grid grid-cols-1 gap-2 lg:max-h-[28rem] lg:overflow-auto lg:pr-1">
             {visible.map((review) => (
               <article
                 key={review.id}
@@ -316,11 +319,11 @@ export function ProductReviewsManager({ productId }) {
                         : ""}
                     </p>
                   </div>
-                  <div className="flex items-center gap-1.5">
+                  <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:items-center sm:gap-1.5">
                     <button
                       type="button"
                       onClick={() => startEdit(review)}
-                      className="inline-flex h-8 items-center gap-1 rounded-lg border border-slate-200 px-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                      className="inline-flex h-11 items-center gap-1 rounded-lg lg:h-8 justify-center border border-slate-200 px-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
                     >
                       <Pencil size={13} />
                       Edit
@@ -329,7 +332,7 @@ export function ProductReviewsManager({ productId }) {
                       type="button"
                       onClick={() => removeReview(review)}
                       disabled={pending}
-                      className="inline-flex h-8 items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2 text-xs font-semibold text-rose-700 hover:bg-rose-100 disabled:opacity-50"
+                      className="inline-flex h-11 items-center gap-1 rounded-lg lg:h-8 justify-center border border-rose-200 bg-rose-50 px-2 text-xs font-semibold text-rose-700 hover:bg-rose-100 disabled:opacity-50"
                     >
                       <Trash2 size={13} />
                       Delete
@@ -337,12 +340,12 @@ export function ProductReviewsManager({ productId }) {
                   </div>
                 </div>
                 {review.title ? <p className="mt-2 text-sm font-semibold text-slate-800">{review.title}</p> : null}
-                <p className="mt-1 text-sm leading-relaxed text-slate-600">{review.text}</p>
+                <p className="mt-1 break-words text-sm leading-relaxed text-slate-600">{review.text}</p>
               </article>
             ))}
             {!loading && !visible.length ? (
               <p className="rounded-xl border border-dashed border-slate-200 px-4 py-8 text-center text-sm text-slate-500">
-                No reviews in this filter yet. Add one on the left.
+                No reviews in this filter yet. Add one with the form.
               </p>
             ) : null}
           </div>

@@ -11,7 +11,10 @@ export default async function sitemap() {
     getProductSlugs().catch(() => []),
     catalogCoverage(),
   ]);
-  const urls = [{ url: `${site}/`, changeFrequency: "daily", priority: 1 }];
+  const urls = [
+    { url: `${site}/`, changeFrequency: "daily", priority: 1 },
+    { url: `${site}/about`, changeFrequency: "monthly", priority: 0.5 },
+  ];
   for (const item of AUDIENCES) {
     if (hasAudience(coverage, item.slug)) urls.push({ url: `${site}/for/${item.slug}`, changeFrequency: "daily", priority: 0.6 });
   }

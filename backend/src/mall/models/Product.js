@@ -21,6 +21,8 @@ const productSchema = new Schema(
     category: { type: Schema.Types.ObjectId, ref: 'Category', required: true },
     /** Top-level category used for stable product URLs. */
     categoryParent: { type: Schema.Types.ObjectId, ref: 'Category', required: true, index: true },
+    /** Other leaf categories this product is also listed in. The URL always uses the main category. */
+    extraCategories: [{ type: Schema.Types.ObjectId, ref: 'Category' }],
     audience: [{ type: String, enum: ['baby', 'boys', 'girls', 'unisex'] }],
     ageBands: [{ type: String, enum: ['0-1', '1-3', '3-6', '6-12', '12-plus'] }],
     brand: String,
@@ -41,6 +43,7 @@ const productSchema = new Schema(
 
 productSchema.index({ department: 1, category: 1, status: 1 });
 productSchema.index({ department: 1, categoryParent: 1, status: 1 });
+productSchema.index({ extraCategories: 1, status: 1 });
 productSchema.index({ ageBands: 1, status: 1 });
 productSchema.index({ audience: 1, status: 1 });
 productSchema.index({ price: 1 });

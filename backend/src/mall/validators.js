@@ -123,6 +123,19 @@ export const categorySchema = z.object({
   color: z.string().optional(),
   order: z.number().int().optional(),
   active: z.boolean().optional(),
+  rule: z
+    .object({
+      mode: z.enum(['auto', 'custom', 'off']),
+      audience: z.array(z.enum(AUDIENCES)).optional(),
+      ageBands: z.array(z.enum(AGE_BANDS)).optional(),
+      minPrice: z.number().min(0).nullable().optional(),
+      maxPrice: z.number().min(0).nullable().optional(),
+      onSale: z.boolean().optional(),
+    })
+    .refine((rule) => !(rule.minPrice > 0 && rule.maxPrice > 0) || rule.minPrice <= rule.maxPrice, {
+      message: 'The lowest price must be below the highest price.',
+    })
+    .optional(),
   filters: z
     .array(z.object({ key: z.string(), label: z.string(), type: z.string(), options: z.array(z.string()).optional() }))
     .optional(),
@@ -144,6 +157,7 @@ export const productSchema = z.object({
   departmentId: z.string().min(1),
   categoryId: z.string().min(1),
   subcategoryId: z.string().min(1).nullable().optional(),
+  extraCategoryIds: z.array(z.string().min(1)).max(15).optional(),
   audience: z.array(z.enum(AUDIENCES)).optional(),
   ageBands: z.array(z.enum(AGE_BANDS)).optional(),
   brand: z.string().optional(),

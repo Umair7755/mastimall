@@ -72,6 +72,13 @@ body {
   }
 }
 
+/* Store on laptops and desktops: everything sized in rem is drawn a little smaller. Phones and admin keep 100%. */
+@media (min-width: 1024px) {
+  html:not(:has(.admin-ui)) {
+    font-size: 92%;
+  }
+}
+
 h1,
 h2,
 h3 {
@@ -668,5 +675,38 @@ button:disabled,
   html[data-keyboard="open"] .help-chat-dock,
   html[data-keyboard="open"] .hide-on-keyboard {
     display: none !important;
+  }
+}
+
+/* ---------- Admin on phones and tablets (below the lg sidebar breakpoint) ---------- */
+.admin-ui {
+  /* Height of the fixed bottom tab bar: sticky save bars sit on top of it. */
+  --admin-bar: 0px;
+}
+@media (max-width: 1023px) {
+  .admin-ui {
+    --admin-bar: calc(3.75rem + env(safe-area-inset-bottom, 0px));
+    -webkit-tap-highlight-color: transparent;
+  }
+  html[data-keyboard="open"] .admin-ui {
+    --admin-bar: 0px;
+  }
+  /* 16px text stops iPhones zooming in on focus; 44px is a comfortable tap height. */
+  .admin-ui :is(input, select, textarea) {
+    min-width: 0;
+    max-width: 100%;
+    font-size: 1rem;
+  }
+  .admin-ui :is(input:not([type="checkbox"], [type="radio"], [type="file"]), select) {
+    min-height: 2.75rem;
+  }
+  .admin-ui input[type="checkbox"] {
+    width: 1.375rem;
+    height: 1.375rem;
+    flex-shrink: 0;
+    accent-color: #4f46e5;
+  }
+  .admin-ui input[type="datetime-local"] {
+    appearance: none;
   }
 }

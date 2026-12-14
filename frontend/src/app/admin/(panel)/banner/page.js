@@ -89,8 +89,8 @@ export default function AdminBannerPage() {
       />
 
       <form onSubmit={onSubmit} className="max-w-3xl">
-        <Card className="grid gap-4 p-4 md:grid-cols-2">
-          <label className="inline-flex items-center gap-2 text-sm font-semibold text-slate-700 md:col-span-2">
+        <Card className="grid grid-cols-1 gap-4 p-3 sm:p-4 md:grid-cols-2">
+          <label className="inline-flex min-h-11 items-center gap-2 text-sm lg:min-h-0 font-semibold text-slate-700 md:col-span-2">
             <input
               type="checkbox"
               checked={form.enabled}
@@ -130,7 +130,7 @@ export default function AdminBannerPage() {
         {saved ? <p className="mt-3 text-sm text-emerald-600">Banner saved.</p> : null}
 
         <div className="mt-4">
-          <AdminButton type="submit" disabled={pending}>
+          <AdminButton type="submit" disabled={pending} className="w-full sm:w-auto">
             {pending ? "Saving…" : "Save banner"}
           </AdminButton>
         </div>

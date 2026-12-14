@@ -2,18 +2,20 @@
 
 import { useEffect, useRef, useState } from "react";
 import {
+  ArrowLeft,
   CheckCheck,
   Inbox,
+  MessageCircle,
   MessageSquareText,
   Phone,
   RefreshCw,
   Search,
   Send,
-  X,
 } from "lucide-react";
 import { adminFetch } from "@/lib/admin";
 import { refreshAdminBadges } from "@/lib/adminEvents";
 import { cn } from "@/lib/cn";
+import { whatsappChatUrl } from "@/lib/phone";
 
 const POLL_MS = 4000;
 
@@ -46,6 +48,7 @@ export default function AdminSupportPage() {
   const [unreadTotal, setUnreadTotal] = useState(0);
   const listRef = useRef(null);
   const selectedRef = useRef("");
+  const chatRef = useRef(null);
 
   useEffect(() => {
     selectedRef.current = selectedId;
@@ -113,6 +116,34 @@ export default function AdminSupportPage() {
     listRef.current.scrollTop = listRef.current.scrollHeight;
   }, [detail?.messages?.length, selectedId]);
 
+  // Phone chat is full screen: follow the visible area so the reply box stays above the keyboard (iPhone too).
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    if (!selectedId || !viewport) return undefined;
+    let height = 0;
+    function sync() {
+      const next = Math.round(viewport.height);
+      chatRef.current?.style.setProperty("--chat-h", `${next}px`);
+      chatRef.current?.style.setProperty("--chat-top", `${Math.round(viewport.offsetTop)}px`);
+      // Keyboard opened or closed: keep the newest message visible.
+      if (next !== height && listRef.current) listRef.current.scrollTop = listRef.current.scrollHeight;
+      height = next;
+    }
+    sync();
+    viewport.addEventListener("resize", sync);
+    viewport.addEventListener("scroll", sync);
+    return () => {
+      viewport.removeEventListener("resize", sync);
+      viewport.removeEventListener("scroll", sync);
+    };
+  }, [selectedId]);
+
+  function closeChat() {
+    setSelectedId("");
+    setDetail(null);
+    setError("");
+  }
+
   async function onSelect(id) {
     setSelectedId(id);
     setError("");
@@ -161,10 +192,21 @@ export default function AdminSupportPage() {
   }
 
   const active = detail?.thread;
+  const activeWhatsApp = whatsappChatUrl(active?.phone);
+  const backButton = (
+    <button
+      type="button"
+      onClick={closeChat}
+      aria-label="Back to conversations"
+      className="-ml-2 grid h-11 w-11 shrink-0 place-items-center rounded-full text-slate-700 lg:hidden"
+    >
+      <ArrowLeft size={20} aria-hidden="true" />
+    </button>
+  );
 
   return (
-    <div className="-m-4 flex h-[calc(100dvh-7.5rem)] flex-col bg-[#f4f2ee] lg:-m-5 lg:h-[calc(100dvh-5.5rem)]">
-      <div className="flex items-center justify-between gap-3 border-b border-[#e7e2d9] bg-white px-4 py-3 lg:px-5">
+    <div className="-mx-3 -mt-4 flex flex-col bg-[#f4f2ee] sm:-mx-4 lg:-m-5 lg:h-[calc(100dvh-5.5rem)]">
+      <div className="flex items-center justify-between gap-3 border-b border-[#e7e2d9] bg-white px-3 py-3 sm:px-4 lg:px-5">
         <div>
           <div className="flex items-center gap-2">
             <h1 className="text-lg font-semibold tracking-tight text-slate-900">Support</h1>
@@ -183,7 +225,7 @@ export default function AdminSupportPage() {
         <button
           type="button"
           onClick={() => loadThreads().then(() => selectedId && loadDetail(selectedId))}
-          className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+          className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-lg border lg:h-9 border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50"
         >
           <RefreshCw size={14} />
           Refresh
@@ -194,8 +236,8 @@ export default function AdminSupportPage() {
         <div className="border-b border-rose-100 bg-rose-50 px-4 py-2 text-sm text-rose-700">{error}</div>
       ) : null}
 
-      <div className="grid min-h-0 flex-1 lg:grid-cols-[20.5rem_minmax(0,1fr)]">
-        <aside className="flex min-h-0 flex-col border-r border-[#e7e2d9] bg-white">
+      <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[20.5rem_minmax(0,1fr)]">
+        <aside className="flex min-h-0 min-w-0 flex-col lg:border-r border-[#e7e2d9] bg-white">
           <div className="space-y-2 border-b border-[#eee8de] p-3">
             <div className="relative">
               <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
@@ -205,8 +247,11 @@ export default function AdminSupportPage() {
                 onKeyDown={(e) => {
                   if (e.key === "Enter") loadThreads().catch((err) => setError(err.message));
                 }}
+                type="search"
+                enterKeyHint="search"
+                aria-label="Search conversations"
                 placeholder="Search name or phone"
-                className="h-10 w-full rounded-xl border border-slate-200 bg-[#faf8f4] py-2 pl-9 pr-3 text-sm outline-none ring-slate-300 focus:ring-2"
+                className="h-11 w-full rounded-xl border border-slate-200 bg-[#faf8f4] lg:h-10 py-2 pl-9 pr-3 text-sm outline-none ring-slate-300 focus:ring-2"
               />
             </div>
             <div className="grid grid-cols-3 gap-1 rounded-xl bg-[#f4f2ee] p-1">
@@ -220,7 +265,7 @@ export default function AdminSupportPage() {
                   type="button"
                   onClick={() => setStatus(item.id)}
                   className={cn(
-                    "rounded-lg px-2 py-1.5 text-xs font-semibold transition",
+                    "min-h-10 rounded-lg px-2 py-1.5 text-xs font-semibold transition lg:min-h-0",
                     status === item.id ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-800"
                   )}
                 >
@@ -230,7 +275,7 @@ export default function AdminSupportPage() {
             </div>
           </div>
 
-          <div className="min-h-0 flex-1 overflow-y-auto">
+          <div className="min-h-0 flex-1 lg:overflow-y-auto">
             {loadingList ? (
               <p className="p-4 text-sm text-slate-500">Loading conversations…</p>
             ) : !threads.length ? (
@@ -291,8 +336,26 @@ export default function AdminSupportPage() {
           </div>
         </aside>
 
-        <section className="flex min-h-0 min-w-0 flex-col bg-[#f7f4ee]">
-          {!active ? (
+        <section
+          ref={chatRef}
+          data-keyboard-ignore
+          className={cn(
+            "min-h-0 min-w-0 flex-col bg-[#f7f4ee]",
+            "max-lg:fixed max-lg:inset-x-0 max-lg:top-[var(--chat-top,0px)] max-lg:z-40 max-lg:h-[var(--chat-h,100dvh)]",
+            selectedId ? "flex" : "hidden lg:flex"
+          )}
+        >
+          {selectedId && error ? (
+            <p role="alert" className="bg-rose-50 px-3 py-2 text-sm text-rose-700 lg:hidden">
+              {error}
+            </p>
+          ) : null}
+          {!active && selectedId ? (
+            <div className="flex items-center gap-1 border-b border-[#e7e2d9] bg-white px-3 py-2 sm:px-4">
+              {backButton}
+              <p className="text-sm text-slate-500">{error ? "Could not open this chat" : "Opening chat…"}</p>
+            </div>
+          ) : !active ? (
             <div className="grid flex-1 place-items-center px-6 text-center">
               <div>
                 <MessageSquareText size={36} className="mx-auto text-slate-300" />
@@ -302,18 +365,36 @@ export default function AdminSupportPage() {
             </div>
           ) : (
             <>
-              <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[#e7e2d9] bg-white px-4 py-3">
-                <div className="min-w-0">
+              <header className="flex items-center gap-2 border-b border-[#e7e2d9] bg-white px-3 py-2 sm:px-4 lg:gap-3 lg:py-3">
+                {backButton}
+                <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-semibold text-slate-900">{active.name}</p>
-                  <p className="mt-0.5 inline-flex items-center gap-1.5 text-xs text-slate-500">
-                    <Phone size={12} />
-                    {active.phone}
-                  </p>
+                  <p className="mt-0.5 truncate text-xs tabular-nums text-slate-500">{active.phone}</p>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex shrink-0 items-center gap-2">
+                  {active.phone ? (
+                    <a
+                      href={`tel:${active.phone.replace(/[^\d+]/g, "")}`}
+                      aria-label={`Call ${active.name}`}
+                      className="grid h-11 w-11 place-items-center rounded-lg border border-slate-200 text-slate-700 lg:h-8 lg:w-8"
+                    >
+                      <Phone size={16} aria-hidden="true" />
+                    </a>
+                  ) : null}
+                  {activeWhatsApp ? (
+                    <a
+                      href={activeWhatsApp}
+                      target="_blank"
+                      rel="noreferrer"
+                      aria-label={`WhatsApp ${active.name}`}
+                      className="grid h-11 w-11 place-items-center rounded-lg border border-emerald-200 bg-emerald-50 text-emerald-700 lg:h-8 lg:w-8"
+                    >
+                      <MessageCircle size={16} aria-hidden="true" />
+                    </a>
+                  ) : null}
                   <span
                     className={cn(
-                      "rounded-full px-2.5 py-1 text-[11px] font-semibold capitalize",
+                      "hidden rounded-full px-2.5 py-1 text-[11px] font-semibold capitalize sm:inline",
                       active.status === "open" ? "bg-amber-50 text-amber-800" : "bg-slate-100 text-slate-600"
                     )}
                   >
@@ -323,35 +404,24 @@ export default function AdminSupportPage() {
                     <button
                       type="button"
                       onClick={() => setThreadStatus("closed")}
-                      className="inline-flex h-8 items-center gap-1 rounded-lg border border-slate-200 px-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                      className="inline-flex h-11 items-center gap-1 rounded-lg border lg:h-8 border-slate-200 px-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
                     >
-                      <CheckCheck size={13} />
+                      <CheckCheck size={13} className="hidden sm:block" />
                       Resolve
                     </button>
                   ) : (
                     <button
                       type="button"
                       onClick={() => setThreadStatus("open")}
-                      className="inline-flex h-8 items-center rounded-lg border border-slate-200 px-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                      className="inline-flex h-11 items-center rounded-lg border lg:h-8 border-slate-200 px-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
                     >
                       Reopen
                     </button>
                   )}
-                  <button
-                    type="button"
-                    className="grid h-8 w-8 place-items-center rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-50 lg:hidden"
-                    onClick={() => {
-                      setSelectedId("");
-                      setDetail(null);
-                    }}
-                    aria-label="Close conversation"
-                  >
-                    <X size={14} />
-                  </button>
                 </div>
               </header>
 
-              <div ref={listRef} className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-4">
+              <div ref={listRef} className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-3 py-4 sm:px-4">
                 {(detail.messages || []).map((item) => {
                   const mine = item.from === "admin";
                   const system = item.from === "system";
@@ -377,14 +447,15 @@ export default function AdminSupportPage() {
                 })}
               </div>
 
-              <form onSubmit={sendReply} className="border-t border-[#e7e2d9] bg-white p-3">
+              <form onSubmit={sendReply} className="border-t border-[#e7e2d9] bg-white p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] lg:p-3">
                 <div className="flex items-end gap-2 rounded-2xl border border-slate-200 bg-[#faf8f4] p-2 focus-within:ring-2 focus-within:ring-slate-300">
                   <textarea
                     value={reply}
                     onChange={(e) => setReply(e.target.value)}
-                    rows={2}
+                    rows={1}
+                    aria-label="Reply"
                     placeholder="Write a reply…"
-                    className="min-h-[2.75rem] flex-1 resize-none bg-transparent px-2 py-2 text-sm outline-none"
+                    className="min-h-11 min-w-0 flex-1 resize-none lg:min-h-14 bg-transparent px-2 py-2 text-sm outline-none"
                     onKeyDown={(e) => {
                       if (e.key === "Enter" && !e.shiftKey) {
                         e.preventDefault();
@@ -395,13 +466,13 @@ export default function AdminSupportPage() {
                   <button
                     type="submit"
                     disabled={pending || !reply.trim()}
-                    className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-[#111827] px-3.5 text-sm font-semibold text-white transition hover:bg-black disabled:opacity-50"
+                    className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-xl bg-[#111827] lg:h-10 px-3.5 text-sm font-semibold text-white transition hover:bg-black disabled:opacity-50"
                   >
                     <Send size={14} />
                     {pending ? "…" : "Send"}
                   </button>
                 </div>
-                <p className="mt-1.5 px-1 text-[11px] text-slate-400">Enter to send · Shift+Enter for new line</p>
+                <p className="mt-1.5 hidden px-1 text-[11px] text-slate-400 lg:block">Enter to send · Shift+Enter for new line</p>
               </form>
             </>
           )}

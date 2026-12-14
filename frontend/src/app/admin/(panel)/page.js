@@ -41,21 +41,21 @@ export default function AdminDashboardPage() {
   const s = data.summary;
 
   return (
-    <div className="grid gap-5">
+    <div className="grid grid-cols-1 gap-4 lg:gap-5">
       <PageHeader
         title="Dashboard"
         description="Live sales, visitors, abandoned carts and catalog health."
         actions={
           <Link
             href="/admin/products/new"
-            className="inline-flex h-10 items-center rounded-lg bg-indigo-600 px-3 text-sm font-semibold text-white hover:bg-indigo-500"
+            className="inline-flex h-11 items-center rounded-lg bg-indigo-600 lg:h-10 px-3 text-sm font-semibold text-white hover:bg-indigo-500"
           >
             Add product
           </Link>
         }
       />
 
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2 sm:gap-3 xl:grid-cols-4">
         <StatCard
           label="Visits today"
           value={s.visitsToday ?? 0}
@@ -82,37 +82,37 @@ export default function AdminDashboardPage() {
         />
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2 sm:gap-3 xl:grid-cols-4">
         <StatCard label="Total revenue" value={formatMoney(s.revenue)} hint="Counted after delivery only" tone="indigo" />
         <StatCard label="Today revenue" value={formatMoney(s.todayRevenue)} hint={`${s.todayOrders} orders today`} tone="emerald" />
         <StatCard label="Total orders" value={s.orderCount} hint={`Avg ${formatMoney(s.avgOrderValue)} (delivered)`} tone="sky" />
         <StatCard label="Customers" value={s.customerCount} hint={`${s.adminCount} admins`} tone="amber" />
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2 sm:gap-3 xl:grid-cols-4">
         <StatCard label="Active products" value={s.activeProducts} hint={`${s.productCount} total`} tone="indigo" />
         <StatCard label="Draft products" value={s.draftProducts} tone="slate" />
         <StatCard label="Low stock" value={s.lowStock} hint="1–5 units left" tone="amber" />
         <StatCard label="Out of stock" value={s.outOfStock} hint={`${s.archivedProducts} archived`} tone="rose" />
       </div>
 
-      <div className="grid gap-4 xl:grid-cols-[1.45fr_1fr]">
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[1.45fr_1fr]">
         <VisitsAreaChart data={data.visitsByDay || []} />
         <StatusPieChart data={data.ordersByStatus} />
       </div>
 
-      <div className="grid gap-4 xl:grid-cols-[1.45fr_1fr]">
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[1.45fr_1fr]">
         <SalesAreaChart data={data.salesByDay} />
         <TopProductsChart data={data.topProducts} />
       </div>
 
-      <div className="grid gap-4 xl:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
         <Card>
           <CardHeader
             title="Left without buying"
             description="Shoppers who added items but did not order (idle 2h+)"
             action={
-              <Link href="/admin/carts" className="text-xs font-semibold text-indigo-600 hover:underline">
+              <Link href="/admin/carts" className="-my-2 inline-flex min-h-11 items-center text-xs font-semibold text-indigo-600 hover:underline lg:my-0 lg:min-h-0">
                 Open carts
               </Link>
             }
@@ -132,13 +132,13 @@ export default function AdminDashboardPage() {
                   .map((item) => `${item.title} ×${item.qty}`)
                   .join(", ");
                 return (
-                  <div key={cart.id} className="flex items-start justify-between gap-3 px-4 py-3">
+                  <div key={cart.id} className="flex items-start justify-between gap-3 px-3 py-3 sm:px-4">
                     <div className="min-w-0">
                       <p className="truncate text-sm font-semibold text-slate-900">
                         {cart.itemCount} item{cart.itemCount === 1 ? "" : "s"}
                         {cart.registered ? " · account" : " · guest"}
                       </p>
-                      <p className="truncate text-xs text-slate-500">{contact}</p>
+                      <p className="break-words text-xs text-slate-500">{contact}</p>
                       <p className="mt-0.5 line-clamp-2 text-xs text-slate-500">{titles || "—"}</p>
                     </div>
                     <div className="shrink-0 text-right">
@@ -164,7 +164,7 @@ export default function AdminDashboardPage() {
             title="Recent orders"
             description="Latest checkouts"
             action={
-              <Link href="/admin/orders" className="text-xs font-semibold text-indigo-600 hover:underline">
+              <Link href="/admin/orders" className="-my-2 inline-flex min-h-11 items-center text-xs font-semibold text-indigo-600 hover:underline lg:my-0 lg:min-h-0">
                 View all
               </Link>
             }
@@ -172,14 +172,14 @@ export default function AdminDashboardPage() {
           <div className="divide-y divide-slate-100">
             {(data.recentOrders || []).length ? (
               data.recentOrders.map((order) => (
-                <div key={order.id} className="flex items-center justify-between gap-3 px-4 py-3">
+                <div key={order.id} className="flex items-center justify-between gap-3 px-3 py-3 sm:px-4">
                   <div className="min-w-0">
                     <p className="truncate text-sm font-semibold text-slate-900">{order.orderNumber}</p>
                     <p className="truncate text-xs text-slate-500">
                       {order.customer?.name || "Guest"} · {order.customer?.city || "—"}
                     </p>
                   </div>
-                  <div className="text-right">
+                  <div className="shrink-0 text-right">
                     <p className="text-sm font-semibold tabular-nums">{formatMoney(order.total)}</p>
                     <Badge tone="indigo">{order.status}</Badge>
                   </div>

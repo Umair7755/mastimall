@@ -16,7 +16,7 @@ import {
 import { adminFetch, adminMutate, formatMoney } from "@/lib/admin";
 import { cn } from "@/lib/cn";
 
-function ActionBtn({ href, onClick, disabled, tone = "slate", children, title }) {
+function ActionBtn({ href, onClick, disabled, tone = "slate", children, title, label }) {
   const tones = {
     slate: "border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50",
     indigo: "border-indigo-200 bg-indigo-50 text-indigo-700 hover:bg-indigo-100",
@@ -25,7 +25,7 @@ function ActionBtn({ href, onClick, disabled, tone = "slate", children, title })
     rose: "border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100",
   };
   const className = cn(
-    "inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-50",
+    "inline-flex h-11 min-w-11 cursor-pointer whitespace-nowrap items-center justify-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-50 lg:h-8 lg:min-w-0",
     tones[tone] || tones.slate
   );
 
@@ -38,7 +38,7 @@ function ActionBtn({ href, onClick, disabled, tone = "slate", children, title })
   }
 
   return (
-    <button type="button" onClick={onClick} disabled={disabled} className={className} title={title}>
+    <button type="button" onClick={onClick} disabled={disabled} className={className} title={title} aria-label={label}>
       {children}
     </button>
   );
@@ -147,7 +147,7 @@ export default function AdminProductsPage() {
       render: (row) => {
         const imageUrl = row.images?.[0]?.url || "";
         return (
-          <div className="flex min-w-0 items-center gap-3">
+          <div className="flex w-56 min-w-0 items-center gap-3 xl:w-72 2xl:w-96">
             <Link
               href={`/admin/products/${row.id}`}
               className="relative h-12 w-12 shrink-0 overflow-hidden rounded-lg border border-slate-200 bg-slate-50"
@@ -170,7 +170,6 @@ export default function AdminProductsPage() {
                 {row.title}
               </Link>
               <p className="truncate text-xs text-slate-500">{row.slug}</p>
-              {/* In the first column so it is visible on a phone without scrolling the table. */}
               <Link
                 href={`/admin/products/${row.id}/vendors`}
                 className={cn(
@@ -266,6 +265,78 @@ export default function AdminProductsPage() {
     },
   ];
 
+  /** Phone version of a row: photo, price and stock at a glance, then big buttons. */
+  function renderCard(row) {
+    const busy = busyId === row.id;
+    const visible = row.status === "active";
+    const imageUrl = row.images?.[0]?.url || "";
+    return (
+      <>
+        <Link href={`/admin/products/${row.id}`} className="flex items-start gap-3">
+          <span className="h-[4.5rem] w-[4.5rem] shrink-0 overflow-hidden rounded-xl border border-slate-200 bg-slate-50">
+            {imageUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={imageUrl} alt="" loading="lazy" className="h-full w-full object-cover" />
+            ) : (
+              <span className="grid h-full w-full place-items-center text-[11px] font-semibold text-slate-400">No image</span>
+            )}
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="flex items-start justify-between gap-2">
+              <span className="line-clamp-2 min-w-0 break-words text-sm font-semibold leading-snug text-slate-900">
+                {row.title}
+              </span>
+              <span className="shrink-0">
+                <Badge tone={statusTone(row.status)}>{statusLabel(row.status)}</Badge>
+              </span>
+            </span>
+            <span className="mt-1 block text-base font-semibold tabular-nums text-slate-900">
+              {formatMoney(row.currentPrice ?? row.price)}
+            </span>
+            <span className="flex flex-wrap gap-x-3 text-xs text-slate-500">
+              <span className={row.stock <= 5 ? "font-semibold text-amber-700" : undefined}>
+                {row.stock > 0 ? `${row.stock} in stock` : "Out of stock"}
+              </span>
+              {row.ratingCount > 0 ? (
+                <span>
+                  {Number(row.ratingAvg || 0).toFixed(1)} ★ ({row.ratingCount})
+                </span>
+              ) : null}
+            </span>
+          </span>
+        </Link>
+        <div className="mt-3 grid grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_auto_auto] gap-2">
+          <ActionBtn href={`/admin/products/${row.id}/vendors`} title="Vendors">
+            <Users size={15} aria-hidden="true" />
+            {row.vendorCount ? `Vendors (${row.vendorCount})` : "Vendors"}
+          </ActionBtn>
+          <ActionBtn href={`/admin/products/${row.id}`} tone="indigo" title="Edit product">
+            <Pencil size={15} aria-hidden="true" />
+            Edit
+          </ActionBtn>
+          <ActionBtn
+            tone={visible ? "amber" : "emerald"}
+            disabled={busy}
+            title={visible ? "Hide from store" : "Show on store"}
+            label={`${visible ? "Hide" : "Show"} ${row.title}`}
+            onClick={() => setVisibility(row, visible ? "draft" : "active")}
+          >
+            {visible ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
+          </ActionBtn>
+          <ActionBtn
+            tone="rose"
+            disabled={busy}
+            title="Remove permanently"
+            label={`Remove ${row.title}`}
+            onClick={() => removeProduct(row)}
+          >
+            <Trash2 size={18} aria-hidden="true" />
+          </ActionBtn>
+        </div>
+      </>
+    );
+  }
+
   return (
     <div>
       <PageHeader
@@ -274,7 +345,7 @@ export default function AdminProductsPage() {
         actions={
           <Link
             href="/admin/products/new"
-            className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-lg bg-indigo-600 px-3 text-sm font-semibold text-white hover:bg-indigo-500"
+            className="inline-flex h-11 cursor-pointer items-center gap-2 rounded-lg bg-indigo-600 lg:h-10 px-3 text-sm font-semibold text-white hover:bg-indigo-500"
           >
             <Plus size={16} aria-hidden="true" />
             Add product
@@ -283,8 +354,8 @@ export default function AdminProductsPage() {
       />
 
       <Card className="mb-4 overflow-hidden">
-        <form onSubmit={search} className="grid gap-3 p-3 sm:p-4">
-          <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
+        <form onSubmit={search} className="grid grid-cols-1 gap-3 p-3 sm:p-4">
+          <div className="flex items-center gap-2 lg:gap-3">
             <div className="relative min-w-0 flex-1">
               <Search
                 size={16}
@@ -295,13 +366,17 @@ export default function AdminProductsPage() {
                 className="h-11 rounded-xl border-slate-200 bg-slate-50/80 pl-10 pr-3 shadow-none focus:bg-white"
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
-                placeholder="Search by title, slug, or brand…"
+                type="search"
+                enterKeyHint="search"
+                placeholder="Search title or brand…"
+                aria-label="Search products"
               />
             </div>
 
-            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+            <div className="flex shrink-0 items-center gap-2">
+              {/* Phones use the quick filter buttons below instead. */}
               <AdminSelect
-                className="h-11 w-full shrink-0 sm:w-52 [&_select]:h-11 [&_select]:rounded-xl"
+                className="hidden h-11 w-52 shrink-0 lg:block [&_select]:h-11 [&_select]:rounded-xl"
                 value={status}
                 onChange={(e) => {
                   setStatus(e.target.value);
@@ -315,15 +390,14 @@ export default function AdminProductsPage() {
                 <option value="archived">Archived</option>
               </AdminSelect>
 
-              <AdminButton type="submit" className="h-11 w-full shrink-0 rounded-xl px-5 sm:w-auto">
-                <Search size={15} aria-hidden="true" />
+              <AdminButton type="submit" className="h-11 shrink-0 rounded-xl px-4 lg:px-5">
                 Search
               </AdminButton>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5 border-t border-slate-100 pt-3">
-            <span className="mr-1 text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+          <div className="grid grid-cols-4 items-center gap-1.5 border-slate-100 lg:flex lg:flex-wrap lg:border-t lg:pt-3">
+            <span className="mr-1 hidden text-[11px] font-semibold uppercase tracking-wide text-slate-400 lg:inline">
               Quick filter
             </span>
             {[
@@ -343,7 +417,7 @@ export default function AdminProductsPage() {
                     load({ nextStatus: chip.value, nextPage: 1 });
                   }}
                   className={cn(
-                    "inline-flex h-8 cursor-pointer items-center rounded-full border px-3 text-xs font-semibold transition",
+                    "inline-flex h-11 cursor-pointer items-center justify-center rounded-full border px-1 text-xs font-semibold transition lg:h-8 lg:px-3",
                     active
                       ? "border-indigo-600 bg-indigo-600 text-white shadow-sm"
                       : "border-slate-200 bg-white text-slate-600 hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-700"
@@ -363,7 +437,7 @@ export default function AdminProductsPage() {
         {loading && !data ? <p className="px-4 py-8 text-center text-sm text-slate-500">Loading…</p> : null}
         {data ? (
           <>
-            <DataTable columns={columns} rows={data.items} empty="No products found." />
+            <DataTable columns={columns} rows={data.items} renderCard={renderCard} empty="No products found." />
             <Pagination
               page={data.page}
               pages={data.pages}

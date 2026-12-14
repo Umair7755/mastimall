@@ -4,6 +4,7 @@ import { useMemo } from "react";
 import { FindMallRail } from "@/components/home/FindMallRail";
 import { Hero } from "@/components/home/Hero";
 import { HomeProductRail } from "@/components/home/HomeProductRail";
+import { OurStory } from "@/components/home/OurStory";
 import { TrustStrip } from "@/components/home/TrustStrip";
 import { useCheckoutSettings } from "@/hooks/useCheckoutSettings";
 import { buildMallFinderGroups, DEPARTMENT_MIX_WEIGHT } from "@/lib/finderGroups";
@@ -94,6 +95,8 @@ export function StoreHome({ hero, departments = [], newArrivals = [] }) {
           />
         ))}
       </div>
+
+      <OurStory />
 
       <TrustStrip title="Why Masti Mall" points={trustPoints} />
     </div>

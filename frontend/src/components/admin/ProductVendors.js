@@ -23,11 +23,11 @@ function VendorCard({ link, cheapest, busy, onEdit, onRemove }) {
   const { vendor } = link;
   const whatsapp = whatsappChatUrl(vendor.phone);
   const action =
-    "inline-flex h-11 cursor-pointer items-center justify-center gap-2 rounded-xl border px-3.5 text-sm font-semibold transition disabled:opacity-50";
+    "inline-flex h-11 cursor-pointer items-center justify-center gap-2 rounded-xl border px-2.5 text-sm sm:px-3.5 font-semibold transition disabled:opacity-50";
 
   return (
     <li>
-      <Card className="p-4">
+      <Card className="p-3 sm:p-4">
         <div className="flex items-start justify-between gap-3">
           <h2 className="min-w-0 break-words text-base font-semibold text-slate-900">{vendor.name}</h2>
           <StockBadge stock={link.stock} />

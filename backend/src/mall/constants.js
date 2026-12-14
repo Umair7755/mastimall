@@ -13,6 +13,12 @@ export const RESERVED_SLUGS = [
   'api',
   'blog',
   'admin',
+  'about',
+  'shipping',
+  'returns',
+  'privacy',
+  'terms',
+  'delivery-terms',
 ];
 
 export const AUDIENCES = ['baby', 'boys', 'girls', 'unisex'];

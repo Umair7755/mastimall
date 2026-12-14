@@ -2,14 +2,14 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { RefreshCw } from "lucide-react";
+import { Phone, RefreshCw } from "lucide-react";
 import {
   AdminButton,
-  AdminInput,
   AdminSelect,
   Badge,
   Card,
   DataTable,
+  FilterBar,
   PageHeader,
   Pagination,
   StatCard,
@@ -182,6 +182,70 @@ export default function AdminUsersPage() {
     },
   ];
 
+  /** Phone version of a row. */
+  function renderCard(row) {
+    return (
+      <>
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <p className="break-words text-sm font-semibold text-slate-900">{row.name || "—"}</p>
+            <p className="break-all text-xs text-slate-500">{row.email || "No email"}</p>
+            {row.phone ? (
+              <a
+                href={`tel:${row.phone.replace(/[^\d+]/g, "")}`}
+                className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold tabular-nums text-indigo-600"
+              >
+                <Phone size={14} aria-hidden="true" />
+                {row.phone}
+              </a>
+            ) : null}
+          </div>
+          <div className="shrink-0 text-right">
+            {row.blocked ? <Badge tone="rose">Blocked</Badge> : <Badge tone="green">Active</Badge>}
+            <p className="mt-1 text-xs text-slate-500">
+              {row.orderCount || 0} order{row.orderCount === 1 ? "" : "s"}
+            </p>
+            {row.createdAt ? (
+              <p className="text-xs text-slate-500">
+                Joined {new Date(row.createdAt).toLocaleDateString("en-PK", { day: "numeric", month: "short", year: "2-digit" })}
+              </p>
+            ) : null}
+          </div>
+        </div>
+        <div className="mt-2 flex gap-2 [&>*]:flex-1 [&>*:first-child]:flex-[1.6]">
+          <AdminSelect
+            aria-label={`Role of ${row.name || row.email || "user"}`}
+            value={row.role}
+            disabled={busyId === `role-${row.id}`}
+            onChange={(e) => setUserRole(row.id, e.target.value)}
+          >
+            <option value="customer">Customer</option>
+            <option value="admin">Admin</option>
+          </AdminSelect>
+          <Link
+            href={`/admin/users/${row.id}`}
+            className="inline-flex h-11 items-center justify-center rounded-lg border border-indigo-200 bg-indigo-50 text-sm font-semibold text-indigo-700"
+          >
+            History
+          </Link>
+          {row.role !== "admin" ? (
+            <button
+              type="button"
+              disabled={busyId === row.id}
+              onClick={() => toggleBlock(row)}
+              className={cn(
+                "inline-flex h-11 items-center justify-center rounded-lg border text-sm font-semibold disabled:opacity-50",
+                row.blocked ? "border-emerald-200 bg-emerald-50 text-emerald-700" : "border-rose-200 bg-rose-50 text-rose-700"
+              )}
+            >
+              {busyId === row.id ? "…" : row.blocked ? "Unblock" : "Block"}
+            </button>
+          ) : null}
+        </div>
+      </>
+    );
+  }
+
   return (
     <div>
       <PageHeader
@@ -196,7 +260,7 @@ export default function AdminUsersPage() {
       />
 
       {data?.stats ? (
-        <div className="mb-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="mb-4 grid grid-cols-2 gap-2 sm:gap-3 xl:grid-cols-4">
           <StatCard
             label="Customers"
             value={data.stats.customerCount ?? 0}
@@ -225,15 +289,10 @@ export default function AdminUsersPage() {
       ) : null}
 
       <Card className="mb-4 p-3">
-        <form className="flex flex-wrap gap-2" onSubmit={search}>
-          <AdminInput
-            className="min-w-[220px] flex-1"
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder="Search name, email, phone…"
-          />
+        <FilterBar value={q} onChange={setQ} onSubmit={search} placeholder="Search name, email, phone…">
           <AdminSelect
-            className="w-44"
+            className="lg:w-44"
+            aria-label="Role"
             value={role}
             onChange={(e) => {
               setRole(e.target.value);
@@ -245,10 +304,7 @@ export default function AdminUsersPage() {
             <option value="customer">Customers</option>
             <option value="admin">Admins</option>
           </AdminSelect>
-          <AdminButton type="submit" variant="secondary">
-            Search
-          </AdminButton>
-        </form>
+        </FilterBar>
       </Card>
 
       {error ? <p className="mb-3 text-sm text-rose-600">{error}</p> : null}
@@ -257,7 +313,7 @@ export default function AdminUsersPage() {
         {loading && !data ? <p className="px-4 py-8 text-center text-sm text-slate-500">Loading…</p> : null}
         {data ? (
           <>
-            <DataTable columns={columns} rows={data.items} empty="No users found." />
+            <DataTable columns={columns} rows={data.items} renderCard={renderCard} empty="No users found." />
             <Pagination
               page={data.page}
               pages={data.pages}

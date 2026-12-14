@@ -29,8 +29,8 @@ export default function AdminLoginPage() {
   }
 
   return (
-    <div className="grid min-h-screen place-items-center bg-slate-950 px-4">
-      <Card className="w-full max-w-md p-6">
+    <div className="grid min-h-dvh place-items-center bg-slate-950 px-4">
+      <Card className="w-full max-w-md p-5 sm:p-6">
         <p className="text-xl font-semibold text-slate-900">Masti Admin</p>
         <p className="mt-1 text-sm text-slate-500">Sign in to manage the store.</p>
         <form onSubmit={onSubmit} className="mt-5 grid gap-3">
