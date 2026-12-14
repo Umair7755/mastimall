@@ -11,6 +11,7 @@ import {
   Blocks,
   BookOpen,
   Car,
+  ChevronDown,
   ChevronRight,
   Flower2,
   Frame,
@@ -32,6 +33,7 @@ import {
   UtensilsCrossed,
   X,
 } from "lucide-react";
+import { SubcategoryPanel } from "@/components/layout/SubcategoryPanel";
 import { SubcategorySheet } from "@/components/layout/SubcategorySheet";
 import { useCartReady } from "@/hooks/useStoreReady";
 import { useCart } from "@/store/cart";
@@ -147,17 +149,22 @@ export function ShopSheet({ departments = [] }) {
   }, [pathname, departmentParam, tabs]);
 
   const [panel, setPanel] = useState(defaultPanel);
+  /** Phones and tablets: the category shown in the bottom sheet. */
   const [sheetSlug, setSheetSlug] = useState(null);
+  /** Desktop: the category opened in place, inside this menu. */
+  const [expandedSlug, setExpandedSlug] = useState(null);
 
   useEffect(() => {
     if (open) {
       setPanel(defaultPanel);
       setSheetSlug(null);
+      setExpandedSlug(null);
     }
   }, [open, defaultPanel]);
 
   useEffect(() => {
     setSheetSlug(null);
+    setExpandedSlug(null);
   }, [panel]);
 
   useEffect(() => {
@@ -302,7 +309,7 @@ export function ShopSheet({ departments = [] }) {
                           {isDecor ? "Home décor" : "Kids toys"}
                         </p>
                         <h3 className="font-display text-xl font-semibold text-ink">{activeDept.name} categories</h3>
-                        <p className="mt-0.5 text-xs text-ink-muted">Tap a category to see what is inside.</p>
+                        <p className="mt-0.5 text-xs text-ink-muted">Pick a category to see what is inside.</p>
                       </div>
 
                       <Link
@@ -328,7 +335,22 @@ export function ShopSheet({ departments = [] }) {
                             const Icon = categoryIcon(category.slug, activeDept.slug);
                             const children = category.children || [];
                             const hasChildren = children.length > 0;
+                            const expanded = hasChildren && expandedSlug === category.slug;
+                            const panelId = `subcategories-${category.slug}`;
+                            const rowClass =
+                              "min-h-14 min-w-0 flex-1 cursor-pointer items-center gap-3 px-3 py-2.5 text-left transition active:bg-canvas";
                             const href = `/${activeDept.slug}/${category.slug}`;
+                            const summary = (
+                              <>
+                                <CategoryGlyph category={category} Icon={Icon} isDecor={isDecor} />
+                                <span className="min-w-0 flex-1">
+                                  <span className="block font-display text-[15px] font-semibold text-ink">{category.name}</span>
+                                  <span className="text-[11px] text-ink-muted">
+                                    {children.length} subcategor{children.length === 1 ? "y" : "ies"}
+                                  </span>
+                                </span>
+                              </>
+                            );
                             const isActive =
                               pathname === href ||
                               pathname.startsWith(`${href}/`) ||
@@ -339,26 +361,39 @@ export function ShopSheet({ departments = [] }) {
                                 key={category.id || category.slug}
                                 className={cn(
                                   "overflow-hidden rounded-2xl border bg-white shadow-[0_8px_20px_-16px_rgba(15,23,42,0.35)] transition",
-                                  isActive ? "border-brand/30" : "border-line/55"
+                                  isActive || expanded ? "border-brand/30" : "border-line/55"
                                 )}
                               >
                                 <div className="flex items-stretch">
                                   {hasChildren ? (
-                                    <button
-                                      type="button"
-                                      aria-haspopup="dialog"
-                                      onClick={() => setSheetSlug(category.slug)}
-                                      className="flex min-h-14 min-w-0 flex-1 items-center gap-3 px-3 py-2.5 text-left transition active:bg-canvas"
-                                    >
-                                      <CategoryGlyph category={category} Icon={Icon} isDecor={isDecor} />
-                                      <span className="min-w-0 flex-1">
-                                        <span className="block font-display text-[15px] font-semibold text-ink">{category.name}</span>
-                                        <span className="text-[11px] text-ink-muted">
-                                          {children.length} subcategor{children.length === 1 ? "y" : "ies"}
+                                    <>
+                                      <button
+                                        type="button"
+                                        aria-haspopup="dialog"
+                                        onClick={() => setSheetSlug(category.slug)}
+                                        className={cn(rowClass, "flex lg:hidden")}
+                                      >
+                                        {summary}
+                                        <ChevronRight size={16} className="shrink-0 text-ink-muted" aria-hidden="true" />
+                                      </button>
+                                      <button
+                                        type="button"
+                                        aria-expanded={expanded}
+                                        aria-controls={expanded ? panelId : undefined}
+                                        onClick={() => setExpandedSlug(expanded ? null : category.slug)}
+                                        className={cn(rowClass, "hidden hover:bg-canvas/60 lg:flex")}
+                                      >
+                                        {summary}
+                                        <span
+                                          className={cn(
+                                            "grid h-9 w-9 shrink-0 place-items-center rounded-full transition duration-200",
+                                            expanded ? "rotate-180 bg-brand text-white" : "bg-brand-soft text-brand"
+                                          )}
+                                        >
+                                          <ChevronDown size={18} aria-hidden="true" />
                                         </span>
-                                      </span>
-                                      <ChevronRight size={16} className="shrink-0 text-ink-muted" aria-hidden="true" />
-                                    </button>
+                                      </button>
+                                    </>
                                   ) : (
                                     <Link
                                       href={href}
@@ -374,6 +409,17 @@ export function ShopSheet({ departments = [] }) {
                                     </Link>
                                   )}
                                 </div>
+                                <AnimatePresence initial={false}>
+                                  {expanded ? (
+                                    <SubcategoryPanel
+                                      id={panelId}
+                                      category={category}
+                                      departmentSlug={activeDept.slug}
+                                      pathname={pathname}
+                                      onNavigate={closeAll}
+                                    />
+                                  ) : null}
+                                </AnimatePresence>
                               </li>
                             );
                           })}
