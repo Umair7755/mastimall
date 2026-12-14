@@ -22,11 +22,13 @@ import { bumpOrdersRevision } from './lib/catalogRevision.js';
 import { AGE_BANDS, AUDIENCES, ORDER_STATUSES, RESERVED_SLUGS } from './constants.js';
 import { DEFAULT_SALE_BANNER } from './lib/saleBanner.js';
 import { loadShippingSettings, saveShippingSettings } from './lib/shipping.js';
+import { loadHeroSlides, saveHeroSlides } from './lib/heroSlides.js';
 import {
   adminReviewSchema,
   adminReviewUpdateSchema,
   categorySchema,
   departmentSchema,
+  heroSlidesSchema,
   homeSchema,
   loginSchema,
   productSchema,
@@ -247,6 +249,14 @@ admin.get(
   '/settings/banner',
   asyncHandler(async (_req, res) => {
     res.json({ banner: await loadSaleBanner() });
+  })
+);
+
+/** Home page banner slider: active slides only. */
+admin.get(
+  '/settings/hero',
+  asyncHandler(async (_req, res) => {
+    res.json({ slides: (await loadHeroSlides()).filter((slide) => slide.active !== false) });
   })
 );
 
@@ -1560,6 +1570,25 @@ admin.put(
     await MallSetting.findOneAndUpdate({ key: 'saleBanner' }, { value: next }, { upsert: true });
     pingRevalidate(['home']);
     res.json({ banner: next });
+  })
+);
+
+admin.get(
+  '/admin/settings/hero',
+  requireMallAdmin,
+  asyncHandler(async (_req, res) => {
+    res.json({ slides: await loadHeroSlides() });
+  })
+);
+
+admin.put(
+  '/admin/settings/hero',
+  requireMallAdmin,
+  validate(heroSlidesSchema),
+  asyncHandler(async (req, res) => {
+    const slides = await saveHeroSlides(req.body.slides);
+    pingRevalidate(['home']);
+    res.json({ slides });
   })
 );
 

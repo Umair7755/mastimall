@@ -4,6 +4,11 @@ export function one(value) {
   return value || "";
 }
 
+/** Uploaded photo (fills its frame) as opposed to the store's own drawn art in /public/art. */
+export function isPhoto(src) {
+  return Boolean(src) && !String(src).startsWith("/art/");
+}
+
 /** Catalog path for a product. Uses top-level category for stable SEO URLs. */
 export function productPath(product) {
   const department = product?.department?.slug || "shop";

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ToyImage } from "@/components/product/ToyImage";
 import { cn } from "@/lib/cn";
+import { isPhoto } from "@/lib/paths";
 
 export function PictureTile({
   href,
@@ -37,8 +38,8 @@ export function PictureTile({
               alt=""
               sizes={compact ? "64px" : "(min-width: 1024px) 200px, 45vw"}
               className={cn(
-                "object-contain transition-transform duration-300 group-active:scale-95 lg:group-hover:scale-110",
-                compact ? "p-2" : "p-3 lg:p-5"
+                "transition-transform duration-300 group-active:scale-95 lg:group-hover:scale-110",
+                isPhoto(image) ? "object-cover" : cn("object-contain", compact ? "p-2" : "p-3 lg:p-5")
               )}
             />
             {emoji && !compact ? (

@@ -22,7 +22,7 @@ export function DepartmentFindControl({
   seeAllHref = "/search",
   tone = "toys",
   showHandCue = true,
-  /** Icon-only control for the sticky header (mobile). */
+  /** "header" = small button beside search (phones), "nav" = pill in the desktop menu. */
   variant = "default",
 }) {
   const [open, setOpen] = useState(false);
@@ -60,7 +60,23 @@ export function DepartmentFindControl({
   return (
     <>
       <div className="relative shrink-0">
-        {isHeader ? (
+        {variant === "nav" ? (
+          <button
+            type="button"
+            onClick={openSheet}
+            aria-label={title}
+            aria-haspopup="dialog"
+            aria-expanded={open}
+            title="Pick who, age, type or budget"
+            className="group inline-flex h-11 cursor-pointer items-center gap-2 rounded-full border border-[#d8b4fe] bg-gradient-to-r from-[#faf5ff] via-[#f3e8ff] to-[#fce7f3] px-3.5 font-display text-base font-semibold text-[#6b21a8] transition hover:shadow-sm hover:brightness-[1.03]"
+          >
+            <span className="grid h-7 w-7 place-items-center rounded-full bg-white text-[#9333ea] ring-1 ring-[#d8b4fe] transition group-hover:scale-105">
+              <SlidersHorizontal size={15} strokeWidth={2.25} aria-hidden="true" />
+            </span>
+            <span className="hidden xl:inline">{title}</span>
+            <span className="xl:hidden">Find</span>
+          </button>
+        ) : isHeader ? (
           <button
             type="button"
             onClick={openSheet}
@@ -167,8 +183,8 @@ export function DepartmentFindControl({
           </div>
         }
       >
-        <div className="space-y-3 pb-1">
-          <p className="text-xs text-ink-muted">
+        <div className="space-y-3 pb-1 lg:space-y-5 lg:pb-3">
+          <p className="text-xs text-ink-muted lg:text-sm">
             Tap a chip for matching {isDecor ? "décor" : isMall ? "toys & décor" : "toys"}.
           </p>
 
@@ -179,7 +195,7 @@ export function DepartmentFindControl({
                 <div className="mb-1.5 flex items-center gap-2">
                   <span
                     className={cn(
-                      "inline-flex h-6 items-center gap-1 rounded-full px-2 text-[10px] font-bold uppercase tracking-[0.06em] ring-1",
+                      "inline-flex h-6 items-center gap-1 rounded-full px-2 text-[10px] lg:h-7 lg:px-3 lg:text-xs font-bold uppercase tracking-[0.06em] ring-1",
                       group.tone
                     )}
                   >
@@ -187,7 +203,7 @@ export function DepartmentFindControl({
                     {group.label}
                   </span>
                 </div>
-                <div className="flex flex-wrap gap-1.5">
+                <div className="flex flex-wrap gap-1.5 lg:gap-2">
                   {group.items.map((item) => {
                     const ChipIcon = item.ChipIcon;
                     return (
@@ -196,7 +212,7 @@ export function DepartmentFindControl({
                         href={item.href}
                         onClick={() => setOpen(false)}
                         className={cn(
-                          "inline-flex min-h-9 items-center gap-1.5 rounded-full border border-black/5 bg-white px-1.5 pr-2.5",
+                          "inline-flex min-h-9 items-center gap-1.5 rounded-full border border-black/5 bg-white px-1.5 pr-2.5 transition hover:shadow-soft lg:min-h-11 lg:pr-4",
                           item.emphasis === "age" && "border-[#f59e0b]/35 ring-1 ring-[#f59e0b]/20",
                           item.emphasis === "budget" && "border-[#059669]/35 ring-1 ring-[#059669]/20"
                         )}
@@ -216,7 +232,7 @@ export function DepartmentFindControl({
                         <span className="flex flex-col">
                           <span
                             className={cn(
-                              "font-display text-[12px] leading-none text-ink",
+                              "font-display text-[12px] leading-none text-ink lg:text-[15px]",
                               item.emphasis === "budget" ? "font-bold tabular-nums" : "font-semibold",
                               item.emphasis === "age" && "font-bold"
                             )}
@@ -226,7 +242,7 @@ export function DepartmentFindControl({
                           {item.sub ? (
                             <span
                               className={cn(
-                                "mt-0.5 text-[8px] font-bold uppercase tracking-[0.06em]",
+                                "mt-0.5 text-[8px] lg:text-[10px] font-bold uppercase tracking-[0.06em]",
                                 item.emphasis === "age" && "text-[#b45309]",
                                 item.emphasis === "budget" && "text-[#047857]"
                               )}

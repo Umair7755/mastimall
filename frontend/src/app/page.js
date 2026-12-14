@@ -1,6 +1,6 @@
 import { StoreHome } from "@/components/home/StoreHome";
 import { DEPARTMENT_MIX_WEIGHT } from "@/lib/finderGroups";
-import { getDepartments, getProducts, loadShell } from "@/lib/data";
+import { getDepartments, getHeroSlides, getProducts } from "@/lib/data";
 
 export const metadata = {
   title: { absolute: "Masti Mall" },
@@ -19,11 +19,7 @@ async function loadProducts(query) {
 }
 
 export default async function HomePage() {
-  const [{ home }, departments] = await Promise.all([
-    loadShell(),
-    getDepartments().catch(() => []),
-  ]);
-  const heroSection = (home.sections || []).find((section) => section.type === "hero");
+  const [slides, departments] = await Promise.all([getHeroSlides(), getDepartments().catch(() => [])]);
   const ordered = (departments.length ? departments : [{ slug: "toys", name: "Toys" }, { slug: "decor", name: "Decor" }]).sort(
     (a, b) => (a.order || 0) - (b.order || 0)
   );
@@ -37,16 +33,20 @@ export default async function HomePage() {
     slug: dept.slug,
     name: dept.name,
     weight: DEPARTMENT_MIX_WEIGHT[dept.slug] ?? 0.2,
-    categories: (dept.categories || []).map((c) => ({ slug: c.slug, name: c.name, color: c.color || "", active: c.active })),
+    categories: (dept.categories || []).map((c) => ({
+      slug: c.slug,
+      name: c.name,
+      color: c.color || "",
+      active: c.active,
+      emoji: c.emoji || "",
+      image: c.image?.url || "",
+    })),
     all: allBuckets[index] || [],
   }));
 
   return (
     <StoreHome
-      hero={{
-        title: heroSection?.title || "Toys + décor. Full masti.",
-        text: heroSection?.config?.text || "",
-      }}
+      slides={slides}
       departments={deptPayload}
       newArrivals={newArrivals}
     />

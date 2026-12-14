@@ -5,6 +5,7 @@ import dynamic from "next/dynamic";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { adminFetch, adminMutate, slugify } from "@/lib/admin";
 import { cn } from "@/lib/cn";
+import { ImageField } from "@/components/admin/ImageField";
 import { SortableList } from "@/components/admin/SortableList";
 import {
   AdminButton,
@@ -24,6 +25,7 @@ const EMPTY = {
   parentId: "",
   emoji: "",
   color: "#EEF0FF",
+  image: "",
   active: true,
 };
 
@@ -34,6 +36,7 @@ export default function AdminCategoriesPage() {
   const [editingId, setEditingId] = useState(null);
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
+  const [uploading, setUploading] = useState(false);
   const [slugTouched, setSlugTouched] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -133,6 +136,7 @@ export default function AdminCategoriesPage() {
       parentId: item.parentId || "",
       emoji: item.emoji || "",
       color: item.color || "#EEF0FF",
+      image: item.image?.url || "",
       active: item.active !== false,
     });
     setSlugTouched(true);
@@ -152,7 +156,7 @@ export default function AdminCategoriesPage() {
 
   async function onSubmit(event) {
     event.preventDefault();
-    if (pending) return;
+    if (pending || uploading) return;
     setPending(true);
     setError("");
     const payload = {
@@ -162,6 +166,7 @@ export default function AdminCategoriesPage() {
       parentId: form.parentId || null,
       emoji: form.emoji || "",
       color: form.color || "#EEF0FF",
+      image: { url: form.image, alt: form.name.trim() },
       active: !!form.active,
     };
     try {
@@ -262,6 +267,16 @@ export default function AdminCategoriesPage() {
                 ))}
               </AdminSelect>
             </AdminField>
+            <ImageField
+              key={editingId || "new"}
+              label="Photo for the home page"
+              hint="Square photo works best. Without one, a product photo from this category is shown, or the emoji."
+              value={form.image}
+              onChange={(url) => setField("image", url)}
+              onBusy={setUploading}
+              maxSide={600}
+              shape="circle"
+            />
             <AdminField label="Emoji">
               <div className="flex items-center gap-2">
                 <button
@@ -305,8 +320,8 @@ export default function AdminCategoriesPage() {
               Active on store
             </label>
             {error ? <p className="text-sm text-rose-600">{error}</p> : null}
-            <AdminButton type="submit" disabled={pending}>
-              {pending ? "Saving…" : editingId ? "Save changes" : "Create category"}
+            <AdminButton type="submit" disabled={pending || uploading}>
+              {uploading ? "Uploading photo…" : pending ? "Saving…" : editingId ? "Save changes" : "Create category"}
             </AdminButton>
           </form>
         </Card>
@@ -336,8 +351,16 @@ export default function AdminCategoriesPage() {
               <>
                 <div className="flex items-center gap-2">
                   {handle}
-                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl text-lg" style={{ background: parent.color || "#EEF0FF" }}>
-                    {parent.emoji || "📦"}
+                  <span
+                    className="grid h-9 w-9 shrink-0 place-items-center overflow-hidden rounded-xl text-lg"
+                    style={{ background: parent.color || "#EEF0FF" }}
+                  >
+                    {parent.image?.url ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={parent.image.url} alt="" loading="lazy" draggable={false} className="h-full w-full object-cover" />
+                    ) : (
+                      parent.emoji || "📦"
+                    )}
                   </span>
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-semibold text-slate-900">{parent.name}</p>

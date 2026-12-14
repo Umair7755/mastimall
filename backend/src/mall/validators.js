@@ -5,6 +5,7 @@ import {
   CHECKOUT_PAYMENT_METHODS,
   ORDER_STATUSES,
 } from './constants.js';
+import { HERO_TONES, MAX_HERO_SLIDES } from './lib/heroSlides.js';
 
 export const registerSchema = z.object({
   name: z.string().trim().min(2).max(80),
@@ -186,6 +187,41 @@ export const saleBannerSchema = z.object({
   ctaHref: z.string().trim().min(1).max(200),
   endsAt: z.union([z.string().min(1), z.null()]).optional().nullable(),
   message: z.string().trim().max(180).optional().default(''),
+});
+
+/** Only site paths and http(s) links, so a banner can never run a script. */
+const safeLink = z
+  .string()
+  .trim()
+  .max(500)
+  .regex(/^(\/(?!\/)|https?:\/\/)\S*$/i, 'Links must start with / or https://');
+const optionalLink = z.union([z.literal(''), safeLink]).optional().default('');
+
+const heroSlideSchema = z
+  .object({
+    id: z.string().trim().min(1).max(60),
+    active: z.boolean().default(true),
+    tone: z.enum(HERO_TONES).default('night'),
+    badge: z.string().trim().max(40).optional().default(''),
+    title: z.string().trim().max(60).optional().default(''),
+    highlight: z.string().trim().max(60).optional().default(''),
+    text: z.string().trim().max(180).optional().default(''),
+    ctaLabel: z.string().trim().max(30).optional().default(''),
+    ctaHref: optionalLink,
+    points: z.array(z.string().trim().min(1).max(30)).max(3).optional().default([]),
+    image: optionalLink,
+    mobileImage: optionalLink,
+    imageOnly: z.boolean().optional().default(false),
+  })
+  .refine((slide) => (slide.imageOnly ? slide.image : slide.title), {
+    message: 'Each banner needs a title, or a photo when it is photo only.',
+  });
+
+export const heroSlidesSchema = z.object({
+  slides: z
+    .array(heroSlideSchema)
+    .max(MAX_HERO_SLIDES)
+    .refine((list) => new Set(list.map((item) => item.id)).size === list.length, { message: 'Banner ids must be unique.' }),
 });
 
 export const shippingSettingsSchema = z.object({

@@ -3,7 +3,7 @@
 import { FindMallRail } from "@/components/home/FindMallRail";
 import { buildDepartmentFinderGroups } from "@/lib/finderGroups";
 
-/** Toys-scoped finder (department pages / legacy HomeSections). */
+/** Toys-scoped finder (department pages). */
 export function FindToysRail({ budgetLimits }) {
   return (
     <FindMallRail

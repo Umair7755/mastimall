@@ -501,6 +501,16 @@ export function Header({ nav = [], departments = [] }) {
                 </div>
               );
             })}
+            {pathname === "/" ? (
+              <DepartmentFindControl
+                groups={headerFilter.groups}
+                title="Find by age & budget"
+                seeAllHref={headerFilter.seeAllHref}
+                tone={headerFilter.tone}
+                variant="nav"
+                showHandCue={false}
+              />
+            ) : null}
           </div>
         </nav>
       </div>

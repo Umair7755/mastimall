@@ -23,6 +23,19 @@ export async function getSaleBanner() {
   }
 }
 
+/** Home page banner slider (Admin → Home banners). */
+export async function getHeroSlides() {
+  "use cache";
+  cacheLife("minutes");
+  cacheTag("home");
+  try {
+    const data = await apiGet("/settings/hero");
+    return data?.slides || [];
+  } catch {
+    return [];
+  }
+}
+
 export async function getDepartments() {
   "use cache";
   cacheLife("minutes");

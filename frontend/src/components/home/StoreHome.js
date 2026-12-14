@@ -1,21 +1,21 @@
 "use client";
 
 import { useMemo } from "react";
-import { FindMallRail } from "@/components/home/FindMallRail";
-import { Hero } from "@/components/home/Hero";
+import { CategoryStrip } from "@/components/home/CategoryStrip";
+import { HeroSlider } from "@/components/home/HeroSlider";
 import { HomeProductRail } from "@/components/home/HomeProductRail";
 import { OurStory } from "@/components/home/OurStory";
 import { TrustStrip } from "@/components/home/TrustStrip";
 import { useCheckoutSettings } from "@/hooks/useCheckoutSettings";
-import { buildMallFinderGroups, DEPARTMENT_MIX_WEIGHT } from "@/lib/finderGroups";
+import { DEPARTMENT_MIX_WEIGHT } from "@/lib/finderGroups";
 import { formatPkr } from "@/lib/format";
 import { mixProductsWeighted } from "@/lib/mixProducts";
 
 /**
- * Home: hero → products. Mobile filters live in the header (next to wishlist).
- * Desktop keeps the full Find rail + row carousels.
+ * Home: categories → banners → products. Filters open from the header: beside search on phones,
+ * beside New Arrivals on desktop.
  */
-export function StoreHome({ hero, departments = [], newArrivals = [] }) {
+export function StoreHome({ slides = [], departments = [], newArrivals = [] }) {
   const delivery = useCheckoutSettings();
   const trustPoints = useMemo(
     () => [
@@ -38,13 +38,6 @@ export function StoreHome({ hero, departments = [], newArrivals = [] }) {
     ],
     [delivery.farFee, delivery.freeShippingAt, delivery.nearFee]
   );
-  const finderGroups = useMemo(
-    () =>
-      buildMallFinderGroups(departments.length ? departments.map((d) => d.slug) : ["toys", "decor"], {
-        categoriesBySlug: Object.fromEntries(departments.map((d) => [d.slug, d.categories || []])),
-      }),
-    [departments]
-  );
 
   const mixed = useMemo(
     () =>
@@ -58,24 +51,21 @@ export function StoreHome({ hero, departments = [], newArrivals = [] }) {
     [departments]
   );
 
+  /** Real product photos, used where the admin has not added a category or banner photo yet. */
+  const allProducts = useMemo(
+    () => [...departments.flatMap((dept) => dept.all || []), ...newArrivals],
+    [departments, newArrivals]
+  );
+
   const toys = departments.find((d) => d.slug === "toys");
   const decor = departments.find((d) => d.slug === "decor");
   const extras = departments.filter((d) => d.slug !== "toys" && d.slug !== "decor");
 
   return (
     <div className="pb-4">
-      <Hero title={hero?.title} text={hero?.text} />
-
-      <div id="find" className="scroll-mt-28 hidden lg:block">
-        <FindMallRail
-          variant="home"
-          groups={finderGroups}
-          title="Find faster"
-          subtitle="Pick who, age, type or budget"
-          mobileLabel="Find toys & décor · tap a chip"
-          seeAllHref="/search"
-        />
-      </div>
+      <h1 className="sr-only">Masti Mall: online toys and home decor store in Pakistan</h1>
+      <CategoryStrip departments={departments} products={allProducts} />
+      <HeroSlider slides={slides} products={allProducts} />
 
       <div className="mt-1 space-y-1 sm:mt-2 sm:space-y-2">
         <HomeProductRail theme="mix" products={mixed} />

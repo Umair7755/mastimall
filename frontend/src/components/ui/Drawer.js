@@ -54,7 +54,8 @@ export function Drawer({ open, onClose, title, side = "right", children, footer 
             className={cn(
               "absolute flex flex-col overflow-hidden bg-white shadow-[0_-16px_48px_rgba(15,23,42,0.28)]",
               isBottom
-                ? "inset-x-0 bottom-0 max-h-[min(78dvh,620px)] rounded-t-[1.25rem]"
+                ? // Phones and tablets: a bottom sheet. Desktop: a window in the middle.
+                  "inset-x-0 bottom-0 max-h-[min(78dvh,620px)] rounded-t-[1.25rem] lg:inset-y-0 lg:m-auto lg:h-fit lg:max-h-[84dvh] lg:max-w-3xl lg:rounded-[1.5rem]"
                 : "inset-y-0 right-0 h-full w-full max-w-md"
             )}
             initial={hidden}
@@ -64,7 +65,7 @@ export function Drawer({ open, onClose, title, side = "right", children, footer 
           >
             <div className="relative z-20 shrink-0 border-b border-slate-200 bg-white">
               {isBottom ? (
-                <div className="flex justify-center pb-0.5 pt-2" aria-hidden="true">
+                <div className="flex justify-center pb-0.5 pt-2 lg:hidden" aria-hidden="true">
                   <span className="h-1 w-8 rounded-full bg-slate-300" />
                 </div>
               ) : null}
@@ -72,13 +73,13 @@ export function Drawer({ open, onClose, title, side = "right", children, footer 
               <div
                 className={cn(
                   "flex items-center gap-3 px-4",
-                  isBottom ? "pb-2.5 pt-1" : "pb-3.5 pt-1.5"
+                  isBottom ? "pb-2.5 pt-1 lg:px-6 lg:py-4" : "pb-3.5 pt-1.5"
                 )}
               >
                 <h2
                   className={cn(
                     "min-w-0 flex-1 truncate font-display font-semibold leading-none text-ink",
-                    isBottom ? "text-lg" : "text-xl"
+                    isBottom ? "text-lg lg:text-2xl" : "text-xl"
                   )}
                 >
                   {title}
@@ -101,7 +102,7 @@ export function Drawer({ open, onClose, title, side = "right", children, footer 
             <div
               className={cn(
                 "drawer-scroll min-h-0 overflow-y-auto overscroll-contain bg-white px-4",
-                isBottom ? "max-h-[min(52dvh,420px)] py-2" : "flex-1 py-3"
+                isBottom ? "max-h-[min(52dvh,420px)] py-2 lg:max-h-none lg:px-6 lg:py-4" : "flex-1 py-3"
               )}
             >
               {children}
@@ -111,7 +112,7 @@ export function Drawer({ open, onClose, title, side = "right", children, footer 
               <div
                 className={cn(
                   "relative z-20 shrink-0 border-t border-slate-200 bg-white px-4",
-                  isBottom ? "pt-2.5" : "pt-3"
+                  isBottom ? "pt-2.5 lg:px-6" : "pt-3"
                 )}
                 style={{
                   paddingBottom: isBottom

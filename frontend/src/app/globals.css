@@ -221,6 +221,66 @@ summary::-webkit-details-marker {
   animation: buy-shake 0.55s ease-in-out, buy-pulse-ring 0.6s ease-out;
 }
 
+/* Home categories: a very light heartbeat, and the soft glow that leaves the circle with each beat */
+@theme {
+  --animate-heartbeat: heartbeat 2.8s ease-in-out infinite;
+  --animate-heart-glow: heart-glow 2.8s ease-out infinite;
+  @keyframes heartbeat {
+    0%,
+    45%,
+    100% {
+      transform: scale(1);
+    }
+    12% {
+      transform: scale(1.045);
+    }
+    22% {
+      transform: scale(1.005);
+    }
+    32% {
+      transform: scale(1.03);
+    }
+  }
+  @keyframes heart-glow {
+    0% {
+      opacity: 0;
+      transform: scale(0.94);
+    }
+    15% {
+      opacity: 0.2;
+    }
+    60%,
+    100% {
+      opacity: 0;
+      transform: scale(1.12);
+    }
+  }
+}
+
+/* Home: dashes that travel around a category circle (one dash + gap = 5), and the banner's progress line */
+@keyframes category-border {
+  to {
+    stroke-dashoffset: -5;
+  }
+}
+.category-border {
+  animation: category-border 0.9s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .category-border {
+    animation: none;
+  }
+}
+@keyframes hero-progress {
+  from {
+    transform: scaleX(0);
+  }
+}
+.hero-progress {
+  transform-origin: left;
+  animation: hero-progress linear both;
+}
+
 .float-soft {
   animation: float-soft 4.5s ease-in-out infinite;
 }

@@ -68,7 +68,7 @@ export async function uploadProductMedia(file, kind = "image") {
 }
 
 /** Shrink a phone photo before upload: faster on mobile data, and never over the 8 MB limit. */
-async function shrinkPhoto(file, maxSide = 1800) {
+async function shrinkPhoto(file, maxSide = 1800, name = "photo.jpg") {
   try {
     const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
     const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
@@ -81,14 +81,20 @@ async function shrinkPhoto(file, maxSide = 1800) {
     context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
     bitmap.close();
     const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.85));
-    if (blob) return new File([blob], "visiting-card.jpg", { type: "image/jpeg" });
+    if (blob) return new File([blob], name, { type: "image/jpeg" });
   } catch {
     /* this browser cannot read the format (e.g. HEIC): upload the original */
   }
   return file;
 }
 
+/** Store artwork (banners, category pictures): shrunk first so the shop stays fast on mobile data. */
+export async function uploadStoreImage(file, maxSide) {
+  const { url } = await uploadProductMedia(await shrinkPhoto(file, maxSide, "store-image.jpg"), "image");
+  return url;
+}
+
 export async function uploadVendorCard(file) {
-  const { url } = await uploadProductMedia(await shrinkPhoto(file), "image");
+  const { url } = await uploadProductMedia(await shrinkPhoto(file, 1800, "visiting-card.jpg"), "image");
   return { url };
 }

@@ -7,6 +7,7 @@ import {
   Ban,
   Image as ImageIcon,
   FolderTree,
+  GalleryHorizontalEnd,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -36,6 +37,7 @@ const NAV = [
   { href: "/admin/users", label: "Users", icon: Users },
   { href: "/admin/blocklist", label: "Blocklist", icon: Ban },
   { href: "/admin/shipping", label: "Shipping", icon: Truck },
+  { href: "/admin/home-banners", label: "Home banners", icon: GalleryHorizontalEnd },
   { href: "/admin/banner", label: "Sale banner", icon: ImageIcon },
 ];
 
