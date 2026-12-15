@@ -14,6 +14,7 @@ import {
   ShoppingBag,
   Sparkles,
   Sofa,
+  Star,
   UserRound,
 } from "lucide-react";
 import { motion } from "motion/react";
@@ -21,10 +22,11 @@ import { MastiLogo } from "@/components/brand/MastiLogo";
 import { SearchField } from "@/components/layout/SearchField";
 import { PictureTile } from "@/components/home/PictureTile";
 import { DepartmentFindControl } from "@/components/home/DepartmentFindControl";
-import { useCartReady } from "@/hooks/useStoreReady";
+import { useCartReady, useWishlistReady } from "@/hooks/useStoreReady";
 import { apiFetch } from "@/lib/browser";
 import { buildDepartmentFinderGroups, buildMallFinderGroups } from "@/lib/finderGroups";
 import { useCart } from "@/store/cart";
+import { useWishlist } from "@/store/wishlist";
 import { useUi } from "@/store/ui";
 import { CONTAINER } from "@/lib/layout";
 import { cn } from "@/lib/cn";
@@ -58,6 +60,13 @@ const NAV_TONES = {
     open: "ring-2 ring-[#fb7185] shadow-sm",
     split: "border-[#fda4af]/80 hover:bg-white/70",
   },
+  reviews: {
+    shell:
+      "border-[#fcd34d] bg-gradient-to-r from-[#fffbeb] via-[#fef3c7] to-[#fff7ed] text-[#92400e] hover:brightness-[1.03] hover:shadow-sm",
+    icon: "bg-white text-[#d97706] ring-[#fcd34d]",
+    open: "ring-2 ring-[#fbbf24] shadow-sm",
+    split: "border-[#fcd34d]/80 hover:bg-white/70",
+  },
   neu: {
     shell:
       "border-[#86efac] bg-gradient-to-r from-[#ecfdf5] via-[#d1fae5] to-[#e0f2fe] text-[#065f46] hover:brightness-[1.03] hover:shadow-sm",
@@ -88,6 +97,9 @@ function navMeta(item) {
   }
   if (key.includes("deal") || key.includes("sale")) {
     return { Icon: Percent, label: "Sale deals", hint: "Toys on sale", tone: "sale" };
+  }
+  if (key.includes("review")) {
+    return { Icon: Star, label: label || "Reviews", hint: "What parents say", tone: "reviews" };
   }
   if (key.includes("new")) {
     return { Icon: Sparkles, label: "New Arrivals", hint: "Just arrived", tone: "neu" };
@@ -142,12 +154,18 @@ function HeaderAction({ href, onClick, icon: Icon, label, tone = "soft", badge, 
   );
 }
 
+/** The saved nav (Admin settings) plus the Reviews page, unless it is already in there. */
+const REVIEWS_ITEM = { label: "Reviews", href: "/reviews" };
+
 export function Header({ nav = [], departments = [] }) {
+  const navItems = nav.some((item) => item.href === REVIEWS_ITEM.href) ? nav : [...nav, REVIEWS_ITEM];
   const pathname = usePathname() || "";
   const openShop = useUi((state) => state.openShop);
   const openDrawer = useCart((state) => state.openDrawer);
   const ready = useCartReady();
   const count = useCart((state) => state.items.reduce((sum, item) => sum + item.qty, 0));
+  const wishReady = useWishlistReady();
+  const wishCount = useWishlist((state) => state.items.length);
   const [openSlug, setOpenSlug] = useState("");
   const [scrolled, setScrolled] = useState(false);
   const [welcomeName, setWelcomeName] = useState("");
@@ -249,6 +267,19 @@ export function Header({ nav = [], departments = [] }) {
       </motion.span>
     ) : null;
 
+  const wishBadge =
+    wishReady && wishCount > 0 ? (
+      <motion.span
+        key={wishCount}
+        initial={{ scale: 0.7 }}
+        animate={{ scale: [1, 1.15, 1] }}
+        transition={{ duration: 0.28 }}
+        className="absolute -right-1.5 -top-1.5 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-[#e11d48] px-1 text-[10px] font-bold leading-none text-white ring-2 ring-white sm:static sm:ml-0.5 sm:h-5 sm:min-w-5 sm:px-1.5 sm:text-[11px] sm:ring-0"
+      >
+        {wishCount > 99 ? "99+" : wishCount}
+      </motion.span>
+    ) : null;
+
   return (
     <header
       className={cn(
@@ -293,7 +324,7 @@ export function Header({ nav = [], departments = [] }) {
                 Welcome {welcomeName}
               </Link>
             ) : null}
-            <HeaderAction href="/wishlist" icon={Heart} label="Wishlist" tone="love" compactOnMobile />
+            <HeaderAction href="/wishlist" icon={Heart} label="Wishlist" tone="love" badge={wishBadge} compactOnMobile />
             {/* Icon-only on phones (beside Wishlist), icon + text from tablet up. */}
             <HeaderAction href="/account" icon={UserRound} label="Account" compactOnMobile />
 
@@ -353,7 +384,7 @@ export function Header({ nav = [], departments = [] }) {
           <div className="mx-0.5 hidden h-7 w-px bg-line/80 sm:block" aria-hidden="true" />
 
           <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
-            {nav.map((item) => {
+            {navItems.map((item) => {
               const { Icon, label, hint, tone } = navMeta(item);
               const theme = NAV_TONES[tone] || NAV_TONES.default;
 
@@ -390,7 +421,9 @@ export function Header({ nav = [], departments = [] }) {
                     title={hint}
                     onClick={() => setOpenSlug("")}
                     className={cn(
-                      "group inline-flex h-11 cursor-pointer items-center gap-2 rounded-full border px-3.5 font-display text-base font-semibold transition",
+                      // Small laptops (1024–1279px): tighter pills, and no Home pill (the logo goes home), so one line.
+                      tone === "home" ? "hidden xl:inline-flex" : "inline-flex",
+                      "group h-11 cursor-pointer items-center gap-1.5 rounded-full border px-2.5 font-display text-[15px] font-semibold transition xl:gap-2 xl:px-3.5 xl:text-base",
                       theme.shell
                     )}
                   >
@@ -414,7 +447,7 @@ export function Header({ nav = [], departments = [] }) {
                 <div key={item.label} className="relative" ref={menuOpen ? menuRef : null}>
                   <div
                     className={cn(
-                      "inline-flex h-11 items-stretch overflow-hidden rounded-full border font-display text-base font-semibold transition",
+                      "inline-flex h-11 items-stretch overflow-hidden rounded-full border font-display text-[15px] font-semibold transition xl:text-base",
                       theme.shell,
                       menuOpen && theme.open
                     )}
@@ -423,7 +456,7 @@ export function Header({ nav = [], departments = [] }) {
                       href={`/${department.slug}`}
                       title={`Open ${label}`}
                       onClick={() => setOpenSlug("")}
-                      className="inline-flex cursor-pointer items-center gap-2 py-0 pl-3.5 pr-2.5 transition hover:brightness-[1.04]"
+                      className="inline-flex cursor-pointer items-center gap-1.5 py-0 pl-2.5 pr-2 transition hover:brightness-[1.04] xl:gap-2 xl:pl-3.5 xl:pr-2.5"
                     >
                       <span className={cn("grid h-7 w-7 place-items-center rounded-full ring-1", theme.icon)}>
                         <Icon size={15} strokeWidth={2.25} aria-hidden="true" />

@@ -5,6 +5,7 @@ import { motion } from "motion/react";
 import { ShieldCheck, ShoppingCart, Truck, Zap } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
 import { AskParentButton } from "@/components/product/AskParentButton";
+import { CartFreeDeliveryMeter } from "@/components/cart/FreeDeliveryMeter";
 import { NotifyForm } from "@/components/product/NotifyForm";
 import { PriceTag } from "@/components/product/PriceTag";
 import { ProductVideos } from "@/components/product/ProductVideos";
@@ -167,6 +168,8 @@ export function BuyBox({ product }) {
       ) : (
         <NotifyForm productId={product.id} />
       )}
+
+      <CartFreeDeliveryMeter freeAt={delivery.freeShippingAt} />
 
       <div className="rounded-card bg-brand-soft p-4 text-ink">
         <p>COD, JazzCash &amp; EasyPaisa. Free delivery from {formatPkr(delivery.freeShippingAt)}.</p>

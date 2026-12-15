@@ -67,7 +67,13 @@ export default function AboutPage() {
       </section>
 
       <Section eyebrow="Our promise to you">
-        <p>We won&apos;t call ourselves Pakistan&apos;s No. 1 store. We let our customers decide that.</p>
+        <p>
+          We won&apos;t call ourselves Pakistan&apos;s No. 1 store. We let our customers decide that.{" "}
+          <Link href="/reviews" className="font-semibold text-brand underline-offset-2 hover:underline">
+            Read what they say
+          </Link>
+          .
+        </p>
         <p>
           What we can tell you is this: parents and families across Pakistan trust Masti Mall because we keep our
           promises. We choose quality products, describe them honestly, pack them with care, and stand by every order.

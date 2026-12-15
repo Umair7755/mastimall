@@ -3,6 +3,7 @@
 import { Loader2 } from "lucide-react";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { CartLine } from "@/components/cart/CartLine";
+import { FreeDeliveryMeter } from "@/components/cart/FreeDeliveryMeter";
 import { useCartReady } from "@/hooks/useStoreReady";
 import { useQuote } from "@/hooks/useQuote";
 import { formatPkr } from "@/lib/format";
@@ -20,6 +21,7 @@ function CartLoading() {
 function CartFooterActions({ shopHref, onKeep, quote, loading, error, closeDrawer, checkout }) {
   return (
     <div className="grid gap-3">
+      {quote ? <FreeDeliveryMeter size="sm" subtotal={quote.subtotal} freeAt={quote.freeShippingAt} /> : null}
       {error ? <p className="text-danger">{error}</p> : null}
       {quote?.problems?.map((problem) => (
         <p key={problem} className="text-danger">
@@ -30,13 +32,7 @@ function CartFooterActions({ shopHref, onKeep, quote, loading, error, closeDrawe
         <span>Total</span>
         <span className="font-display text-2xl">{quote ? formatPkr(quote.total) : loading ? "…" : ""}</span>
       </div>
-      {quote?.fee === 0 ? <p className="text-sm text-ink-muted">Delivery is free on this order.</p> : null}
-      {quote?.fee > 0 ? (
-        <p className="text-sm text-ink-muted">
-          Delivery {formatPkr(quote.fee)}. Add {formatPkr(Math.max(0, quote.freeShippingAt - quote.subtotal))} more for
-          free delivery.
-        </p>
-      ) : null}
+      {quote?.fee > 0 ? <p className="-mt-2 text-xs text-ink-muted">Includes delivery {formatPkr(quote.fee)}.</p> : null}
       <div className="grid gap-3 sm:grid-cols-2">
         {onKeep ? (
           <Button variant="secondary" onClick={onKeep}>

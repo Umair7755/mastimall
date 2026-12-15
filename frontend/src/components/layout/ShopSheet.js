@@ -27,6 +27,7 @@ import {
   ShoppingBag,
   Sofa,
   Sparkles,
+  Star,
   Trees,
   UserRound,
   Users,
@@ -35,8 +36,9 @@ import {
 } from "lucide-react";
 import { SubcategoryPanel } from "@/components/layout/SubcategoryPanel";
 import { SubcategorySheet } from "@/components/layout/SubcategorySheet";
-import { useCartReady } from "@/hooks/useStoreReady";
+import { useCartReady, useWishlistReady } from "@/hooks/useStoreReady";
 import { useCart } from "@/store/cart";
+import { useWishlist } from "@/store/wishlist";
 import { useUi } from "@/store/ui";
 import { cn } from "@/lib/cn";
 
@@ -121,6 +123,9 @@ export function ShopSheet({ departments = [] }) {
   const cartReady = useCartReady();
   const cartCount = useCart((state) => state.items.reduce((sum, item) => sum + item.qty, 0));
   const cartBadge = cartReady && cartCount > 0 ? (cartCount > 9 ? "9+" : String(cartCount)) : undefined;
+  const wishReady = useWishlistReady();
+  const wishCount = useWishlist((state) => state.items.length);
+  const wishBadge = wishReady && wishCount > 0 ? (wishCount > 9 ? "9+" : String(wishCount)) : undefined;
   const reduce = useReducedMotion();
   const pathname = usePathname() || "";
   const searchParams = useSearchParams();
@@ -279,8 +284,16 @@ export function ShopSheet({ departments = [] }) {
                   <SidebarButton
                     label="Wishlist"
                     icon={Heart}
+                    badge={wishBadge}
                     active={panel === "wishlist"}
                     onClick={() => setPanel("wishlist")}
+                  />
+                  <SidebarButton
+                    label="Reviews"
+                    icon={Star}
+                    href="/reviews"
+                    active={pathname.startsWith("/reviews")}
+                    onClick={close}
                   />
                   <SidebarButton
                     label="Track"

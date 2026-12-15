@@ -14,6 +14,7 @@ export default async function sitemap() {
   const urls = [
     { url: `${site}/`, changeFrequency: "daily", priority: 1 },
     { url: `${site}/about`, changeFrequency: "monthly", priority: 0.5 },
+    { url: `${site}/reviews`, changeFrequency: "weekly", priority: 0.5 },
   ];
   for (const item of AUDIENCES) {
     if (hasAudience(coverage, item.slug)) urls.push({ url: `${site}/for/${item.slug}`, changeFrequency: "daily", priority: 0.6 });

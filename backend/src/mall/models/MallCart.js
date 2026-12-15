@@ -19,6 +19,7 @@ const contactSchema = new Schema(
     name: { type: String, default: '', maxlength: 80 },
     phone: { type: String, default: '', maxlength: 20 },
     email: { type: String, default: '', maxlength: 120 },
+    city: { type: String, default: '', maxlength: 60 },
   },
   { _id: false }
 );
@@ -39,6 +40,8 @@ const mallCartSchema = new Schema(
     },
     convertedOrderId: { type: Schema.Types.ObjectId, ref: 'MallOrder', default: null },
     contact: { type: contactSchema, default: () => ({}) },
+    /** Set when the shopper typed a phone number on the checkout page (even if they never ordered). */
+    checkoutAt: { type: Date, default: null },
     lastSeenAt: { type: Date, default: Date.now, index: true },
   },
   { timestamps: true }

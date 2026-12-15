@@ -68,7 +68,7 @@ export function DepartmentFindControl({
             aria-haspopup="dialog"
             aria-expanded={open}
             title="Pick who, age, type or budget"
-            className="group inline-flex h-11 cursor-pointer items-center gap-2 rounded-full border border-[#d8b4fe] bg-gradient-to-r from-[#faf5ff] via-[#f3e8ff] to-[#fce7f3] px-3.5 font-display text-base font-semibold text-[#6b21a8] transition hover:shadow-sm hover:brightness-[1.03]"
+            className="group inline-flex h-11 cursor-pointer items-center gap-1.5 rounded-full border border-[#d8b4fe] bg-gradient-to-r from-[#faf5ff] via-[#f3e8ff] to-[#fce7f3] px-2.5 font-display text-[15px] font-semibold xl:gap-2 xl:px-3.5 xl:text-base text-[#6b21a8] transition hover:shadow-sm hover:brightness-[1.03]"
           >
             <span className="grid h-7 w-7 place-items-center rounded-full bg-white text-[#9333ea] ring-1 ring-[#d8b4fe] transition group-hover:scale-105">
               <SlidersHorizontal size={15} strokeWidth={2.25} aria-hidden="true" />

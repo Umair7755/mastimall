@@ -12,7 +12,7 @@ import { MallCustomer } from './models/MallCustomer.js';
 import { MallSetting } from './models/Setting.js';
 import { Notify } from './models/Notify.js';
 import { Review } from './models/Review.js';
-import { presentReview, refreshProductRating } from './lib/reviews.js';
+import { presentReview, refreshProductRating, storeReviewsPage } from './lib/reviews.js';
 import { presentCategory, presentDepartment, presentOrder, presentProduct } from './lib/present.js';
 import { categoryProductScope, nestCategories } from './lib/categoryTree.js';
 import { ON_SALE, audienceMatch, categoriesMatch, effectiveRule } from './lib/categoryRules.js';
@@ -615,6 +615,16 @@ mall.get(
   })
 );
 
+/** Reviews page: newest reviews across the store. */
+mall.get(
+  '/reviews',
+  asyncHandler(async (req, res) => {
+    const page = Math.min(500, Math.max(1, Number.parseInt(req.query.page, 10) || 1));
+    const limit = Math.min(24, Math.max(1, Number.parseInt(req.query.limit, 10) || 12));
+    res.json(await storeReviewsPage({ page, limit }));
+  })
+);
+
 mall.get(
   '/products/:slug/reviews',
   asyncHandler(async (req, res) => {
@@ -801,8 +811,10 @@ mall.post(
     const itemCount = cartItemCount(items);
     let contact = {
       name: String(contactIn.name || '').trim().slice(0, 80),
-      phone: String(contactIn.phone || '').trim().slice(0, 20),
+      // One format (03XXXXXXXXX), so admin search finds "0300 1234567" and "+92 300…" alike.
+      phone: normalizePhone(contactIn.phone).slice(0, 20),
       email: String(contactIn.email || '').trim().slice(0, 120).toLowerCase(),
+      city: String(contactIn.city || '').trim().slice(0, 60),
     };
 
     if (req.mallUserId) {
@@ -812,6 +824,7 @@ mall.post(
           name: contact.name || customer.name || '',
           phone: contact.phone || customer.phone || '',
           email: contact.email || customer.email || '',
+          city: contact.city,
         };
       }
     }
@@ -829,7 +842,15 @@ mall.post(
     if (req.mallUserId) cart.user = req.mallUserId;
     cart.items = items;
     cart.itemCount = itemCount;
-    cart.contact = contact;
+    // Keep details we already have: a later sync without a phone must not wipe the number left at checkout.
+    const before = cart.contact || {};
+    cart.contact = {
+      name: contact.name || before.name || '',
+      phone: contact.phone || before.phone || '',
+      email: contact.email || before.email || '',
+      city: contact.city || before.city || '',
+    };
+    if (req.body?.stage === 'checkout' && cart.contact.phone) cart.checkoutAt = new Date();
     cart.lastSeenAt = new Date();
     cart.status = itemCount > 0 ? 'active' : cart.status === 'converted' ? 'converted' : 'active';
     if (!cart.resumeToken) cart.resumeToken = newResumeToken();

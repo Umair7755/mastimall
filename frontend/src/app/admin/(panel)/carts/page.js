@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
-import { Ban, Trash2 } from "lucide-react";
+import { Ban, Phone, Trash2 } from "lucide-react";
 import {
   AdminButton,
   AdminSelect,
@@ -238,7 +238,8 @@ function AdminCartsPageInner() {
       <div data-list-top className="grid scroll-mt-16 grid-cols-1 gap-3">
         {(data?.items || []).length ? (
           data.items.map((cart) => {
-            const contactBits = [cart.contact?.name, cart.contact?.phone, cart.contact?.email].filter(Boolean);
+            const contactBits = [cart.contact?.name, cart.contact?.phone, cart.contact?.city, cart.contact?.email].filter(Boolean);
+            const tel = String(cart.contact?.phone || "").replace(/[^\d+]/g, "");
             const wa = whatsappHref(cart.contact?.phone, cart);
             return (
               <Card key={cart.id} className="overflow-hidden">
@@ -252,6 +253,11 @@ function AdminCartsPageInner() {
                         {cart.kind === "abandoned" ? "Left without buying" : "Shopping now"}
                       </Badge>
                       {cart.registered ? <Badge tone="indigo">Account</Badge> : <Badge tone="slate">Guest</Badge>}
+                      {cart.checkoutAt ? (
+                        <Badge tone="green">
+                          Left at checkout
+                        </Badge>
+                      ) : null}
                     </div>
                     <p className="mt-1 break-words text-xs text-slate-500">
                       {contactBits.length ? contactBits.join(" · ") : "No phone/email yet — browsing only"}
@@ -262,6 +268,15 @@ function AdminCartsPageInner() {
                     </p>
                   </div>
                   <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap lg:shrink-0">
+                    {tel ? (
+                      <a
+                        href={`tel:${tel}`}
+                        className="inline-flex h-11 items-center justify-center gap-1.5 rounded-lg bg-indigo-600 px-3 text-sm font-semibold text-white hover:bg-indigo-500 lg:h-9 lg:text-xs"
+                      >
+                        <Phone size={14} strokeWidth={2.25} aria-hidden="true" />
+                        Call
+                      </a>
+                    ) : null}
                     {wa ? (
                       <a
                         href={wa}
@@ -269,7 +284,7 @@ function AdminCartsPageInner() {
                         rel="noreferrer"
                         className={cn(
                           "inline-flex h-11 items-center justify-center rounded-lg bg-emerald-700 px-3 text-sm font-semibold text-white hover:bg-emerald-600 lg:h-9 lg:text-xs",
-                          !cart.userId && "col-span-2"
+                          !cart.userId && !tel && "col-span-2"
                         )}
                       >
                         WhatsApp offer

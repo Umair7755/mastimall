@@ -13,6 +13,8 @@ import {
   Card,
 } from "@/components/admin/ui";
 import { ProductMediaFields } from "@/components/admin/ProductMediaFields";
+import { ProductCreateVendor, vendorPayload, vendorTouched } from "@/components/admin/ProductCreateVendor";
+import { writeVendorDraft } from "@/components/admin/VendorForm";
 
 function emptyForm() {
   return {
@@ -71,6 +73,9 @@ export function ProductForm({ productId = null }) {
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
   const [slugTouched, setSlugTouched] = useState(Boolean(productId));
+  /** Optional vendor, only on "Add product" (null = box closed). Saved right after the product. */
+  const [vendor, setVendor] = useState(null);
+  const [vendorUploading, setVendorUploading] = useState(false);
 
   useEffect(() => {
     let alive = true;
@@ -90,6 +95,7 @@ export function ProductForm({ productId = null }) {
   useEffect(() => {
     if (productId) return;
     setForm(emptyForm());
+    setVendor(null);
     setPending(false);
     setError("");
     setSlugTouched(false);
@@ -191,6 +197,15 @@ export function ProductForm({ productId = null }) {
   async function onSubmit(event) {
     event.preventDefault();
     if (pending) return;
+    const withVendor = !productId && vendorTouched(vendor);
+    if (withVendor && vendorUploading) {
+      setError("Wait for the visiting card photo to finish uploading.");
+      return;
+    }
+    if (withVendor && vendor.name.trim().length < 2) {
+      setError("Enter the vendor name, or tap Remove on the vendor box.");
+      return;
+    }
     setPending(true);
     setError("");
     const payload = {
@@ -229,12 +244,27 @@ export function ProductForm({ productId = null }) {
           ["products", "home", "departments", `product:${payload.slug}`]
         );
       } else {
-        await adminMutate(
+        const created = await adminMutate(
           "/admin/products",
           { method: "POST", body: JSON.stringify(payload) },
           ["products", "home", "departments", `product:${payload.slug}`]
         );
+        const newId = created?.product?.id;
+        if (withVendor && newId) {
+          try {
+            await adminFetch(`/admin/products/${newId}/vendors`, {
+              method: "POST",
+              body: JSON.stringify(vendorPayload(vendor)),
+            });
+          } catch {
+            // The product is saved. Keep the vendor as a draft so the vendor page opens with it filled in.
+            writeVendorDraft(newId, vendor);
+            router.push(`/admin/products/${newId}/vendors`);
+            return;
+          }
+        }
         setForm(emptyForm());
+        setVendor(null);
         setSlugTouched(false);
       }
       router.push("/admin/products");
@@ -488,6 +518,10 @@ export function ProductForm({ productId = null }) {
           </label>
         </div>
       </Card>
+
+      {productId ? null : (
+        <ProductCreateVendor value={vendor} onChange={setVendor} onUploading={setVendorUploading} disabled={pending} />
+      )}
 
       {/* Phone: Save stays on screen, so a quick price or stock change needs no scrolling to the end. */}
       <div className="sticky bottom-[var(--admin-bar)] z-10 -mx-3 border-t border-slate-200 bg-white px-3 py-2 sm:-mx-4 sm:px-4 lg:static lg:mx-0 lg:border-0 lg:bg-transparent lg:p-0">

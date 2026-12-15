@@ -3,8 +3,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Controller, useForm } from "react-hook-form";
-import { SelectMenu } from "@/components/ui/SelectMenu";
+import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { Banknote, Check, Copy, ImagePlus, Loader2, Sparkles, X } from "lucide-react";
@@ -13,11 +12,13 @@ import { Field, Input } from "@/components/ui/Input";
 import { useCheckoutSettings } from "@/hooks/useCheckoutSettings";
 import { useCartReady } from "@/hooks/useStoreReady";
 import { useQuote } from "@/hooks/useQuote";
+import { FreeDeliveryMeter } from "@/components/cart/FreeDeliveryMeter";
 import { signalBlacklisted } from "@/components/access/AccessGate";
 import { apiFetch, isBlacklistedError } from "@/lib/browser";
 import { ADVANCE_PLANS, advancePlanMeta } from "@/lib/advancePlans";
 import { PAYMENT_METHODS } from "@/lib/constants";
 import { readDraft, writeDraft } from "@/lib/draft";
+import { CHECKOUT_CONTACT_EVENT } from "@/components/analytics/StoreAnalytics";
 import { formatPkr } from "@/lib/format";
 import { isPkMobile, normalizePhone } from "@/lib/phone";
 import { useCart } from "@/store/cart";
@@ -42,7 +43,7 @@ const schema = z.object({
     .string()
     .trim()
     .refine((value) => !value || isPkMobile(value), "WhatsApp should look like 03XX-XXXXXXX."),
-  city: z.string().trim().min(2, "Choose a city."),
+  city: z.string().trim().min(2, "Enter your city."),
   address: z.string().trim().min(6, "Add the house number, street and area."),
   notes: z.string().trim().max(300).optional(),
   paymentMethod: z.enum(["cod", "jazzcash", "easypaisa"]),
@@ -164,7 +165,13 @@ export function CheckoutForm() {
   const acceptTerms = watch("acceptTerms");
   const wantsAdvance = advancePlan !== "none";
   const needsReceipt = wantsAdvance || WALLET_METHODS.has(paymentMethod);
-  const { quote, loading, error } = useQuote(items, city || "Other", advancePlan);
+  // Ask for new prices once typing pauses, not on every letter of the city.
+  const [quoteCity, setQuoteCity] = useState("");
+  useEffect(() => {
+    const timer = window.setTimeout(() => setQuoteCity(String(city || "").trim()), 500);
+    return () => window.clearTimeout(timer);
+  }, [city]);
+  const { quote, loading, error } = useQuote(items, quoteCity || "Other", advancePlan);
 
   const selectedMethod = paymentMethods.find((method) => method.id === paymentMethod) || null;
   const planCards = quote?.plans?.length
@@ -226,8 +233,25 @@ export function CheckoutForm() {
 
   useEffect(() => {
     if (!ready) return undefined;
-    const subscription = watch((values) => writeDraft(values));
-    return () => subscription.unsubscribe();
+    // Once a full phone number is in, tell the cart record (Admin → Guest shoppers) so the team can call
+    // shoppers who leave checkout without ordering. Debounced; sent again only when name, phone or city change.
+    let timer = 0;
+    let lastSent = "";
+    const subscription = watch((values) => {
+      writeDraft(values);
+      window.clearTimeout(timer);
+      if (!isPkMobile(values.phone)) return;
+      const key = [normalizePhone(values.phone), values.name?.trim(), values.city?.trim()].join("|");
+      if (key === lastSent) return;
+      timer = window.setTimeout(() => {
+        lastSent = key;
+        window.dispatchEvent(new Event(CHECKOUT_CONTACT_EVENT));
+      }, 1200);
+    });
+    return () => {
+      window.clearTimeout(timer);
+      subscription.unsubscribe();
+    };
   }, [watch, ready]);
 
   useEffect(() => {
@@ -418,23 +442,20 @@ export function CheckoutForm() {
                 <Input className="h-11" inputMode="tel" autoComplete="tel" {...register("phone")} />
               </Field>
               <Field compact label="City" error={formState.errors.city?.message}>
-                <Controller
-                  name="city"
-                  control={form.control}
-                  render={({ field, fieldState }) => (
-                    <SelectMenu
-                      ref={field.ref}
-                      name={field.name}
-                      value={field.value}
-                      onChange={field.onChange}
-                      onBlur={field.onBlur}
-                      invalid={Boolean(fieldState.error)}
-                      placeholder="Select city"
-                      // A saved city that is no longer in the list still shows (and stays selected).
-                      options={field.value && !cities.includes(field.value) ? [field.value, ...cities] : cities}
-                    />
-                  )}
+                {/* Typed, any city in Pakistan. The list only suggests; the server prices delivery from the name. */}
+                <Input
+                  className="h-11"
+                  autoComplete="address-level2"
+                  autoCapitalize="words"
+                  list="checkout-city-list"
+                  maxLength={60}
+                  {...register("city")}
                 />
+                <datalist id="checkout-city-list">
+                  {cities.map((name) => (
+                    <option key={name} value={name} />
+                  ))}
+                </datalist>
               </Field>
             </div>
             <div className="mt-3 rounded-xl border border-dashed border-brand/25 bg-brand-soft/40 p-3">
@@ -736,6 +757,9 @@ export function CheckoutForm() {
               );
             })}
           </div>
+          {quote ? (
+            <FreeDeliveryMeter size="sm" subtotal={quote.subtotal} freeAt={quote.freeShippingAt} className="mt-3" />
+          ) : null}
           <p className="mt-3 flex justify-between border-t border-line/70 pt-2 text-sm">
             <span>Subtotal</span>
             <span>{quote ? formatPkr(quote.subtotal) : "…"}</span>

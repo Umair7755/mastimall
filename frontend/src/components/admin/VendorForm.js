@@ -25,7 +25,7 @@ export function readVendorDraft(productId) {
   }
 }
 
-function writeVendorDraft(productId, form) {
+export function writeVendorDraft(productId, form) {
   try {
     const used = form.name || form.phone || form.address || form.stock || form.price || form.cards.length;
     if (used) window.sessionStorage.setItem(draftKey(productId), JSON.stringify(form));
