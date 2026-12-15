@@ -164,6 +164,12 @@ export function OrderView({ orderNumber, order, error, placed }) {
                   <span>−{formatPkr(saved.payment.discountAmount)}</span>
                 </p>
               ) : null}
+              {saved.payment?.creditsUsed > 0 ? (
+                <p className="flex justify-between text-xs text-amber-700">
+                  <span>Game credits</span>
+                  <span>−{formatPkr(saved.payment.creditsUsed)}</span>
+                </p>
+              ) : null}
               <p className="flex justify-between text-xs text-ink-muted">
                 <span>Delivery</span>
                 <span>{saved.shipping?.fee ? formatPkr(saved.shipping.fee) : "Free"}</span>

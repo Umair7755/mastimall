@@ -343,6 +343,12 @@ export default function AdminOrdersPage() {
                       <p>Balance {formatMoney(order.payment?.balanceAmount || 0)}</p>
                     </div>
                   ) : null}
+                  {order.payment?.creditsUsed > 0 ? (
+                    <p className="mt-1 text-xs font-semibold text-amber-700">
+                      Game credits −{formatMoney(order.payment.creditsUsed)}
+                      {order.payment.creditsRefunded ? " (returned)" : ""}
+                    </p>
+                  ) : null}
                   <div className="mt-1 flex sm:justify-end">
                     <Badge tone={paymentTone(order.payment?.method)}>{paymentLabel(order.payment?.method)}</Badge>
                   </div>

@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Banknote, Check, Copy, ImagePlus, Loader2, Sparkles, X } from "lucide-react";
+import { Banknote, Check, Coins, Copy, Gamepad2, ImagePlus, Loader2, Sparkles, X } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Field, Input } from "@/components/ui/Input";
 import { useCheckoutSettings } from "@/hooks/useCheckoutSettings";
@@ -115,6 +115,52 @@ function CopyChip({ value }) {
   );
 }
 
+/** Play & Earn credits at checkout: a switch when they can be used, a hint when the order is too small. */
+function GameCreditsToggle({ credits, subtotal, on, onChange }) {
+  if (!credits || !credits.enabled) return null;
+  if (credits.balance <= 0) {
+    return (
+      <Link
+        href="/play"
+        className="mt-3 flex items-center gap-2 rounded-xl bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900 ring-1 ring-amber-200 hover:bg-amber-100"
+      >
+        <Gamepad2 size={15} aria-hidden="true" />
+        Kids can play games to win credits for the next order
+      </Link>
+    );
+  }
+  if (credits.usable <= 0) {
+    const more = Math.max(0, credits.minOrder - subtotal);
+    return (
+      <p className="mt-3 flex items-start gap-2 rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-900 ring-1 ring-amber-200">
+        <Coins size={15} className="mt-px shrink-0" aria-hidden="true" />
+        <span>
+          You have <b>{formatPkr(credits.balance)}</b> game credits. They work on orders of {formatPkr(credits.minOrder)} or more
+          {more > 0 ? <> (add {formatPkr(more)} more)</> : null}.
+        </span>
+      </p>
+    );
+  }
+  return (
+    <label className="mt-3 flex cursor-pointer items-center gap-3 rounded-xl bg-gradient-to-r from-amber-100 to-amber-50 px-3 py-2.5 ring-1 ring-amber-300">
+      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-amber-300 text-amber-950 shadow-[0_2px_0_#d97706]">
+        <Coins size={17} aria-hidden="true" />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-sm font-semibold text-ink">Use my game credits</span>
+        <span className="block text-xs text-amber-900">
+          Save {formatPkr(credits.usable)} · you have {formatPkr(credits.balance)} (up to {credits.maxPercent}% of toys)
+        </span>
+      </span>
+      <input type="checkbox" className="peer sr-only" checked={on} onChange={(event) => onChange(event.target.checked)} />
+      <span
+        aria-hidden="true"
+        className="relative h-6 w-11 shrink-0 rounded-full bg-line transition peer-checked:bg-amber-500 peer-focus-visible:ring-2 peer-focus-visible:ring-brand after:absolute after:left-0.5 after:top-0.5 after:h-5 after:w-5 after:rounded-full after:bg-white after:shadow after:transition peer-checked:after:translate-x-5"
+      />
+    </label>
+  );
+}
+
 export function CheckoutForm() {
   const router = useRouter();
   const receiptInputId = useId();
@@ -171,7 +217,11 @@ export function CheckoutForm() {
     const timer = window.setTimeout(() => setQuoteCity(String(city || "").trim()), 500);
     return () => window.clearTimeout(timer);
   }, [city]);
-  const { quote, loading, error } = useQuote(items, quoteCity || "Other", advancePlan);
+  // Play & Earn credits: on by default; only used when the server says this order can take them.
+  const [useCredits, setUseCredits] = useState(true);
+  const { quote, loading, error } = useQuote(items, quoteCity || "Other", advancePlan, useCredits);
+  const credits = quote?.credits || null;
+  const creditAmount = quote?.creditAmount ?? 0;
 
   const selectedMethod = paymentMethods.find((method) => method.id === paymentMethod) || null;
   const planCards = quote?.plans?.length
@@ -379,6 +429,7 @@ export function CheckoutForm() {
           },
           paymentMethod: values.paymentMethod,
           advancePlan: values.advancePlan,
+          useCredits: useCredits && creditAmount > 0,
           paymentReceipt: advance || WALLET_METHODS.has(values.paymentMethod) ? receiptDataUrl : "",
           source: "web",
         }),
@@ -760,6 +811,7 @@ export function CheckoutForm() {
           {quote ? (
             <FreeDeliveryMeter size="sm" subtotal={quote.subtotal} freeAt={quote.freeShippingAt} className="mt-3" />
           ) : null}
+          <GameCreditsToggle credits={credits} subtotal={quote?.subtotal || 0} on={useCredits} onChange={setUseCredits} />
           <p className="mt-3 flex justify-between border-t border-line/70 pt-2 text-sm">
             <span>Subtotal</span>
             <span>{quote ? formatPkr(quote.subtotal) : "…"}</span>
@@ -768,6 +820,12 @@ export function CheckoutForm() {
             <p className="mt-1 flex justify-between text-sm text-emerald-700">
               <span>Advance discount</span>
               <span>−{formatPkr(discountAmount)}</span>
+            </p>
+          ) : null}
+          {creditAmount > 0 ? (
+            <p className="mt-1 flex justify-between text-sm text-amber-700">
+              <span>Game credits</span>
+              <span>−{formatPkr(creditAmount)}</span>
             </p>
           ) : null}
           <p className="mt-1 flex justify-between text-sm">

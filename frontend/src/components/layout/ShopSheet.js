@@ -73,6 +73,7 @@ function SidebarButton({ active, icon: Icon, label, onClick, href, tone = "neutr
     toys: active ? "bg-[#eef2ff] text-[#4338ca]" : "text-ink-muted hover:bg-white/80 hover:text-ink",
     decor: active ? "bg-[#ecfdf5] text-teal-800" : "text-ink-muted hover:bg-white/80 hover:text-ink",
     sale: active ? "bg-rose-50 text-rose-700" : "text-ink-muted hover:bg-white/80 hover:text-ink",
+    play: active ? "bg-violet-50 text-violet-700" : "text-violet-700 hover:bg-white/80",
     neutral: active ? "bg-white text-ink shadow-sm" : "text-ink-muted hover:bg-white/80 hover:text-ink",
   };
 
@@ -86,7 +87,11 @@ function SidebarButton({ active, icon: Icon, label, onClick, href, tone = "neutr
       <span
         className={cn(
           "relative grid h-9 w-9 place-items-center rounded-full",
-          active ? "bg-white shadow-sm ring-1 ring-black/5" : "bg-transparent"
+          tone === "play"
+            ? "bg-gradient-to-br from-[#7c3aed] to-[#ec4899] text-white shadow-sm"
+            : active
+              ? "bg-white shadow-sm ring-1 ring-black/5"
+              : "bg-transparent"
         )}
       >
         <Icon aria-hidden="true" size={17} strokeWidth={active ? 2.4 : 2.1} />
@@ -274,6 +279,14 @@ export function ShopSheet({ departments = [] }) {
                     tone="sale"
                     active={panel === "sales"}
                     onClick={() => setPanel("sales")}
+                  />
+                  <SidebarButton
+                    label="Play & Earn"
+                    icon={Gamepad2}
+                    tone="play"
+                    href="/play"
+                    active={pathname.startsWith("/play")}
+                    onClick={close}
                   />
                   <SidebarButton
                     label="Account"

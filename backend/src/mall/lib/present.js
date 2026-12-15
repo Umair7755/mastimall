@@ -119,6 +119,8 @@ export function presentOrder(order) {
       advancePlan: doc.payment?.advancePlan || 'none',
       discountPercent: doc.payment?.discountPercent || 0,
       discountAmount: doc.payment?.discountAmount || doc.discountAmount || 0,
+      creditsUsed: doc.payment?.creditsUsed || 0,
+      creditsRefunded: Boolean(doc.payment?.creditsRefunded),
       advancePercent: doc.payment?.advancePercent || 0,
       advanceAmount: doc.payment?.advanceAmount || 0,
       balanceAmount: doc.payment?.balanceAmount || 0,

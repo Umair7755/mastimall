@@ -18,6 +18,7 @@ import { nestCategories, resolveExtraCategoryIds, resolveProductCategoryIds } fr
 import { createProductUploadUrl, r2Configured } from './lib/r2.js';
 import { presentReview, refreshProductRating } from './lib/reviews.js';
 import { pingRevalidate } from './lib/revalidate.js';
+import { refundOrderCredits } from './lib/rewards.js';
 import { bumpOrdersRevision } from './lib/catalogRevision.js';
 import { AGE_BANDS, AUDIENCES, ORDER_STATUSES, RESERVED_SLUGS } from './constants.js';
 import { DEFAULT_SALE_BANNER } from './lib/saleBanner.js';
@@ -164,6 +165,8 @@ function presentAdminOrder(order) {
       advancePlan: doc.payment?.advancePlan || 'none',
       discountPercent: doc.payment?.discountPercent || 0,
       discountAmount: doc.payment?.discountAmount || doc.discountAmount || 0,
+      creditsUsed: doc.payment?.creditsUsed || 0,
+      creditsRefunded: Boolean(doc.payment?.creditsRefunded),
       advancePercent: doc.payment?.advancePercent || 0,
       advanceAmount: doc.payment?.advanceAmount || 0,
       balanceAmount: doc.payment?.balanceAmount || 0,
@@ -1255,6 +1258,8 @@ admin.patch(
     const order = await MallOrder.findById(req.params.id);
     if (!order) throw new HttpError(404, 'Order not found');
     if (req.body.status) order.status = req.body.status;
+    // Cancelled or returned: the customer gets their game credits back (once).
+    if (['cancelled', 'returned'].includes(order.status)) await refundOrderCredits(order);
     if (req.body.paymentStatus) {
       order.payment = order.payment || {};
       order.payment.status = req.body.paymentStatus;

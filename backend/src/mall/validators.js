@@ -45,6 +45,18 @@ export const quoteSchema = z.object({
     .max(30),
   city: z.string().trim().min(2).max(80).optional().default('Other'),
   advancePlan: ADVANCE_PLANS.optional().default('none'),
+  /** Play & Earn credits: signed-in customers only, capped on the server. */
+  useCredits: z.boolean().optional().default(false),
+});
+
+export const gameStartSchema = z.object({
+  game: z.enum(['tank', 'plane']),
+  stage: z.number().int().min(1).max(5),
+});
+
+export const gameFinishSchema = z.object({
+  runId: z.string().trim().min(1).max(40),
+  hits: z.number().int().min(0).max(1000),
 });
 
 export const orderSchema = z.object({
@@ -72,6 +84,7 @@ export const orderSchema = z.object({
   paymentMethod: z.enum(CHECKOUT_PAYMENT_METHODS),
   paymentReceipt: z.string().max(4_000_000).optional().default(''),
   advancePlan: ADVANCE_PLANS.optional().default('none'),
+  useCredits: z.boolean().optional().default(false),
   source: z.enum(['web', 'wishlist-whatsapp']).default('web'),
 }).superRefine((data, ctx) => {
   const advance = data.advancePlan && data.advancePlan !== 'none';

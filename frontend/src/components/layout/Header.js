@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import {
   ChevronDown,
   Gift,
+  Gamepad2,
   Heart,
   Home,
   LayoutGrid,
@@ -117,14 +118,18 @@ function fitMenu(node) {
   node.style.maxHeight = `${Math.max(240, window.innerHeight - top - gap)}px`;
 }
 
-function HeaderAction({ href, onClick, icon: Icon, label, tone = "soft", badge, id, compactOnMobile = false }) {
+function HeaderAction({ href, onClick, icon: Icon, label, tone = "soft", badge, id, compactOnMobile = false, hideOnMobile = false }) {
   const tones = {
     soft: "border-line/70 bg-white text-ink hover:border-brand/30 hover:bg-brand-soft hover:text-brand",
     cart: "border-brand/20 bg-brand text-white hover:bg-brand-dark",
     love: "border-coral/20 bg-[#fff1f4] text-[#be123c] hover:bg-coral hover:text-white",
+    play: "border-transparent bg-gradient-to-br from-[#7c3aed] via-[#a855f7] to-[#ec4899] text-white hover:brightness-110 sm:shadow-[0_3px_0_0_#6d28d9]",
   };
   const className = cn(
-    "relative inline-flex h-9 shrink-0 cursor-pointer items-center gap-2 rounded-full border text-sm font-semibold transition sm:h-12 lg:h-11",
+    "relative h-9 shrink-0 cursor-pointer items-center gap-2 rounded-full border text-sm font-semibold transition sm:h-12 lg:h-11",
+    hideOnMobile ? "hidden sm:inline-flex" : "inline-flex",
+    // Phones: the icons sit together in one white group (see the wrapper), so no own border there.
+    compactOnMobile && "max-sm:border-transparent",
     compactOnMobile ? "w-9 justify-center px-0 sm:w-auto sm:px-3.5" : "px-3.5",
     tones[tone] || tones.soft
   );
@@ -314,7 +319,7 @@ export function Header({ nav = [], departments = [] }) {
             <SearchField id="store-search-desktop" />
           </div>
 
-          <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2">
+          <div className="ml-auto flex shrink-0 items-center gap-1 rounded-full bg-white p-1 shadow-soft ring-1 ring-line/70 sm:gap-2 sm:bg-transparent sm:p-0 sm:shadow-none sm:ring-0">
             {welcomeName ? (
               <Link
                 href="/account"
@@ -324,9 +329,11 @@ export function Header({ nav = [], departments = [] }) {
                 Welcome {welcomeName}
               </Link>
             ) : null}
+            <HeaderAction href="/play" icon={Gamepad2} label="Play & Earn" tone="play" compactOnMobile />
             <HeaderAction href="/wishlist" icon={Heart} label="Wishlist" tone="love" badge={wishBadge} compactOnMobile />
             {/* Icon-only on phones (beside Wishlist), icon + text from tablet up. */}
-            <HeaderAction href="/account" icon={UserRound} label="Account" compactOnMobile />
+            {/* Phones: Account lives in the Menu, so the top row stays calm. */}
+            <HeaderAction href="/account" icon={UserRound} label="Account" compactOnMobile hideOnMobile />
 
             <HeaderAction
               id="cart-target"

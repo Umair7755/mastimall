@@ -40,6 +40,9 @@ const orderSchema = new Schema(
       },
       discountPercent: { type: Number, default: 0 },
       discountAmount: { type: Number, default: 0 },
+      /** Play & Earn game credits used on this order, and whether they were given back (cancel / return). */
+      creditsUsed: { type: Number, default: 0 },
+      creditsRefunded: { type: Boolean, default: false },
       advancePercent: { type: Number, default: 0 },
       advanceAmount: { type: Number, default: 0 },
       balanceAmount: { type: Number, default: 0 },
@@ -65,6 +68,7 @@ const orderSchema = new Schema(
     pricing: {
       subtotal: Number,
       discountAmount: Number,
+      creditAmount: Number,
       shippingFee: Number,
       total: Number,
       advanceAmount: Number,

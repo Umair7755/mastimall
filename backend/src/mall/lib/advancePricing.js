@@ -66,14 +66,17 @@ function pkr(n) {
 }
 
 /**
- * @param {{ subtotal: number, shippingFee: number, advancePlan?: string }} input
+ * @param {{ subtotal: number, shippingFee: number, advancePlan?: string, creditAmount?: number }} input
+ * creditAmount = game credits (Play & Earn) already capped by the caller; they come off the products after the
+ * advance discount, and the advance % is then taken from the lower total.
  */
-export function computeAdvancePricing({ subtotal, shippingFee, advancePlan = "none" }) {
+export function computeAdvancePricing({ subtotal, shippingFee, advancePlan = "none", creditAmount = 0 }) {
   const plan = getAdvancePlan(advancePlan);
   const safeSubtotal = pkr(subtotal);
   const safeShipping = pkr(shippingFee);
   const discountAmount = pkr((safeSubtotal * plan.discountPercent) / 100);
-  const afterDiscount = Math.max(0, safeSubtotal - discountAmount);
+  const credits = Math.min(pkr(creditAmount), Math.max(0, safeSubtotal - discountAmount));
+  const afterDiscount = Math.max(0, safeSubtotal - discountAmount - credits);
   const total = afterDiscount + safeShipping;
   const advanceAmount = pkr((total * plan.advancePercent) / 100);
   const balanceAmount = Math.max(0, total - advanceAmount);
@@ -88,6 +91,7 @@ export function computeAdvancePricing({ subtotal, shippingFee, advancePlan = "no
     subtotal: safeSubtotal,
     shippingFee: safeShipping,
     discountAmount,
+    creditAmount: credits,
     afterDiscount,
     total,
     advanceAmount,
@@ -97,8 +101,8 @@ export function computeAdvancePricing({ subtotal, shippingFee, advancePlan = "no
 }
 
 /** Build all plan quotes for checkout cards. */
-export function listAdvanceQuotes({ subtotal, shippingFee }) {
+export function listAdvanceQuotes({ subtotal, shippingFee, creditAmount = 0 }) {
   return ADVANCE_PLAN_IDS.map((id) =>
-    computeAdvancePricing({ subtotal, shippingFee, advancePlan: id })
+    computeAdvancePricing({ subtotal, shippingFee, advancePlan: id, creditAmount })
   );
 }

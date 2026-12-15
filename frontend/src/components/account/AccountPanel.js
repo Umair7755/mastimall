@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { ChevronLeft, ChevronRight, History, LogOut, Package, Save, UserRound } from "lucide-react";
+import { ChevronLeft, ChevronRight, Coins, Gamepad2, History, LogOut, Package, Save, UserRound } from "lucide-react";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { Field, Input } from "@/components/ui/Input";
 import { OrderStatusTrack } from "@/components/order/OrderStatusTrack";
@@ -28,6 +28,42 @@ const AUTH_ERROR_FIELDS = {
 function firstName(name) {
   const part = String(name || "").trim().split(/\s+/)[0];
   return part || "friend";
+}
+
+/** Play & Earn credits for the signed-in customer. Hidden if the server has no rewards yet. */
+function CreditsCard() {
+  const [summary, setSummary] = useState(null);
+  useEffect(() => {
+    let alive = true;
+    apiFetch("/rewards/me")
+      .then((data) => alive && setSummary(data))
+      .catch(() => null);
+    return () => {
+      alive = false;
+    };
+  }, []);
+  if (!summary || summary.settings?.enabled === false) return null;
+  return (
+    <Link
+      href="/play"
+      className="mt-3 flex items-center gap-3 rounded-2xl border border-amber-200 bg-gradient-to-r from-amber-50 via-white to-white p-3 shadow-soft transition hover:border-amber-300 sm:p-3.5"
+    >
+      <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-amber-300 text-amber-950 shadow-[0_3px_0_#d97706]">
+        <Coins size={20} aria-hidden="true" />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-[11px] font-bold uppercase tracking-[0.12em] text-amber-700">Game credits</span>
+        <span className="block font-display text-lg font-bold leading-tight text-ink">{formatPkr(summary.balance)}</span>
+        <span className="block truncate text-xs text-ink-muted">
+          Today {formatPkr(summary.todayEarned)} of {formatPkr(summary.settings.dailyCap)} · use at checkout
+        </span>
+      </span>
+      <span className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-brand px-3 text-sm font-semibold text-white">
+        <Gamepad2 size={15} aria-hidden="true" />
+        Play
+      </span>
+    </Link>
+  );
 }
 
 export function AccountPanel() {
@@ -185,6 +221,12 @@ export function AccountPanel() {
         });
       }
       setForm({ identifier: "", name: "", email: "", phone: "", password: "", confirm: "" });
+      // Came from a page that needs sign-in (e.g. /play)? Go back there.
+      const next = new URLSearchParams(window.location.search).get("next") || "";
+      if (next.startsWith("/") && !next.startsWith("//") && !next.startsWith("/\\")) {
+        window.location.assign(next);
+        return;
+      }
       await loadAccount();
     } catch (err) {
       const field = AUTH_ERROR_FIELDS[err.code];
@@ -395,6 +437,8 @@ export function AccountPanel() {
           </Button>
         </div>
       </div>
+
+      <CreditsCard />
 
       <div className="mt-3 grid gap-3 lg:grid-cols-[minmax(280px,340px)_minmax(0,1fr)] lg:items-start">
         <section className="rounded-2xl border border-line/70 bg-white p-3.5 shadow-soft sm:p-4">

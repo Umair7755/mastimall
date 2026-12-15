@@ -5,7 +5,7 @@ import { apiFetch } from "@/lib/browser";
 import { readDraft } from "@/lib/draft";
 
 /** Ask the API for the real prices, stock, delivery fee, and advance plans. */
-export function useQuote(items, city, advancePlan = "none") {
+export function useQuote(items, city, advancePlan = "none", useCredits = false) {
   const [quote, setQuote] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -35,6 +35,7 @@ export function useQuote(items, city, advancePlan = "none") {
       body: JSON.stringify({
         city: resolvedCity,
         advancePlan: plan,
+        useCredits: Boolean(useCredits),
         items: items.map((item) => ({ productId: item.productId, qty: item.qty })),
       }),
     })
@@ -55,7 +56,7 @@ export function useQuote(items, city, advancePlan = "none") {
     };
     // `key` already tracks product ids and quantities.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, resolvedCity, plan]);
+  }, [key, resolvedCity, plan, useCredits]);
 
   return { quote, loading, error };
 }

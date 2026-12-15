@@ -25,6 +25,19 @@ import { AGE_BANDS, AUDIENCES, RESERVED_SLUGS, SORTS, paymentAccounts } from './
 import { resolvePriceFilter } from './lib/budgets.js';
 import { savePaymentReceipt } from './lib/receipt.js';
 import {
+  cancelSpend,
+  creditBalance,
+  finishRun,
+  loadRewardSettings,
+  rewardSummary,
+  spendCredits,
+  startRun,
+  usableCredits,
+} from './lib/rewards.js';
+import { RewardEntry } from './models/RewardEntry.js';
+import {
+  gameFinishSchema,
+  gameStartSchema,
   loginSchema,
   orderSchema,
   notifySchema,
@@ -67,6 +80,8 @@ const writeLimit = rateLimit({ windowMs: 15 * 60 * 1000, limit: 40 });
 const trackLimit = rateLimit({ windowMs: 15 * 60 * 1000, limit: 30 });
 const analyticsLimit = rateLimit({ windowMs: 15 * 60 * 1000, limit: 120 });
 const resumeLimit = rateLimit({ windowMs: 15 * 60 * 1000, limit: 40 });
+/** Game rounds: plenty for real play, too few for a script. */
+const gameLimit = rateLimit({ windowMs: 15 * 60 * 1000, limit: 90 });
 
 const VISITOR_COOKIE = 'mall_vid';
 const GUEST_CART_COOKIE = 'mall_gid';
@@ -625,6 +640,44 @@ mall.get(
   })
 );
 
+/** Play & Earn: the rules, for everyone (the /play page shows them to guests too). */
+mall.get(
+  '/rewards/settings',
+  asyncHandler(async (_req, res) => {
+    res.json({ settings: await loadRewardSettings() });
+  })
+);
+
+/** Play & Earn wallet: balance, today, history. */
+mall.get(
+  '/rewards/me',
+  requireMallAuth,
+  asyncHandler(async (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    res.json(await rewardSummary(req.mallUserId));
+  })
+);
+
+mall.post(
+  '/games/start',
+  gameLimit,
+  requireMallAuth,
+  validate(gameStartSchema),
+  asyncHandler(async (req, res) => {
+    res.json(await startRun(req.mallUserId, req.body.game, req.body.stage));
+  })
+);
+
+mall.post(
+  '/games/finish',
+  gameLimit,
+  requireMallAuth,
+  validate(gameFinishSchema),
+  asyncHandler(async (req, res) => {
+    res.json(await finishRun(req.mallUserId, req.body));
+  })
+);
+
 mall.get(
   '/products/:slug/reviews',
   asyncHandler(async (req, res) => {
@@ -911,6 +964,7 @@ mall.get(
 
 mall.post(
   '/quote',
+  optionalMallAuth,
   validate(quoteSchema),
   asyncHandler(async (req, res) => {
     const ids = req.body.items.map((item) => item.productId);
@@ -945,18 +999,37 @@ mall.post(
     const shipping = await loadShippingSettings();
     const fee = await shippingFee(subtotal, req.body.city || 'Other');
     const advancePlan = normalizeAdvancePlan(req.body.advancePlan);
+    // Play & Earn: what this signed-in customer could use on this order, and what is applied now.
+    let credits = null;
+    if (req.mallUserId) {
+      const settings = await loadRewardSettings();
+      const balance = await creditBalance(req.mallUserId);
+      const usable = usableCredits({ subtotal, balance, settings });
+      credits = {
+        enabled: settings.enabled,
+        balance,
+        usable,
+        applied: req.body.useCredits ? usable : 0,
+        maxPercent: settings.maxPercent,
+        minOrder: settings.minOrder,
+      };
+    }
+    const creditAmount = credits?.applied || 0;
     const pricing = computeAdvancePricing({
       subtotal,
       shippingFee: fee,
       advancePlan,
+      creditAmount,
     });
-    const plans = listAdvanceQuotes({ subtotal, shippingFee: fee });
+    const plans = listAdvanceQuotes({ subtotal, shippingFee: fee, creditAmount });
     res.json({
       lines,
       subtotal,
       fee,
       total: pricing.total,
       discountAmount: pricing.discountAmount,
+      creditAmount: pricing.creditAmount,
+      credits,
       advancePlan: pricing.planId,
       advanceAmount: pricing.advanceAmount,
       balanceAmount: pricing.balanceAmount,
@@ -1037,10 +1110,17 @@ mall.post(
     const subtotal = lines.reduce((sum, line) => sum + line.unitPrice * line.qty, 0);
     const fee = await shippingFee(subtotal, req.body.customer.city);
     const advancePlan = normalizeAdvancePlan(req.body.advancePlan);
+    // Game credits are taken only for signed-in customers, and never more than the server allows.
+    let creditAmount = 0;
+    if (req.body.useCredits && req.mallUserId) {
+      const settings = await loadRewardSettings();
+      creditAmount = usableCredits({ subtotal, balance: await creditBalance(req.mallUserId), settings });
+    }
     const pricing = computeAdvancePricing({
       subtotal,
       shippingFee: fee,
       advancePlan,
+      creditAmount,
     });
     if (pricing.requiresReceipt && req.body.paymentMethod === 'cod') {
       throw new HttpError(400, 'Choose JazzCash or EasyPaisa to send your advance payment.');
@@ -1049,7 +1129,9 @@ mall.post(
     const fragile = lines.some((line) => line.product.fragile);
 
     let order;
+    let creditSpend = null;
     try {
+      if (pricing.creditAmount > 0) creditSpend = await spendCredits(req.mallUserId, pricing.creditAmount);
       const needsReceipt =
         pricing.requiresReceipt ||
         req.body.paymentMethod === 'jazzcash' ||
@@ -1080,6 +1162,7 @@ mall.post(
           advancePlan: pricing.planId,
           discountPercent: pricing.discountPercent,
           discountAmount: pricing.discountAmount,
+          creditsUsed: pricing.creditAmount,
           advancePercent: pricing.advancePercent,
           advanceAmount: pricing.advanceAmount,
           balanceAmount: pricing.balanceAmount,
@@ -1090,6 +1173,7 @@ mall.post(
         pricing: {
           subtotal: pricing.subtotal,
           discountAmount: pricing.discountAmount,
+          creditAmount: pricing.creditAmount,
           shippingFee: pricing.shippingFee,
           total: pricing.total,
           advanceAmount: pricing.advanceAmount,
@@ -1106,7 +1190,11 @@ mall.post(
       await Promise.all(
         lines.map((line) => Product.updateOne({ _id: line.product._id }, { $inc: { stock: line.qty } }))
       );
+      await cancelSpend(creditSpend).catch((err) => console.error('[rewards] could not undo credit spend', err));
       throw error;
+    }
+    if (creditSpend) {
+      await RewardEntry.updateOne({ _id: creditSpend._id }, { order: order._id, orderNumber: order.orderNumber });
     }
 
     console.log(`[masti-mall] new order ${order.orderNumber} for ${phone}. Confirm on WhatsApp.`);

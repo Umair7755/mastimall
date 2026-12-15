@@ -19,6 +19,7 @@ import {
   Search,
   ShieldCheck,
   Sofa,
+  Gamepad2,
   Star,
   Store,
   Truck,
@@ -46,6 +47,7 @@ const HELP_LINKS = [
   ["/shipping", Truck, "Shipping & Delivery"],
   ["/returns", RefreshCcw, "Return & Refund"],
   ["/reviews", Star, "Customer reviews"],
+  ["/play", Gamepad2, "Play & Earn games"],
   ["/about", Info, "About us"],
 ];
 
