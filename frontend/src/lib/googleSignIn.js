@@ -48,13 +48,13 @@ export async function signInWithCredential(credential) {
  * Returns the `google.accounts.id` API, or null when Google sign-in is off or cannot load.
  */
 export async function readyGoogle(onCredential) {
-  // Fetch the key and Google's script side by side.
-  const script = loadScript().then(
-    () => true,
-    () => false
-  );
   const clientId = await googleClientId();
-  if (!clientId || !(await script)) return null;
+  if (!clientId) return null;
+  try {
+    await loadScript();
+  } catch {
+    return null;
+  }
   const api = window.google?.accounts?.id;
   if (!api) return null;
   handler = onCredential;
