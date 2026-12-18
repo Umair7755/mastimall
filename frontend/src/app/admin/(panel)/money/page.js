@@ -11,6 +11,8 @@ import { ACCOUNTS, ACCOUNT_LABEL, KIND_LABEL, PRESETS, niceDate, presetRange } f
 
 const TABS = [
   { id: "overview", label: "Overview" },
+  { id: "expenses", label: "Expenses" },
+  { id: "capital", label: "Capital & cash" },
   { id: "couriers", label: "Courier payments" },
   { id: "book", label: "Cash book" },
   { id: "settings", label: "Settings" },
@@ -41,8 +43,7 @@ export default function AdminMoneyPage() {
   const [book, setBook] = useState(null);
   const [settings, setSettings] = useState(null);
   const [error, setError] = useState("");
-  const [form, setForm] = useState(null); // { kind } or { entry }
-  const [payCourier, setPayCourier] = useState("");
+    const [payCourier, setPayCourier] = useState("");
   const [bookFilter, setBookFilter] = useState("");
 
   const apply = useCallback((data) => {
@@ -71,9 +72,10 @@ export default function AdminMoneyPage() {
     if (id !== "custom") setRange(presetRange(id));
   }
 
-  function openForm(next) {
-    setForm(next);
-    if (tab !== "overview" && tab !== "book") setTab("book");
+  const [editing, setEditing] = useState(null);
+  function editEntry(row) {
+    setEditing({ id: row.id, date: row.date, kind: row.kind, amount: row.amount, account: row.account, toAccount: row.toAccount, category: row.kind === "transfer" ? "" : row.label === row.kind ? "" : row.label, note: row.note });
+    setTab(row.kind === "expense" ? "expenses" : "capital");
     window.requestAnimationFrame(() => document.getElementById("money-form")?.scrollIntoView({ behavior: "smooth", block: "start" }));
   }
 
@@ -93,12 +95,9 @@ export default function AdminMoneyPage() {
     <div>
       <PageHeader
         title="Money"
-        description="Courier payments, online payments, capital and expenses: all your cash in and cash out in one place."
+        description="All your cash in and cash out in one place."
         actions={
           <>
-            <AdminButton type="button" onClick={() => openForm({ kind: "expense" })}>
-              <Plus size={16} aria-hidden="true" /> Expense
-            </AdminButton>
             <a
               href={exportHref}
               className="inline-flex h-10 min-h-11 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 hover:bg-slate-50 lg:min-h-0"
@@ -109,7 +108,30 @@ export default function AdminMoneyPage() {
         }
       />
 
+      {/* tabs */}
+      <div className="mb-4 flex gap-1 overflow-x-auto rounded-xl bg-slate-100 p-1" role="tablist">
+        {TABS.map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            role="tab"
+            aria-selected={tab === t.id}
+            onClick={() => setTab(t.id)}
+            className={cn(
+              "h-10 shrink-0 rounded-lg px-3.5 text-sm font-semibold transition",
+              tab === t.id ? "bg-white text-slate-900 shadow-sm" : "text-slate-600 hover:text-slate-900"
+            )}
+          >
+            {t.label}
+            {t.id === "couriers" && pending?.totalOwed > 0 ? (
+              <span className="ml-1.5 rounded-full bg-amber-100 px-1.5 py-0.5 text-[11px] text-amber-800">{formatMoney(pending.totalOwed)}</span>
+            ) : null}
+          </button>
+        ))}
+      </div>
+
       {/* period */}
+      {tab === "couriers" || tab === "settings" ? null : (
       <Card className="mb-3 p-2.5">
         <div className="flex flex-wrap items-center gap-1.5">
           {PRESETS.map((p) => (
@@ -152,57 +174,31 @@ export default function AdminMoneyPage() {
           </div>
         </div>
       </Card>
-
-      {/* tabs */}
-      <div className="mb-4 flex gap-1 overflow-x-auto rounded-xl bg-slate-100 p-1" role="tablist">
-        {TABS.map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            role="tab"
-            aria-selected={tab === t.id}
-            onClick={() => setTab(t.id)}
-            className={cn(
-              "h-10 shrink-0 rounded-lg px-3.5 text-sm font-semibold transition",
-              tab === t.id ? "bg-white text-slate-900 shadow-sm" : "text-slate-600 hover:text-slate-900"
-            )}
-          >
-            {t.label}
-            {t.id === "couriers" && pending?.totalOwed > 0 ? (
-              <span className="ml-1.5 rounded-full bg-amber-100 px-1.5 py-0.5 text-[11px] text-amber-800">{formatMoney(pending.totalOwed)}</span>
-            ) : null}
-          </button>
-        ))}
-      </div>
+      )}
 
       {error ? <p className="mb-3 text-sm text-rose-600">{error}</p> : null}
-
-      {form ? (
-        <div id="money-form" className="mb-4 scroll-mt-20">
-          <MoneyEntryForm
-            key={form.entry?.id || form.kind}
-            entry={form.entry}
-            initialKind={form.kind}
-            expenseTypes={settings?.expenseTypes || []}
-            onCancel={() => setForm(null)}
-            onDone={() => {
-              setForm(null);
-              load();
-            }}
-          />
-        </div>
-      ) : null}
 
       {!summary ? (
         <p className="text-sm text-slate-500">Loading…</p>
       ) : tab === "overview" ? (
-        <Overview
-          summary={summary}
-          onAdd={(kind) => openForm({ kind })}
-          onPay={(courier) => {
-            setPayCourier(courier);
-            setTab("couriers");
+        <Overview summary={summary} />
+      ) : tab === "expenses" || tab === "capital" ? (
+        <EntryTab
+          key={tab}
+          kinds={tab === "expenses" ? ["expense"] : ["capital", "income", "withdrawal", "transfer"]}
+          title={tab === "expenses" ? "Add an expense" : "Add capital, income, withdrawal or transfer"}
+          listTitle={tab === "expenses" ? "Expenses" : "Capital & cash entries"}
+          rows={(book || []).filter((r) => r.source === "entry" && (tab === "expenses" ? r.kind === "expense" : r.kind !== "expense"))}
+          range={range}
+          editing={editing && (editing.kind === "expense") === (tab === "expenses") ? editing : null}
+          onStopEdit={() => setEditing(null)}
+          expenseTypes={settings?.expenseTypes || []}
+          onSaved={() => {
+            setEditing(null);
+            load();
           }}
+          onEdit={editEntry}
+          onDelete={removeEntry}
         />
       ) : tab === "couriers" ? (
         <CourierPayments key={payCourier} pending={pending} startCourier={payCourier} onChanged={load} />
@@ -211,12 +207,7 @@ export default function AdminMoneyPage() {
           rows={book || []}
           filter={bookFilter}
           onFilter={setBookFilter}
-          onAdd={(kind) => openForm({ kind })}
-          onEdit={(row) =>
-            openForm({
-              entry: { id: row.id, date: row.date, kind: row.kind, amount: row.amount, account: row.account, toAccount: row.toAccount, category: row.kind === "transfer" ? "" : row.label === row.kind ? "" : row.label, note: row.note },
-            })
-          }
+          onEdit={editEntry}
           onDelete={removeEntry}
           range={range}
         />
@@ -229,7 +220,7 @@ export default function AdminMoneyPage() {
 
 /* ---------------- overview ---------------- */
 
-function Overview({ summary, onAdd, onPay }) {
+function Overview({ summary }) {
   const s = summary;
   const maxExpense = Math.max(1, ...s.expensesByType.map((e) => e.amount));
   return (
@@ -259,20 +250,6 @@ function Overview({ summary, onAdd, onPay }) {
             <p className="mt-1 text-lg font-semibold tabular-nums text-indigo-900">{formatMoney(s.totalBalance)}</p>
           </div>
         </div>
-        <div className="flex flex-wrap gap-2 border-t border-slate-100 p-3">
-          <AdminButton type="button" variant="secondary" onClick={() => onAdd("capital")}>
-            <ArrowDownLeft size={15} aria-hidden="true" /> Add capital
-          </AdminButton>
-          <AdminButton type="button" variant="secondary" onClick={() => onAdd("transfer")}>
-            <ArrowRightLeft size={15} aria-hidden="true" /> Transfer
-          </AdminButton>
-          <AdminButton type="button" variant="secondary" onClick={() => onAdd("withdrawal")}>
-            <ArrowUpRight size={15} aria-hidden="true" /> Withdrawal
-          </AdminButton>
-          <AdminButton type="button" variant="secondary" onClick={() => onAdd("income")}>
-            <Plus size={15} aria-hidden="true" /> Other income
-          </AdminButton>
-        </div>
       </Card>
 
       <div className="grid gap-4 lg:grid-cols-2">
@@ -297,11 +274,6 @@ function Overview({ summary, onAdd, onPay }) {
                       {c.onTheWayCount ? ` · ${c.onTheWayCount} on the way (${formatMoney(c.onTheWay)})` : ""}
                     </p>
                   </div>
-                  {c.owedCount ? (
-                    <AdminButton type="button" variant="secondary" onClick={() => onPay(c.courier)}>
-                      Record payment
-                    </AdminButton>
-                  ) : null}
                 </li>
               ))}
             </ul>
@@ -337,11 +309,6 @@ function Overview({ summary, onAdd, onPay }) {
         <CardHeader
           title="Expenses"
           description={`${niceDate(s.from)} – ${niceDate(s.to)}`}
-          action={
-            <AdminButton type="button" variant="secondary" onClick={() => onAdd("expense")}>
-              <Plus size={15} aria-hidden="true" /> Add
-            </AdminButton>
-          }
         />
         {!s.expensesByType.length ? (
           <p className="p-4 text-sm text-slate-500">No expenses in these dates.</p>
@@ -384,6 +351,76 @@ function Line({ label, value, strong, muted }) {
   );
 }
 
+/* ---------------- expenses / capital tabs ---------------- */
+
+function EntryTab({ kinds, title, listTitle, rows, range, editing, onStopEdit, expenseTypes, onSaved, onEdit, onDelete }) {
+  const [round, setRound] = useState(0); // new key after each save gives an empty form
+  const total = (kind) => rows.filter((r) => r.kind === kind).reduce((sum, r) => sum + r.amount, 0);
+  const totals = kinds.length === 1 ? [{ label: "Total", value: total(kinds[0]) }] : [
+    { label: "Capital", value: total("capital") },
+    { label: "Other income", value: total("income") },
+    { label: "Withdrawals", value: total("withdrawal") },
+  ];
+  return (
+    <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]">
+      <div id="money-form" className="scroll-mt-20">
+        <MoneyEntryForm
+          key={editing ? `edit-${editing.id}` : `new-${round}`}
+          entry={editing}
+          initialKind={kinds[0]}
+          kinds={kinds}
+          title={title}
+          expenseTypes={expenseTypes}
+          onCancel={onStopEdit}
+          onDone={() => {
+            setRound((n) => n + 1);
+            onSaved();
+          }}
+        />
+      </div>
+      <Card>
+        <CardHeader title={listTitle} description={`${niceDate(range.from)} – ${niceDate(range.to)}`} />
+        <div className="flex flex-wrap gap-x-5 gap-y-1 border-b border-slate-100 px-3 py-2.5 text-sm sm:px-4">
+          {totals.map((t) => (
+            <p key={t.label} className="text-slate-500">
+              {t.label} <b className="tabular-nums text-slate-900">{formatMoney(t.value)}</b>
+            </p>
+          ))}
+        </div>
+        {!rows.length ? (
+          <p className="p-4 text-sm text-slate-500">Nothing in these dates yet.</p>
+        ) : (
+          <ul className="divide-y divide-slate-100">
+            {rows.map((r) => (
+              <li key={r.id} className="flex items-center gap-3 px-3 py-2.5 sm:px-4">
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-semibold capitalize text-slate-900">{r.kind === "transfer" ? `${ACCOUNT_LABEL[r.account]} → ${ACCOUNT_LABEL[r.toAccount]}` : r.label === r.kind ? KIND_LABEL[r.kind] : r.label}</p>
+                  <p className="truncate text-xs text-slate-500">
+                    {niceDate(r.date)}
+                    {r.kind !== "transfer" ? ` · ${ACCOUNT_LABEL[r.account] || r.account}` : ""}
+                    {kinds.length > 1 && r.kind !== "transfer" && r.label !== r.kind ? ` · ${KIND_LABEL[r.kind]}` : ""}
+                    {r.note ? ` · ${r.note}` : ""}
+                  </p>
+                </div>
+                <p className={cn("shrink-0 text-sm font-semibold tabular-nums", r.in ? "text-emerald-700" : r.out ? "text-rose-700" : "text-slate-700")}>
+                  {r.in ? "+" : r.out ? "−" : ""}
+                  {formatMoney(r.amount)}
+                </p>
+                <button type="button" onClick={() => onEdit(r)} className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-slate-500 hover:bg-slate-100" aria-label={`Edit ${r.label}`}>
+                  <Pencil size={14} aria-hidden="true" />
+                </button>
+                <button type="button" onClick={() => onDelete(r)} className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-rose-500 hover:bg-rose-50" aria-label={`Delete ${r.label}`}>
+                  <Trash2 size={14} aria-hidden="true" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
+    </div>
+  );
+}
+
 /* ---------------- cash book ---------------- */
 
 const BOOK_FILTERS = [
@@ -397,7 +434,7 @@ const BOOK_FILTERS = [
   { id: "transfer", label: "Transfers" },
 ];
 
-function CashBook({ rows, filter, onFilter, onAdd, onEdit, onDelete, range }) {
+function CashBook({ rows, filter, onFilter, onEdit, onDelete, range }) {
   const shown = rows.filter((r) => {
     if (!filter) return true;
     if (filter === "in") return r.in > 0;
@@ -411,11 +448,6 @@ function CashBook({ rows, filter, onFilter, onAdd, onEdit, onDelete, range }) {
       <CardHeader
         title="Cash book"
         description={`${niceDate(range.from)} – ${niceDate(range.to)} · in ${formatMoney(totalIn)} · out ${formatMoney(totalOut)}`}
-        action={
-          <AdminButton type="button" onClick={() => onAdd("expense")}>
-            <Plus size={15} aria-hidden="true" /> Add
-          </AdminButton>
-        }
       />
       <div className="flex gap-1.5 overflow-x-auto border-b border-slate-100 p-2.5">
         {BOOK_FILTERS.map((f) => (

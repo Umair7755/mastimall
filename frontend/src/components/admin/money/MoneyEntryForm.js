@@ -8,7 +8,8 @@ import { cn } from "@/lib/cn";
 import { ACCOUNTS, KINDS, pkToday } from "@/components/admin/money/moneyBits";
 
 /** Add or edit one cash book row: expense, capital, other income, withdrawal or transfer. */
-export function MoneyEntryForm({ entry, initialKind = "expense", expenseTypes, onDone, onCancel }) {
+export function MoneyEntryForm({ entry, initialKind = "expense", kinds, title, expenseTypes, onDone, onCancel }) {
+  const choices = kinds ? KINDS.filter((k) => kinds.includes(k.id)) : KINDS;
   const [form, setForm] = useState(() => ({
     kind: entry?.kind || initialKind,
     date: entry?.date || pkToday(),
@@ -58,14 +59,17 @@ export function MoneyEntryForm({ entry, initialKind = "expense", expenseTypes, o
   return (
     <Card className="p-3 sm:p-4">
       <div className="mb-3 flex items-center justify-between gap-2">
-        <p className="text-sm font-semibold text-slate-900">{entry ? "Edit entry" : "Add to cash book"}</p>
-        <button type="button" onClick={onCancel} className="grid h-9 w-9 place-items-center rounded-lg text-slate-500 hover:bg-slate-100" aria-label="Close">
-          <X size={18} aria-hidden="true" />
-        </button>
+        <p className="text-sm font-semibold text-slate-900">{entry ? "Edit entry" : title || "Add to cash book"}</p>
+        {entry && onCancel ? (
+          <button type="button" onClick={onCancel} className="grid h-9 w-9 place-items-center rounded-lg text-slate-500 hover:bg-slate-100" aria-label="Close">
+            <X size={18} aria-hidden="true" />
+          </button>
+        ) : null}
       </div>
       <form onSubmit={submit} noValidate className="grid gap-3">
+        {choices.length > 1 ? (
         <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Type">
-          {KINDS.map((item) => (
+          {choices.map((item) => (
             <button
               key={item.id}
               type="button"
@@ -87,7 +91,8 @@ export function MoneyEntryForm({ entry, initialKind = "expense", expenseTypes, o
             </button>
           ))}
         </div>
-        <p className="-mt-1 text-xs text-slate-500">{kind?.hint}</p>
+        ) : null}
+        {choices.length > 1 ? <p className="-mt-1 text-xs text-slate-500">{kind?.hint}</p> : null}
 
         <div className="grid gap-3 sm:grid-cols-3">
           <AdminField label="Amount (Rs)">
@@ -141,7 +146,7 @@ export function MoneyEntryForm({ entry, initialKind = "expense", expenseTypes, o
             </AdminField>
           ) : null}
           <AdminField label="Note (optional)" className={form.kind === "transfer" ? "" : "sm:col-span-2"}>
-            <AdminInput value={form.note} onChange={set("note")} placeholder="e.g. Petrol for delivery bike" />
+            <AdminInput value={form.note} onChange={set("note")} placeholder={form.kind === "expense" ? "e.g. Petrol for delivery bike" : form.kind === "transfer" ? "e.g. Cash deposit" : "e.g. Starting capital"} />
           </AdminField>
         </div>
 
@@ -150,9 +155,11 @@ export function MoneyEntryForm({ entry, initialKind = "expense", expenseTypes, o
           <AdminButton type="submit" disabled={busy}>
             {busy ? "Saving…" : entry ? "Save changes" : "Add"}
           </AdminButton>
-          <AdminButton type="button" variant="secondary" onClick={onCancel}>
-            Cancel
-          </AdminButton>
+          {entry && onCancel ? (
+            <AdminButton type="button" variant="secondary" onClick={onCancel}>
+              Cancel
+            </AdminButton>
+          ) : null}
         </div>
       </form>
     </Card>
