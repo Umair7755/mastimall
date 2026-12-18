@@ -27,4 +27,22 @@ customerSchema.set('toJSON', {
   },
 });
 
+// The admin account is protected: no delete of any kind ever matches it, and its role never changes.
+for (const op of ['deleteOne', 'deleteMany', 'findOneAndDelete', 'findOneAndRemove']) {
+  customerSchema.pre(op, { query: true, document: false }, function protectAdmin() {
+    this.where({ role: { $ne: 'admin' } });
+  });
+}
+customerSchema.pre('deleteOne', { document: true, query: false }, function protectAdminDoc() {
+  if (this.role === 'admin') throw new Error('The admin account cannot be deleted.');
+});
+customerSchema.post('init', function rememberRole() {
+  this.$locals.savedRole = this.role;
+});
+customerSchema.pre('save', function lockRole() {
+  if (!this.isNew && this.isModified('role') && this.$locals.savedRole === 'admin') {
+    throw new Error('The admin role cannot be changed.');
+  }
+});
+
 export const MallCustomer = model('MallCustomer', customerSchema);

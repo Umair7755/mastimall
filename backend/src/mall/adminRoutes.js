@@ -1542,11 +1542,9 @@ admin.patch(
   asyncHandler(async (req, res) => {
     const customer = await MallCustomer.findById(req.params.id);
     if (!customer) throw new HttpError(404, 'Customer not found');
-    if (req.body.role && ['customer', 'admin'].includes(req.body.role)) {
-      if (String(customer._id) === String(req.mallUserId) && req.body.role !== 'admin') {
-        throw new HttpError(400, 'You cannot remove your own admin role.');
-      }
-      customer.role = req.body.role;
+    if (customer.role === 'admin') throw new HttpError(403, 'The admin account cannot be edited.');
+    if (req.body.role != null && req.body.role !== customer.role) {
+      throw new HttpError(400, 'Roles cannot be changed.');
     }
     if (req.body.name != null) customer.name = String(req.body.name).trim();
     await customer.save();

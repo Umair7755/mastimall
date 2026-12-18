@@ -51,22 +51,6 @@ export default function AdminUsersPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [page, limit]);
 
-  async function setUserRole(id, nextRole) {
-    setBusyId(`role-${id}`);
-    setError("");
-    try {
-      await adminFetch(`/admin/customers/${id}`, {
-        method: "PATCH",
-        body: JSON.stringify({ role: nextRole }),
-      });
-      await load();
-    } catch (err) {
-      setError(err.message || "Could not update role");
-    } finally {
-      setBusyId("");
-    }
-  }
-
   async function toggleBlock(row) {
     if (row.role === "admin") return;
     const nextBlocked = !row.blocked;
@@ -141,17 +125,7 @@ export default function AdminUsersPage() {
     {
       key: "role",
       label: "Role",
-      render: (row) => (
-        <AdminSelect
-          className="h-8 w-[7.5rem] text-xs"
-          value={row.role}
-          disabled={busyId === `role-${row.id}`}
-          onChange={(e) => setUserRole(row.id, e.target.value)}
-        >
-          <option value="customer">Customer</option>
-          <option value="admin">Admin</option>
-        </AdminSelect>
-      ),
+      render: (row) => <RoleBadge role={row.role} />,
     },
     {
       key: "actions",
@@ -212,16 +186,8 @@ export default function AdminUsersPage() {
             ) : null}
           </div>
         </div>
-        <div className="mt-2 flex gap-2 [&>*]:flex-1 [&>*:first-child]:flex-[1.6]">
-          <AdminSelect
-            aria-label={`Role of ${row.name || row.email || "user"}`}
-            value={row.role}
-            disabled={busyId === `role-${row.id}`}
-            onChange={(e) => setUserRole(row.id, e.target.value)}
-          >
-            <option value="customer">Customer</option>
-            <option value="admin">Admin</option>
-          </AdminSelect>
+        <div className="mt-2 flex items-center gap-2 [&>a]:flex-1 [&>button]:flex-1">
+          <RoleBadge role={row.role} />
           <Link
             href={`/admin/users/${row.id}`}
             className="inline-flex h-11 items-center justify-center rounded-lg border border-indigo-200 bg-indigo-50 text-sm font-semibold text-indigo-700"
@@ -329,5 +295,13 @@ export default function AdminUsersPage() {
         ) : null}
       </Card>
     </div>
+  );
+}
+
+function RoleBadge({ role }) {
+  return (
+    <span className={cn("inline-flex h-7 shrink-0 items-center rounded-full px-2.5 text-xs font-semibold", role === "admin" ? "bg-indigo-50 text-indigo-700" : "bg-slate-100 text-slate-600")}>
+      {role === "admin" ? "Admin" : "Customer"}
+    </span>
   );
 }
