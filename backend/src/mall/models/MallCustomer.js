@@ -12,7 +12,10 @@ const customerSchema = new Schema(
     wishlist: [{ type: Schema.Types.ObjectId, ref: 'Product' }],
     role: { type: String, enum: ['customer', 'admin'], default: 'customer' },
     /** 'order' = made automatically at a guest checkout; has no password until the shopper sets one. */
-    source: { type: String, enum: ['signup', 'order', 'admin'], default: 'signup' },
+    source: { type: String, enum: ['signup', 'order', 'admin', 'google'], default: 'signup' },
+    /** Google account id, set the first time they use "Continue with Google". */
+    googleId: { type: String, index: { unique: true, sparse: true } },
+    avatar: { type: String, default: '' },
     /** Storefront lockout — kept in sync with MallBlocklist user rows */
     blocked: { type: Boolean, default: false, index: true },
   },

@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { signalBlacklisted } from "@/components/access/AccessGate";
 import { apiFetch, isBlacklistedError } from "@/lib/browser";
 import { readDraft } from "@/lib/draft";
 import { useCart } from "@/store/cart";
+import { VisitorTracker } from "@/components/analytics/VisitorTracker";
 
 function handleAccessError(err) {
   if (isBlacklistedError(err)) signalBlacklisted(err.message);
@@ -86,5 +87,9 @@ export function StoreAnalytics() {
     return () => window.removeEventListener(CHECKOUT_CONTACT_EVENT, onContact);
   }, [cartReady]);
 
-  return null;
+  return (
+    <Suspense fallback={null}>
+      <VisitorTracker />
+    </Suspense>
+  );
 }

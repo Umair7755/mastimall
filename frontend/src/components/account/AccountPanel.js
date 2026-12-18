@@ -11,6 +11,7 @@ import { formatPkr } from "@/lib/format";
 import { isPkMobile, normalizePhone } from "@/lib/phone";
 import { cn } from "@/lib/cn";
 import { scrollToFirstError } from "@/lib/scrollToError";
+import { GoogleButton } from "@/components/auth/GoogleButton";
 
 const ORDER_PAGE_SIZE = 4;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -311,6 +312,13 @@ export function AccountPanel() {
           noValidate
           className="mt-5 grid gap-3 rounded-2xl border border-line/70 bg-white p-4 shadow-soft sm:p-5"
         >
+          <GoogleButton
+            onSignedIn={() => {
+              const next = new URLSearchParams(window.location.search).get("next") || "";
+              if (next.startsWith("/") && !next.startsWith("//") && !next.startsWith("/\\")) window.location.assign(next);
+              else window.location.reload();
+            }}
+          />
           <div className="flex gap-2">
             <Button type="button" variant={mode === "login" ? "primary" : "secondary"} onClick={() => switchMode("login")}>
               Log in

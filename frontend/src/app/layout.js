@@ -11,6 +11,7 @@ import { FirstLandRefresh } from "@/components/layout/FirstLandRefresh";
 import { KeyboardWatcher } from "@/components/layout/KeyboardWatcher";
 import { LiveStoreRefresh } from "@/components/layout/LiveStoreRefresh";
 import { StoreAnalytics } from "@/components/analytics/StoreAnalytics";
+import { GoogleOneTap } from "@/components/auth/GoogleOneTap";
 import { AccessGate } from "@/components/access/AccessGate";
 import { HelpChat } from "@/components/support/HelpChat";
 import { Providers } from "@/components/providers/Providers";
@@ -111,6 +112,7 @@ async function StorefrontChrome({ children }) {
       <KeyboardWatcher />
       <LiveStoreRefresh />
       <StoreAnalytics />
+      <GoogleOneTap />
       <AccessGate />
     </>
   );

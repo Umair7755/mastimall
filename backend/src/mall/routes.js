@@ -54,6 +54,8 @@ import { SupportMessage } from './models/SupportMessage.js';
 import { MallVisit } from './models/MallVisit.js';
 import { MallCart } from './models/MallCart.js';
 import { karachiDayKey, newTrackingId } from './lib/analyticsDay.js';
+import { linkVisitor, logServerEvent, looksLikeBot, saveEvents } from './lib/tracking.js';
+import { verifyGoogleCredential } from './lib/googleAuth.js';
 import { isValidResumeToken, newResumeToken } from './lib/cartResume.js';
 import {
   appendMessage,
@@ -79,6 +81,13 @@ const mall = Router();
 const writeLimit = rateLimit({ windowMs: 15 * 60 * 1000, limit: 40 });
 const trackLimit = rateLimit({ windowMs: 15 * 60 * 1000, limit: 30 });
 const analyticsLimit = rateLimit({ windowMs: 15 * 60 * 1000, limit: 120 });
+// Keyed by the visitor cookie: every shopper reaches us through the same store proxy address.
+const eventsLimit = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 300,
+  keyGenerator: (req) => String(req.cookies?.mall_vid || req.ip),
+  validate: false,
+});
 const resumeLimit = rateLimit({ windowMs: 15 * 60 * 1000, limit: 40 });
 /** Game rounds: plenty for real play, too few for a script. */
 const gameLimit = rateLimit({ windowMs: 15 * 60 * 1000, limit: 90 });
@@ -799,13 +808,33 @@ mall.get(
   })
 );
 
+/** Batched browser events: pages, products, searches, cart changes. Admins and bots are not recorded. */
+mall.post(
+  '/analytics/events',
+  eventsLimit,
+  optionalMallAuth,
+  asyncHandler(async (req, res) => {
+    if (req.mallRole === 'admin' || looksLikeBot(req.get('user-agent'))) return res.json({ ok: true, skipped: true });
+    const events = Array.isArray(req.body?.events) ? req.body.events : [];
+    if (!events.length) return res.json({ ok: true, saved: 0 });
+    let visitorId = String(req.cookies?.[VISITOR_COOKIE] || '').trim();
+    if (!visitorId || visitorId.length > 64) {
+      visitorId = newTrackingId();
+      setTrackingCookie(res, VISITOR_COOKIE, visitorId);
+    }
+    const guestId = String(req.cookies?.[GUEST_CART_COOKIE] || '').trim().slice(0, 64);
+    const saved = await saveEvents({ visitorId, guestId, userId: req.mallUserId || null, events, req });
+    res.json({ ok: true, saved });
+  })
+);
+
 mall.post(
   '/analytics/visit',
   analyticsLimit,
   optionalMallAuth,
   asyncHandler(async (req, res) => {
     const path = String(req.body?.path || '/').slice(0, 200);
-    if (path.startsWith('/admin')) {
+    if (path.startsWith('/admin') || req.mallRole === 'admin' || looksLikeBot(req.get('user-agent'))) {
       return res.json({ ok: true, skipped: true });
     }
 
@@ -828,7 +857,9 @@ mall.post(
       {
         $set: {
           path,
+          lastSeenAt: new Date(),
           ...(req.mallUserId ? { userId: req.mallUserId } : {}),
+          ...(guestId ? { guestId } : {}),
         },
         $setOnInsert: { visitorId, day },
       },
@@ -1215,6 +1246,13 @@ mall.post(
       }
     }
 
+    {
+      const visitorId = String(req.cookies?.[VISITOR_COOKIE] || '').trim();
+      const owner = req.mallUserId || (await MallOrder.findById(order._id).select('user').lean())?.user || null;
+      await logServerEvent({ visitorId, userId: owner, type: 'order', path: '/checkout', title: order.orderNumber, value: order.total, ref: order.orderNumber });
+      await linkVisitor(visitorId, owner);
+    }
+
     res.status(201).json({ orderNumber: order.orderNumber, order: presentOrder(order) });
   })
 );
@@ -1231,6 +1269,14 @@ mall.get(
   })
 );
 
+/** Record a sign-in on this browser's history and put the shopper's name on its earlier visits. */
+async function noteSignIn(req, customer, title) {
+  if (customer.role === 'admin') return;
+  const visitorId = String(req.cookies?.[VISITOR_COOKIE] || '').trim();
+  await logServerEvent({ visitorId, userId: customer._id, type: 'signin', title });
+  await linkVisitor(visitorId, customer._id);
+}
+
 function publicCustomer(customer) {
   return {
     id: String(customer._id),
@@ -1239,6 +1285,7 @@ function publicCustomer(customer) {
     phone: customer.phone,
     role: customer.role,
     hasPassword: Boolean(customer.passwordHash),
+    avatar: customer.avatar || '',
   };
 }
 
@@ -1314,6 +1361,7 @@ mall.post(
     }
     const token = signMallToken(customer);
     setMallCookie(res, token);
+    await noteSignIn(req, customer, 'Created account');
     res.status(201).json({ customer: publicCustomer(customer) });
   })
 );
@@ -1365,7 +1413,52 @@ mall.post(
       visitorId: String(req.cookies?.[VISITOR_COOKIE] || '').trim() || undefined,
     });
     setMallCookie(res, signMallToken(customer));
+    await noteSignIn(req, customer, 'Signed in');
     res.json({ customer: publicCustomer(customer) });
+  })
+);
+
+/**
+ * Google sign-in (One Tap or the "Continue with Google" button). Google confirms the email,
+ * so a shopper account with the same email is signed in and linked. Admin accounts never sign in this way.
+ */
+mall.post(
+  '/auth/google',
+  writeLimit,
+  asyncHandler(async (req, res) => {
+    const profile = await verifyGoogleCredential(String(req.body?.credential || ''));
+    let customer = await MallCustomer.findOne({ googleId: profile.sub });
+    if (!customer) customer = await MallCustomer.findOne({ email: profile.email });
+    if (customer?.role === 'admin') {
+      throw new HttpError(403, 'Admins sign in with their password.', 'ADMIN_GOOGLE');
+    }
+    await assertNotBlocked({
+      userId: customer?._id,
+      email: profile.email,
+      phone: customer?.phone || undefined,
+      guestId: String(req.cookies?.[GUEST_CART_COOKIE] || '').trim() || undefined,
+      visitorId: String(req.cookies?.[VISITOR_COOKIE] || '').trim() || undefined,
+    });
+    let created = false;
+    if (!customer) {
+      customer = await MallCustomer.create({
+        name: profile.name,
+        email: profile.email,
+        googleId: profile.sub,
+        avatar: profile.picture,
+        source: 'google',
+        role: 'customer',
+      });
+      created = true;
+    } else {
+      if (!customer.googleId) customer.googleId = profile.sub;
+      if (!customer.name) customer.name = profile.name;
+      if (profile.picture) customer.avatar = profile.picture;
+      await customer.save();
+    }
+    setMallCookie(res, signMallToken(customer));
+    await noteSignIn(req, customer, created ? 'Joined with Google' : 'Signed in with Google');
+    res.status(created ? 201 : 200).json({ customer: publicCustomer(customer), created });
   })
 );
 
