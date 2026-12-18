@@ -292,7 +292,7 @@ router.get(
     const [events, allVisits, user, carts, orders] = await Promise.all([
       MallEvent.find({ visitorId: { $in: ids } }).sort({ at: -1 }).limit(1500).lean(),
       ids.length > 1 ? MallVisit.find({ visitorId: { $in: ids } }).sort({ day: -1 }).limit(200).lean() : visits,
-      userId ? MallCustomer.findById(userId).select('name phone email avatar createdAt source').lean() : null,
+      userId ? MallCustomer.findById(userId).select('name phone email avatar createdAt source googleId').lean() : null,
       MallCart.find({ $or: [{ guestId: { $in: visits.map((v) => v.guestId).filter(Boolean) } }, ...(userId ? [{ user: userId }] : [])] })
         .sort({ lastSeenAt: -1 })
         .limit(5)
@@ -346,6 +346,8 @@ router.get(
         avatar: user?.avatar || '',
         signedIn: Boolean(user),
         joinedWith: user?.source === 'google' ? 'Google' : user ? 'Account' : '',
+        google: Boolean(user?.googleId),
+        memberSince: user?.createdAt || null,
         firstDay: first?.day || latest.day,
         totalDays: new Set(allVisits.map((v) => v.day)).size,
         browsers: ids.length,
