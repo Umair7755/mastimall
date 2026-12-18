@@ -143,7 +143,7 @@ function Loading() {
 function Overview({ o, onOpenList }) {
   const top = Math.max(1, o.funnel[0]?.count || 0);
   return (
-    <div className="grid gap-4">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard label="Visitors" value={o.totals.visitors} hint={`${o.totals.pages} pages opened`} tone="indigo" />
         <StatCard label="Live now" value={o.totals.live} hint="On the store in the last 5 min" tone="emerald" />
@@ -202,7 +202,7 @@ function Overview({ o, onOpenList }) {
         </ul>
       </Card>
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-2">
         <Breakdown title="Where they came from" rows={o.sources} />
         <Breakdown title="Device" rows={o.devices.map((d) => ({ ...d, name: DEVICE_LABEL[d.name] || d.name }))} />
       </div>
@@ -217,16 +217,16 @@ function Overview({ o, onOpenList }) {
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-slate-100 text-left text-xs uppercase tracking-wide text-slate-400">
-                  <th className="px-3 py-2 font-semibold sm:px-4">Product</th>
+                  <th className="w-full px-3 py-2 font-semibold sm:px-4">Product</th>
                   <th className="px-2 py-2 text-right font-semibold">Viewed</th>
-                  <th className="px-2 py-2 text-right font-semibold">To cart</th>
+                  <th className="whitespace-nowrap px-2 py-2 text-right font-semibold">To cart</th>
                   <th className="px-3 py-2 text-right font-semibold sm:px-4">Bought</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {o.products.map((p) => (
                   <tr key={p.id}>
-                    <td className="max-w-[14rem] truncate px-3 py-2.5 font-semibold text-slate-800 sm:max-w-none sm:px-4">{p.title}</td>
+                    <td className="w-full max-w-0 truncate px-3 py-2.5 font-semibold text-slate-800 sm:px-4">{p.title}</td>
                     <td className="px-2 py-2.5 text-right tabular-nums">{p.viewers}</td>
                     <td className="px-2 py-2.5 text-right tabular-nums">{p.addedToCart}</td>
                     <td className="px-3 py-2.5 text-right tabular-nums sm:px-4">{p.bought}</td>
@@ -347,7 +347,7 @@ function Leads({ leads }) {
     );
   }
   return (
-    <div className="grid gap-3">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
       <p className="text-sm text-slate-500">Known people who added toys to their cart in the last 7 days but did not order. A quick call or WhatsApp often wins the sale.</p>
       {leads.map((l) => {
         const wa = whatsappChatUrl(l.phone, `Assalam o Alaikum${l.name ? ` ${l.name.split(" ")[0]}` : ""}! This is Masti Mall. We saw you liked ${l.items[0]?.title || "some toys"}. Can we help you place the order?`);

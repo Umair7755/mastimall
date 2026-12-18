@@ -61,7 +61,7 @@ export default function VisitorPage({ params }) {
   }, [visitorId]);
 
   return (
-    <div className="mx-auto max-w-3xl">
+    <div className="mx-auto min-w-0 max-w-3xl">
       <Link href="/admin/visitors" className="mb-3 inline-flex items-center gap-1.5 text-sm font-semibold text-slate-500 hover:text-slate-800">
         <ArrowLeft size={16} aria-hidden="true" /> Visitors
       </Link>
@@ -82,7 +82,7 @@ function Visitor({ data }) {
     ...(v.browsers > 1 ? [["Devices used", `${v.browsers} phones / computers`]] : []),
   ];
   return (
-    <div className="grid gap-4">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
       <Card className="p-4">
         <div className="flex items-center gap-3">
           <Avatar v={v} size="h-14 w-14" />
@@ -120,7 +120,7 @@ function Visitor({ data }) {
       </Card>
 
       {data.carts.some((c) => c.status === "active" && c.items.length) || data.orders.length ? (
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-2">
           {data.carts
             .filter((c) => c.status === "active" && c.items.length)
             .slice(0, 1)

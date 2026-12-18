@@ -40,9 +40,10 @@ export const DEVICE_LABEL = { phone: "Phone", tablet: "Tablet", computer: "Compu
 
 /** Nice text for a page path when the title is missing. */
 export function pageName(path = "", title = "") {
-  if (title) return title;
   const clean = path.split("?")[0];
   if (clean === "/") return "Home page";
+  // A real page title, not just the shop name.
+  if (title && !/^masti mall\b/i.test(title.trim())) return title;
   return clean
     .split("/")
     .filter(Boolean)

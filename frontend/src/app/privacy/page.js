@@ -50,6 +50,15 @@ const SECTIONS = [
           "Device and browsing information",
         ],
       },
+      {
+        type: "p",
+        text: "We also record how you use our store: the pages you open, the products you view, what you search for, items you add to or remove from your cart, the website or app that brought you to us (for example Instagram, Facebook or Google), and your approximate city based on your internet connection. We use this only to improve our store and to help with orders. This detailed history is deleted automatically after 90 days.",
+      },
+      { type: "p", text: "**Sign in with Google**" },
+      {
+        type: "p",
+        text: "If you choose to continue with Google, Google shares your name, email address and profile photo with us so we can create or sign in to your account. We never receive your Google password, and we do not get your phone number from Google.",
+      },
       { type: "p", text: "**Non-Personal Information**" },
       {
         type: "p",
