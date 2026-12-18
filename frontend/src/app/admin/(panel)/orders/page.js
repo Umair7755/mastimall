@@ -13,6 +13,7 @@ import {
   StatCard,
 } from "@/components/admin/ui";
 import { adminFetch, formatMoney } from "@/lib/admin";
+import { OrderCourier } from "@/components/admin/OrderCourier";
 import { refreshAdminBadges } from "@/lib/adminEvents";
 import { cn } from "@/lib/cn";
 import { whatsappChatUrl } from "@/lib/phone";
@@ -82,6 +83,8 @@ export default function AdminOrdersPage() {
   const [q, setQ] = useState("");
   const [status, setStatus] = useState("");
   const [advancePlan, setAdvancePlan] = useState("");
+  const [courierFilter, setCourierFilter] = useState("");
+  const [couriers, setCouriers] = useState([]);
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(10);
   const [data, setData] = useState(null);
@@ -93,6 +96,7 @@ export default function AdminOrdersPage() {
     nextQ = q,
     nextStatus = status,
     nextAdvance = advancePlan,
+    nextCourier = courierFilter,
     nextPage = page,
     nextLimit = limit,
   } = {}) {
@@ -105,6 +109,7 @@ export default function AdminOrdersPage() {
     if (nextQ) params.set("q", nextQ);
     if (nextStatus) params.set("status", nextStatus);
     if (nextAdvance) params.set("advancePlan", nextAdvance);
+    if (nextCourier) params.set("courier", nextCourier);
     try {
       setData(await adminFetch(`/admin/orders?${params}`));
       setError("");
@@ -119,6 +124,13 @@ export default function AdminOrdersPage() {
     load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [page, limit]);
+
+  // Courier list (Admin → Money → Settings).
+  useEffect(() => {
+    adminFetch("/admin/money/settings")
+      .then((res) => setCouriers(res.settings?.couriers || []))
+      .catch(() => setCouriers([{ name: "TCS" }, { name: "PostEx" }, { name: "Own rider" }]));
+  }, []);
 
   async function updateStatus(id, nextStatus) {
     await adminFetch(`/admin/orders/${id}`, {
@@ -262,6 +274,23 @@ export default function AdminOrdersPage() {
             {STATUSES.map((item) => (
               <option key={item} value={item}>
                 {statusLabel(item)}
+              </option>
+            ))}
+          </AdminSelect>
+          <AdminSelect
+            className="lg:w-40"
+            value={courierFilter}
+            onChange={(e) => {
+              setCourierFilter(e.target.value);
+              setPage(1);
+              load({ nextCourier: e.target.value, nextPage: 1 });
+            }}
+            aria-label="Courier"
+          >
+            <option value="">All couriers</option>
+            {couriers.map((item) => (
+              <option key={item.name} value={item.name}>
+                {item.name}
               </option>
             ))}
           </AdminSelect>
@@ -468,6 +497,7 @@ export default function AdminOrdersPage() {
                   </AdminButton>
                 )}
               </div>
+              <OrderCourier order={order} couriers={couriers} onSaved={() => load()} />
             </Card>
           );
         })}

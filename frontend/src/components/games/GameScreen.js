@@ -44,7 +44,7 @@ function useMuted() {
 
 /**
  * One game, full screen on phones: HUD, canvas, on-screen buttons and every overlay
- * (stage picker, countdown, pause, win with the Rs 20 coin, try again).
+ * (stage picker, countdown, pause, win with the coin, try again).
  */
 export function GameScreen({ slug }) {
   const game = GAMES[slug];
@@ -77,6 +77,7 @@ export function GameScreen({ slug }) {
     (rewards.summary?.clearedToday || []).filter((row) => row.game === slug).map((row) => row.stage)
   );
   const leftToday = rewards.summary?.leftToday ?? settings.dailyCap;
+  const leftMonth = rewards.summary?.leftMonth ?? settings.monthlyCap;
 
   // ---- game engine lifecycle: one engine per run ----
   useEffect(() => {
@@ -202,7 +203,15 @@ export function GameScreen({ slug }) {
     apiFetch("/games/finish", { method: "POST", body: JSON.stringify({ runId, hits: hitsRef.current }) })
       .then((data) => {
         if (data.awarded > 0) sfx.coin();
-        done({ kind: data.reason, amount: data.awarded, balance: data.balance, todayEarned: data.todayEarned, dailyCap: data.dailyCap });
+        done({
+          kind: data.reason,
+          amount: data.awarded,
+          balance: data.balance,
+          todayEarned: data.todayEarned,
+          dailyCap: data.dailyCap,
+          monthEarned: data.monthEarned,
+          monthlyCap: data.monthlyCap,
+        });
         refreshRewards();
       })
       .catch((error) => done({ kind: "error", message: error.message }));
@@ -358,6 +367,7 @@ export function GameScreen({ slug }) {
                   offline={offline}
                   loading={rewards.status === "loading"}
                   leftToday={leftToday}
+                  leftMonth={leftMonth}
                   settings={settings}
                   onPick={setPicked}
                   onPlay={() => start(stage)}
@@ -500,7 +510,7 @@ export function GameScreen({ slug }) {
                 Clear a stage: <b className="text-ink">{formatPkr(settings.perStage)}</b> credit.
               </li>
               <li>
-                Up to <b className="text-ink">{formatPkr(settings.dailyCap)}</b> a day. Each stage pays once a day.
+                Up to <b className="text-ink">{formatPkr(settings.dailyCap)}</b> a day and <b className="text-ink">{formatPkr(settings.monthlyCap)}</b> a month. Each stage pays once a day.
               </li>
               <li>
                 Use credits for up to <b className="text-ink">{settings.maxPercent}%</b> of an order from {formatPkr(settings.minOrder)}.
@@ -608,7 +618,7 @@ function BigButton({ tone, children, className, ...props }) {
   );
 }
 
-function StageMenu({ game, stage, cleared, paidToday, signedIn, offline, loading, leftToday, settings, onPick, onPlay }) {
+function StageMenu({ game, stage, cleared, paidToday, signedIn, offline, loading, leftToday, leftMonth, settings, onPick, onPlay }) {
   return (
     <Panel className="p-4 sm:p-5">
       <GameArt slug={game.slug} className="mx-auto -mt-1 h-20 w-20" />
@@ -670,6 +680,8 @@ function StageMenu({ game, stage, cleared, paidToday, signedIn, offline, loading
           </>
         ) : !settings.enabled ? (
           "Rewards are paused right now. Play for fun!"
+        ) : leftMonth <= 0 ? (
+          <>You collected this month&apos;s {formatPkr(settings.monthlyCap)}! New coins from the 1st. Play for fun till then.</>
         ) : leftToday <= 0 ? (
           "You collected today's coins. Play for fun, more coins tomorrow!"
         ) : paidToday.has(stage) ? (
@@ -768,7 +780,8 @@ function RewardResult({ result, slug, settings, reduce }) {
             Added to your credits · balance {formatPkr(result.balance)}
           </span>
           <span className="block text-[11px] text-amber-900/80">
-            Today {formatPkr(result.todayEarned)} of {formatPkr(result.dailyCap)}
+            Today {formatPkr(result.todayEarned)} of {formatPkr(result.dailyCap)} · month {formatPkr(result.monthEarned)} of{" "}
+            {formatPkr(result.monthlyCap)}
           </span>
         </span>
       </motion.div>
@@ -788,6 +801,11 @@ function RewardResult({ result, slug, settings, reduce }) {
           Sign in / Create account
         </Link>
       </>
+    ),
+    month: (
+      <p className="text-sm font-semibold text-ink">
+        You collected this month&apos;s {formatPkr(settings.monthlyCap)}! 🎉 New coins from the 1st of next month.
+      </p>
     ),
     cap: <p className="text-sm font-semibold text-ink">You collected today&apos;s {formatPkr(settings.dailyCap)}. Come back tomorrow for more coins!</p>,
     already: <p className="text-sm font-semibold text-ink">This stage already paid you today. Try the next stage to earn more!</p>,

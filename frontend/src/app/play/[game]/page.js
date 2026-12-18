@@ -13,7 +13,7 @@ export async function generateMetadata({ params }) {
   if (!match) return { title: "Games" };
   return {
     title: `${match.title} · Play & Earn`,
-    description: `${match.tagline} Free to play at Masti Mall. Clear a stage to win Rs 20 store credit.`,
+    description: `${match.tagline} Free to play at Masti Mall. Clear a stage to win Rs 10 store credit.`,
     alternates: { canonical: `/play/${game}` },
   };
 }

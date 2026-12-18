@@ -2,22 +2,27 @@ import mongoose from 'mongoose';
 import { MallSetting } from '../models/Setting.js';
 import { RewardEntry } from '../models/RewardEntry.js';
 import { GameRun } from '../models/GameRun.js';
+import { RewardMonth } from '../models/RewardMonth.js';
+import { MallCustomer } from '../models/MallCustomer.js';
 import { HttpError } from '../../utils/httpError.js';
 
 /**
  * Play & Earn rules (agreed with the store owner):
- * - only signed-in customers earn; Rs 20 per stage cleared; each stage pays once per day; max Rs 100 a day;
+ * - only signed-in customers earn; Rs 10 per stage cleared; each stage pays once per day;
+ * - at most Rs 30 a day, and Rs 200 a month (Pakistan calendar month), counted per phone number,
+ *   so a second account on the same phone shares the same Rs 200;
  * - credits can pay up to 10% of the products subtotal, on orders of Rs 1,000 or more;
- * - each credit expires 90 days after it was earned.
+ * - each credit expires 60 days after it was earned.
  * Admins can change the numbers later through the "rewards" setting.
  */
 export const DEFAULT_REWARDS = {
   enabled: true,
-  perStage: 20,
-  dailyCap: 100,
+  perStage: 10,
+  dailyCap: 30,
+  monthlyCap: 200,
   maxPercent: 10,
   minOrder: 1000,
-  expiryDays: 90,
+  expiryDays: 60,
 };
 
 /**
@@ -44,6 +49,7 @@ export async function loadRewardSettings() {
     enabled: raw.enabled ?? DEFAULT_REWARDS.enabled,
     perStage: whole(raw.perStage, DEFAULT_REWARDS.perStage, 1),
     dailyCap: whole(raw.dailyCap, DEFAULT_REWARDS.dailyCap, 1),
+    monthlyCap: whole(raw.monthlyCap, DEFAULT_REWARDS.monthlyCap, 1),
     maxPercent: Math.min(100, whole(raw.maxPercent, DEFAULT_REWARDS.maxPercent, 0)),
     minOrder: whole(raw.minOrder, DEFAULT_REWARDS.minOrder, 0),
     expiryDays: whole(raw.expiryDays, DEFAULT_REWARDS.expiryDays, 1),
@@ -53,6 +59,11 @@ export async function loadRewardSettings() {
 /** Today's date in Pakistan, so "once a day" resets at midnight PKT. */
 export function pakistanDay(date = new Date()) {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Karachi' }).format(date);
+}
+
+/** "YYYY-MM" in Pakistan: the monthly limit starts again on the 1st at midnight PKT. */
+export function pakistanMonth(date = new Date()) {
+  return pakistanDay(date).slice(0, 7);
 }
 
 function oid(id) {
@@ -82,6 +93,37 @@ async function earnedOn(customerId, day) {
   return row?.total || 0;
 }
 
+/** Who the monthly limit belongs to: the phone number, or the account when it has no phone. */
+async function monthOwner(customerId) {
+  const customer = await MallCustomer.findById(customerId).select('phone').lean();
+  const phone = String(customer?.phone || '').replace(/\D/g, '');
+  return { phone, owner: phone || `c:${customerId}` };
+}
+
+/** Earned this month by this account or any account with the same phone (from the ledger). */
+async function earnedThisMonth(customerId, phone, month) {
+  const who = phone ? { $or: [{ customer: oid(customerId) }, { phone }] } : { customer: oid(customerId) };
+  const [row] = await RewardEntry.aggregate([
+    { $match: { ...who, kind: 'earn', day: { $gte: `${month}-01`, $lte: `${month}-31` } } },
+    { $group: { _id: null, total: { $sum: '$amount' } } },
+  ]);
+  return row?.total || 0;
+}
+
+/** The month's counter row, created from the ledger the first time it is needed. */
+async function monthCounter(owner, month, customerId, phone) {
+  const key = `${owner}:${month}`;
+  const existing = await RewardMonth.findOne({ key }).lean();
+  if (existing) return existing;
+  const earned = await earnedThisMonth(customerId, phone, month);
+  try {
+    return (await RewardMonth.create({ key, earned })).toObject();
+  } catch (error) {
+    if (error?.code === 11000) return RewardMonth.findOne({ key }).lean();
+    throw error;
+  }
+}
+
 /** Credits this order may use: up to maxPercent of the products subtotal, only from minOrder up. */
 export function usableCredits({ subtotal, balance, settings }) {
   if (!settings.enabled || subtotal < settings.minOrder) return 0;
@@ -94,7 +136,9 @@ export async function rewardSummary(customerId) {
   const day = pakistanDay();
   const now = new Date();
   const soon = new Date(now.getTime() + 7 * DAY_MS);
-  const [balance, todayEarned, cleared, history, expiring] = await Promise.all([
+  const { phone, owner } = await monthOwner(customerId);
+  const month = pakistanMonth(now);
+  const [balance, todayEarned, cleared, history, expiring, counter] = await Promise.all([
     creditBalance(customerId),
     earnedOn(customerId, day),
     RewardEntry.find({ customer: customerId, kind: 'earn', day }).select('game stage').lean(),
@@ -103,12 +147,17 @@ export async function rewardSummary(customerId) {
       { $match: { ...SPENDABLE(customerId, now), expiresAt: { $gt: now, $lte: soon } } },
       { $group: { _id: null, total: { $sum: '$remaining' } } },
     ]),
+    RewardMonth.findOne({ key: `${owner}:${month}` }).lean(),
   ]);
+  const monthEarned = counter ? counter.earned : await earnedThisMonth(customerId, phone, month);
+  const leftMonth = Math.max(0, settings.monthlyCap - monthEarned);
   return {
     settings,
     balance,
     todayEarned,
-    leftToday: Math.max(0, settings.dailyCap - todayEarned),
+    monthEarned,
+    leftMonth,
+    leftToday: Math.min(leftMonth, Math.max(0, settings.dailyCap - todayEarned)),
     clearedToday: cleared.map((row) => ({ game: row.game, stage: row.stage })),
     expiringSoon: expiring[0]?.total || 0,
     history: history.map((row) => ({
@@ -162,16 +211,37 @@ export async function finishRun(customerId, { runId, hits }) {
 
   const settings = await loadRewardSettings();
   const day = pakistanDay(now);
+  const month = pakistanMonth(now);
   const todayEarned = await earnedOn(customerId, day);
-  const base = { dailyCap: settings.dailyCap, perStage: settings.perStage };
-  if (!settings.enabled) {
-    return { ...base, awarded: 0, reason: 'off', balance: await creditBalance(customerId), todayEarned };
+  const { phone, owner } = await monthOwner(customerId);
+  const counter = await monthCounter(owner, month, customerId, phone);
+  const base = { dailyCap: settings.dailyCap, monthlyCap: settings.monthlyCap, perStage: settings.perStage };
+  const reply = async (awarded, reason, today = todayEarned, monthEarned = counter.earned) => ({
+    ...base,
+    awarded,
+    reason,
+    balance: await creditBalance(customerId),
+    todayEarned: today,
+    monthEarned,
+  });
+
+  if (!settings.enabled) return reply(0, 'off');
+  const monthRoom = settings.monthlyCap - counter.earned;
+  if (monthRoom <= 0) return reply(0, 'month');
+  const dayRoom = settings.dailyCap - todayEarned;
+  if (dayRoom <= 0) return reply(0, 'cap');
+  if (await RewardEntry.exists({ customer: customerId, kind: 'earn', game: run.game, stage: run.stage, day })) {
+    return reply(0, 'already');
   }
-  const room = settings.dailyCap - todayEarned;
-  if (room <= 0) {
-    return { ...base, awarded: 0, reason: 'cap', balance: await creditBalance(customerId), todayEarned };
-  }
-  const amount = Math.min(settings.perStage, room);
+
+  const amount = Math.min(settings.perStage, dayRoom, monthRoom);
+  // Atomic: raise the month's total only if it stays within the limit.
+  const raised = await RewardMonth.findOneAndUpdate(
+    { key: `${owner}:${month}`, earned: { $lte: settings.monthlyCap - amount } },
+    { $inc: { earned: amount } },
+    { new: true }
+  );
+  if (!raised) return reply(0, 'month');
   try {
     await RewardEntry.create({
       customer: customerId,
@@ -182,20 +252,14 @@ export async function finishRun(customerId, { runId, hits }) {
       game: run.game,
       stage: run.stage,
       day,
+      phone,
     });
   } catch (error) {
-    if (error?.code === 11000) {
-      return { ...base, awarded: 0, reason: 'already', balance: await creditBalance(customerId), todayEarned };
-    }
+    await RewardMonth.updateOne({ key: `${owner}:${month}` }, { $inc: { earned: -amount } });
+    if (error?.code === 11000) return reply(0, 'already', todayEarned, raised.earned - amount);
     throw error;
   }
-  return {
-    ...base,
-    awarded: amount,
-    reason: 'earned',
-    balance: await creditBalance(customerId),
-    todayEarned: todayEarned + amount,
-  };
+  return reply(amount, 'earned', todayEarned + amount, raised.earned);
 }
 
 /**

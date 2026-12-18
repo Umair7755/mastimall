@@ -129,7 +129,7 @@ export function PlayHub() {
         <ol className="mt-3 grid gap-3 sm:grid-cols-3">
           {[
             [Gamepad2, "Play a stage", "Pick Tank Blast or Sky Patrol and hit the target before your 3 hearts run out.", "bg-indigo-100 text-indigo-700"],
-            [Coins, `Win ${formatPkr(settings.perStage)}`, `Each stage pays once a day, up to ${formatPkr(settings.dailyCap)} a day. Sign in so we can save your coins.`, "bg-amber-100 text-amber-700"],
+            [Coins, `Win ${formatPkr(settings.perStage)}`, `Each stage pays once a day: up to ${formatPkr(settings.dailyCap)} a day and ${formatPkr(settings.monthlyCap)} a month. Sign in so we can save your coins.`, "bg-amber-100 text-amber-700"],
             [ShoppingBag, "Save on toys", `At checkout, credits pay up to ${settings.maxPercent}% of an order of ${formatPkr(settings.minOrder)} or more.`, "bg-emerald-100 text-emerald-700"],
           ].map(([Icon, title, text, tone], i) => (
             <li key={title} className="relative rounded-3xl border border-line/70 bg-white p-4 shadow-soft">
@@ -146,7 +146,7 @@ export function PlayHub() {
         {rewards.status === "ready" && rewards.summary.history?.length ? <History rows={rewards.summary.history} /> : null}
 
         <p className="mt-8 rounded-2xl bg-white/70 p-4 text-xs leading-relaxed text-ink-muted ring-1 ring-line/70">
-          <b className="text-ink">The small print, for parents:</b> credits are store credit, not cash. They last {settings.expiryDays} days,
+          <b className="text-ink">The small print, for parents:</b> credits are store credit, not cash. A child can win up to {formatPkr(settings.monthlyCap)} a month (one limit per phone number). Credits last {settings.expiryDays} days,
           can pay up to {settings.maxPercent}% of the products in an order of {formatPkr(settings.minOrder)} or more, and come back if an
           order is cancelled. One account per child please. Games run in the browser with no ads and no downloads.
         </p>
@@ -196,6 +196,9 @@ function Wallet({ rewards, stagesForCap, reduce }) {
     );
   }
   const { balance, todayEarned, expiringSoon } = rewards.summary;
+  const monthEarned = rewards.summary.monthEarned ?? 0;
+  const monthFull = monthEarned >= settings.monthlyCap;
+  const monthPercent = Math.min(100, Math.round((monthEarned / Math.max(1, settings.monthlyCap)) * 100));
   const capPercent = Math.min(100, Math.round((todayEarned / Math.max(1, settings.dailyCap)) * 100));
   const coinsToday = Math.min(stagesForCap, Math.floor(todayEarned / Math.max(1, settings.perStage)));
   return (
@@ -231,8 +234,23 @@ function Wallet({ rewards, stagesForCap, reduce }) {
           ))}
         </div>
         <p className="sr-only">{capPercent}% of today&apos;s coins collected.</p>
+        <div className="mt-3">
+          <div className="flex items-baseline justify-between gap-2 text-xs">
+            <span className="font-semibold text-ink">This month</span>
+            <span className="font-semibold tabular-nums text-ink-muted">
+              {formatPkr(monthEarned)} / {formatPkr(settings.monthlyCap)}
+            </span>
+          </div>
+          <div className="mt-1 h-2 overflow-hidden rounded-full bg-canvas ring-1 ring-line" aria-hidden="true">
+            <div className="h-full rounded-full bg-gradient-to-r from-violet-500 to-pink-500" style={{ width: `${monthPercent}%` }} />
+          </div>
+        </div>
         <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-ink-muted">
-          {todayEarned >= settings.dailyCap ? (
+          {monthFull ? (
+            <span className="inline-flex items-center gap-1 font-semibold text-emerald-700">
+              <Trophy size={13} aria-hidden="true" /> This month&apos;s {formatPkr(settings.monthlyCap)} collected! New coins from the 1st.
+            </span>
+          ) : todayEarned >= settings.dailyCap ? (
             <span className="inline-flex items-center gap-1 font-semibold text-emerald-700">
               <Trophy size={13} aria-hidden="true" /> All of today&apos;s coins collected. See you tomorrow!
             </span>

@@ -5,11 +5,12 @@ import { apiFetch } from "@/lib/browser";
 
 export const DEFAULT_REWARD_SETTINGS = {
   enabled: true,
-  perStage: 20,
-  dailyCap: 100,
+  perStage: 10,
+  dailyCap: 30,
+  monthlyCap: 200,
   maxPercent: 10,
   minOrder: 1000,
-  expiryDays: 90,
+  expiryDays: 60,
 };
 
 /**

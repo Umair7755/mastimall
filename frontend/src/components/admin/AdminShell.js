@@ -20,6 +20,7 @@ import {
   Truck,
   Users,
   X,
+  Wallet,
 } from "lucide-react";
 import { adminFetch } from "@/lib/admin";
 import { ADMIN_BADGES_REFRESH } from "@/lib/adminEvents";
@@ -31,6 +32,7 @@ const NAV = [
   { href: "/admin/products", label: "Products", icon: Package },
   { href: "/admin/categories", label: "Categories", icon: FolderTree },
   { href: "/admin/orders", label: "Orders", icon: ShoppingBag, badgeKey: "newOrders" },
+  { href: "/admin/money", label: "Money", icon: Wallet },
   { href: "/admin/carts", label: "Carts", icon: ShoppingCart, badgeKey: "activeCarts" },
   { href: "/admin/support", label: "Support", icon: MessageCircle, badgeKey: "supportUnread" },
   { href: "/admin/contacts", label: "Contacts", icon: Contact },

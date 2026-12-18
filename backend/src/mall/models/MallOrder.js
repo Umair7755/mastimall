@@ -46,6 +46,8 @@ const orderSchema = new Schema(
       advancePercent: { type: Number, default: 0 },
       advanceAmount: { type: Number, default: 0 },
       balanceAmount: { type: Number, default: 0 },
+      /** When online money (advance or full wallet/bank payment) was confirmed by the admin. */
+      receivedAt: Date,
       advanceStatus: {
         type: String,
         enum: ['none', 'pending', 'verified', 'rejected'],
@@ -64,6 +66,14 @@ const orderSchema = new Schema(
       courier: String,
       trackingNumber: String,
       fee: { type: Number, default: 0 },
+      shippedAt: Date,
+      deliveredAt: Date,
+    },
+    /** Courier payment (Admin → Money): set when the courier paid us for this COD parcel. */
+    settlement: {
+      batch: { type: Schema.Types.ObjectId, ref: "CourierSettlement", default: null },
+      date: String,
+      expected: Number,
     },
     pricing: {
       subtotal: Number,

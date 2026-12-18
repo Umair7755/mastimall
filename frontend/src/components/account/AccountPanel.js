@@ -55,7 +55,7 @@ function CreditsCard() {
         <span className="block text-[11px] font-bold uppercase tracking-[0.12em] text-amber-700">Game credits</span>
         <span className="block font-display text-lg font-bold leading-tight text-ink">{formatPkr(summary.balance)}</span>
         <span className="block truncate text-xs text-ink-muted">
-          Today {formatPkr(summary.todayEarned)} of {formatPkr(summary.settings.dailyCap)} · use at checkout
+          This month {formatPkr(summary.monthEarned ?? 0)} of {formatPkr(summary.settings.monthlyCap ?? 200)} · use at checkout
         </span>
       </span>
       <span className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-brand px-3 text-sm font-semibold text-white">

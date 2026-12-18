@@ -6,6 +6,7 @@ import cookieParser from "cookie-parser";
 import mallRoutes from "./mall/routes.js";
 import adminRoutes from "./mall/adminRoutes.js";
 import vendorRoutes from "./mall/vendorRoutes.js";
+import moneyRoutes from "./mall/moneyRoutes.js";
 import { errorHandler } from "./middleware/errorHandler.js";
 import { env } from "./config/env.js";
 import { UPLOADS_ROOT } from "./mall/lib/receipt.js";
@@ -37,6 +38,7 @@ export function createApp() {
   );
   app.use("/api", adminRoutes);
   app.use("/api", vendorRoutes);
+  app.use("/api", moneyRoutes);
   app.use("/api", mallRoutes);
 
   app.use((_req, res) => res.status(404).json({ error: "Not found" }));

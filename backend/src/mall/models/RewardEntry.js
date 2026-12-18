@@ -28,6 +28,8 @@ const rewardEntrySchema = new Schema(
     stage: { type: Number, default: 0 },
     /** Pakistan date (YYYY-MM-DD) the stage was cleared: each stage pays once per day. */
     day: { type: String, default: '' },
+    /** Phone of the account when it earned (digits): the monthly limit is per phone number. */
+    phone: { type: String, default: '' },
     order: { type: Schema.Types.ObjectId, ref: 'MallOrder', default: null },
     orderNumber: { type: String, default: '' },
     allocations: { type: [allocationSchema], default: undefined },
@@ -37,6 +39,7 @@ const rewardEntrySchema = new Schema(
 
 rewardEntrySchema.index({ customer: 1, kind: 1, expiresAt: 1 });
 rewardEntrySchema.index({ customer: 1, day: 1 });
+rewardEntrySchema.index({ phone: 1, day: 1 }, { partialFilterExpression: { kind: 'earn' } });
 // The same stage can never pay twice on one day, even if two requests race.
 rewardEntrySchema.index(
   { customer: 1, game: 1, stage: 1, day: 1 },

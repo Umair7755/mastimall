@@ -181,6 +181,9 @@ function presentAdminOrder(order) {
         : null,
     },
     shipping: doc.shipping || { fee: 0 },
+    settlement: doc.settlement?.batch
+      ? { batch: String(doc.settlement.batch), date: doc.settlement.date || "", expected: doc.settlement.expected || 0 }
+      : null,
     pricing: doc.pricing || null,
     subtotal: doc.subtotal,
     discountAmount: doc.discountAmount || doc.payment?.discountAmount || 0,
@@ -775,6 +778,7 @@ admin.get(
     if (req.query.status) query.status = String(req.query.status);
     if (req.query.advancePlan) query['payment.advancePlan'] = String(req.query.advancePlan);
     if (req.query.advanceStatus) query['payment.advanceStatus'] = String(req.query.advanceStatus);
+    if (req.query.courier) query['shipping.courier'] = String(req.query.courier);
     if (req.query.q) {
       const pattern = new RegExp(escapeRegex(String(req.query.q).trim()), 'i');
       query.$or = [
@@ -1282,6 +1286,21 @@ admin.patch(
       order.shipping = order.shipping || {};
       if (req.body.trackingNumber != null) order.shipping.trackingNumber = req.body.trackingNumber;
       if (req.body.courier != null) order.shipping.courier = req.body.courier;
+    }
+    // Money module: remember when the parcel left, arrived, and when online money was confirmed.
+    order.shipping = order.shipping || {};
+    if (order.status === 'shipped' && !order.shipping.shippedAt) order.shipping.shippedAt = new Date();
+    if (order.status === 'delivered') {
+      if (!order.shipping.shippedAt) order.shipping.shippedAt = new Date();
+      if (!order.shipping.deliveredAt) order.shipping.deliveredAt = new Date();
+    }
+    if (
+      order.payment &&
+      order.payment.method !== 'cod' &&
+      !order.payment.receivedAt &&
+      (order.payment.advanceStatus === 'verified' || order.payment.status === 'paid')
+    ) {
+      order.payment.receivedAt = new Date();
     }
     await order.save();
     bumpOrdersRevision().catch((error) => {

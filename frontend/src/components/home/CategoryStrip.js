@@ -7,8 +7,8 @@ import { cn } from "@/lib/cn";
 import { CONTAINER } from "@/lib/layout";
 import { isPhoto } from "@/lib/paths";
 
-/** Only this department is shown for now. */
-const DEPARTMENT = "toys";
+/** Every department is shown: Toys first, then Decor, then any other department in admin order. */
+const DEPARTMENT_ORDER = ["toys", "decor"];
 const BORDERS = ["text-brand", "text-[#e11d48]", "text-[#d97706]", "text-[#0f766e]"];
 /** Pixels per second. Positive = the row glides to the right. */
 const SPEED = 34;
@@ -20,27 +20,39 @@ function shortName(name) {
   return String(name || "").replace(/\s*\([^)]*\)\s*$/, "") || name;
 }
 
-/** Every active category, in admin order. Picture: admin photo, else a real product of that category, else the emoji. */
+function departmentRank(slug) {
+  const index = DEPARTMENT_ORDER.indexOf(slug);
+  return index === -1 ? DEPARTMENT_ORDER.length : index;
+}
+
+/**
+ * Every active category of every department: Toys first, then Decor, each in admin order.
+ * Picture: admin photo, else a real product of that category, else the emoji.
+ */
 function buildTiles(departments, products) {
   const photos = new Map();
   for (const product of products) {
-    const slug = product.pathCategory?.slug;
+    const key = `${product.department?.slug}/${product.pathCategory?.slug}`;
     const url = product.images?.[0]?.url;
-    if (product.department?.slug === DEPARTMENT && isPhoto(url) && !photos.has(slug)) photos.set(slug, url);
+    if (isPhoto(url) && !photos.has(key)) photos.set(key, url);
   }
-  const department = departments.find((dept) => dept.slug === DEPARTMENT);
-  return (department?.categories || [])
-    .filter((category) => category.active !== false)
-    .map((category) => {
-      const photo = isPhoto(category.image) ? category.image : photos.get(category.slug);
-      return {
-        href: `/${DEPARTMENT}/${category.slug}`,
-        name: shortName(category.name),
-        emoji: category.emoji,
-        color: category.color || "#EEF0FF",
-        image: photo || (category.emoji ? "" : category.image),
-      };
-    });
+  return [...departments]
+    .filter((department) => department.active !== false)
+    .sort((a, b) => departmentRank(a.slug) - departmentRank(b.slug))
+    .flatMap((department) =>
+      (department.categories || [])
+        .filter((category) => category.active !== false)
+        .map((category) => {
+          const photo = isPhoto(category.image) ? category.image : photos.get(`${department.slug}/${category.slug}`);
+          return {
+            href: `/${department.slug}/${category.slug}`,
+            name: shortName(category.name),
+            emoji: category.emoji,
+            color: category.color || "#EEF0FF",
+            image: photo || (category.emoji ? "" : category.image),
+          };
+        })
+    );
 }
 
 function CategoryTile({ tile, border, index, copy }) {
