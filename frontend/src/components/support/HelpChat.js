@@ -22,6 +22,8 @@ import { formatPkr } from "@/lib/format";
 import { HelpReviews } from "./HelpReviews";
 
 const STORAGE_KEY = "mastimall-support-thread";
+/** Fired by links elsewhere (e.g. the footer's "Need help?") to open this panel. */
+export const OPEN_HELP_EVENT = "mastimall:open-help";
 const POLL_MS = 3000;
 const WA_PREFILL =
   "Assalam o Alaikum! I need help with an order on Masti Mall.";
@@ -187,6 +189,26 @@ export function HelpChat() {
   const helpSteps = useMemo(() => buildHelpSteps(delivery), [delivery]);
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState("help");
+  // Phones: while the footer's last row is on screen, the floating button steps aside (that row has its own link).
+  const [footerEnd, setFooterEnd] = useState(false);
+
+  useEffect(() => {
+    function openHelp() {
+      setTab("help");
+      setOpen(true);
+    }
+    window.addEventListener(OPEN_HELP_EVENT, openHelp);
+    return () => window.removeEventListener(OPEN_HELP_EVENT, openHelp);
+  }, []);
+
+  useEffect(() => {
+    const target = document.getElementById("footer-end");
+    if (!target || typeof IntersectionObserver === "undefined") return undefined;
+    const phone = window.matchMedia("(max-width: 639px)");
+    const observer = new IntersectionObserver(([entry]) => setFooterEnd(entry.isIntersecting && phone.matches));
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, []);
   const [guide, setGuide] = useState(null);
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
@@ -342,7 +364,8 @@ export function HelpChat() {
         "pointer-events-none fixed z-[45] flex flex-col items-end gap-3",
         open
           ? "inset-x-0 bottom-0 sm:inset-x-auto sm:bottom-[max(1.25rem,env(safe-area-inset-bottom))] sm:right-5"
-          : "help-chat-dock mobile-chrome-bottom right-3 sm:right-5"
+          : "help-chat-dock mobile-chrome-bottom right-3 transition-opacity duration-200 sm:right-5",
+        !open && footerEnd && "invisible opacity-0"
       )}
       style={!open ? undefined : keyboardOffset ? { bottom: 0 } : undefined}
     >

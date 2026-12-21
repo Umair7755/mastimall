@@ -10,6 +10,8 @@ const storyPhoto = ["jpg", "jpeg", "png", "webp"]
 const nextConfig = {
   env: { OUR_STORY_PHOTO: storyPhoto || "" },
   cacheComponents: true,
+  // No "N" button on localhost: it sat on top of the footer. Errors still show while developing.
+  devIndicators: false,
   // Avoid aggressive background refetch loops during local/admin work
   partialPrefetching: false,
   turbopack: {

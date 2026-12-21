@@ -29,6 +29,7 @@ import {
 } from "lucide-react";
 import { MastiLogo } from "@/components/brand/MastiLogo";
 import { SocialLinks } from "@/components/brand/SocialLinks";
+import { OPEN_HELP_EVENT } from "@/components/support/HelpChat";
 import { TrustBar } from "@/components/home/TrustBar";
 import { useCheckoutSettings } from "@/hooks/useCheckoutSettings";
 import { AGE_BANDS, AUDIENCES, BUDGETS } from "@/lib/constants";
@@ -115,7 +116,7 @@ export function Footer({ departments = [], whatsapp = "" }) {
     <div className="mt-6">
       <TrustBar />
 
-      <footer className="mobile-chrome-pad relative overflow-hidden bg-brand-dark text-white">
+      <footer className="relative overflow-hidden bg-brand-dark text-white">
         <div className="pointer-events-none absolute -left-20 top-0 h-56 w-56 rounded-full bg-coral/20 blur-3xl" />
         <div className="pointer-events-none absolute -right-16 bottom-0 h-64 w-64 rounded-full bg-sun/20 blur-3xl" />
 
@@ -242,9 +243,11 @@ export function Footer({ departments = [], whatsapp = "" }) {
         </div>
 
         <div className="relative border-t border-white/10 bg-[#1e1b4b]">
-          {/* Extra room at the bottom on phones so the floating "Need help" button never covers the text. */}
+          {/* Phones: centered, and the floating "Need help" button steps aside while this row shows (it has its
+              own "Need help?" link). The phone's safe area is filled with this same colour. */}
           <div
-            className={`${CONTAINER} flex flex-col items-center gap-2 pb-20 pt-4 text-center text-xs text-white/70 sm:flex-row sm:justify-between sm:pb-4 sm:text-left sm:text-sm lg:pb-3.5`}
+            id="footer-end"
+            className={`${CONTAINER} flex flex-col items-center gap-1.5 pb-[calc(1.1rem+env(safe-area-inset-bottom,0px))] pt-4 text-center text-xs text-white/70 sm:flex-row sm:justify-between sm:pb-4 sm:text-left sm:text-sm lg:pb-3.5`}
           >
             <p>
               © 2026 <span className="font-semibold text-white">Masti Mall</span>. All rights reserved.
@@ -255,6 +258,13 @@ export function Footer({ departments = [], whatsapp = "" }) {
                   {label}
                 </Link>
               ))}
+              <button
+                type="button"
+                onClick={() => window.dispatchEvent(new Event(OPEN_HELP_EVENT))}
+                className="font-semibold text-sun underline-offset-2 hover:underline sm:hidden"
+              >
+                Need help?
+              </button>
             </nav>
           </div>
         </div>
