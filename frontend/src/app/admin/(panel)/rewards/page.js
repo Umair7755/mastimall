@@ -72,7 +72,7 @@ export default function RewardsPage() {
     <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
       <PageHeader
         title="Rewards"
-        description="Every delivered order earns 10% off the customer's next order: full-price items only, up to Rs 500, for 30 days."
+        description="Every delivered order earns 10% off the customer's next order (sale items too), up to Rs 500, for 30 days."
         actions={
           <button
             type="button"

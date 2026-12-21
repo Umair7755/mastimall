@@ -2,7 +2,7 @@ import { MallLoyaltyReward } from '../models/MallLoyaltyReward.js';
 
 /**
  * Returning-customer reward: every delivered order earns 10% off the next order.
- * - Taken off full-price products only (items already on sale are left out).
+ * - Taken off every product in the cart, sale items included.
  * - At most Rs 500, used within 30 days of delivery.
  * - Not added to the advance-payment discount: the customer gets whichever is bigger, and the reward
  *   stays for a later order when the advance discount wins.
@@ -11,16 +11,11 @@ export const LOYALTY = { percent: 10, maxAmount: 500, days: 30 };
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-/** True when the product is selling below its normal price right now. */
-export function isOnSale(product) {
-  return product.salePrice > 0 && product.salePrice < product.price;
-}
-
-/** Rupees the reward takes off these lines ({ unitPrice, qty, onSale }). */
+/** Rupees the reward takes off these lines ({ unitPrice, qty }). */
 export function loyaltyAmountFor(lines, reward) {
   if (!reward) return 0;
-  const fullPrice = lines.reduce((sum, line) => (line.onSale ? sum : sum + line.unitPrice * line.qty), 0);
-  return Math.min(reward.maxAmount, Math.round((fullPrice * reward.percent) / 100));
+  const products = lines.reduce((sum, line) => sum + line.unitPrice * line.qty, 0);
+  return Math.min(reward.maxAmount, Math.round((products * reward.percent) / 100));
 }
 
 /** The reward this phone can use now (the one that runs out first), or null. */

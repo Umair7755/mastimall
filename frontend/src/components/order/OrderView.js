@@ -27,8 +27,8 @@ function NextOrderReward({ reward }) {
         🎁 You get {reward.percent}% off your next order
       </p>
       <p className="relative mt-1 text-sm leading-relaxed text-ink-muted">
-        Use the same phone number at checkout and it comes off by itself, up to {formatPkr(reward.maxAmount)} on full-price
-        items. Valid until {until}.
+        Use the same phone number at checkout and it comes off by itself, up to {formatPkr(reward.maxAmount)}. Valid until{" "}
+        {until}.
       </p>
       <ButtonLink href="/" className="relative mt-3">
         Shop now

@@ -917,8 +917,9 @@ export function CheckoutForm() {
 
 /** Returning customer: their 10% reward, or why it is kept for later. */
 function LoyaltyBanner({ loyalty }) {
-  if (!loyalty || !(loyalty.amount > 0)) return null;
+  if (!loyalty) return null;
   const until = new Date(loyalty.expiresAt).toLocaleDateString("en-PK", { day: "numeric", month: "short", timeZone: "Asia/Karachi" });
+  if (!(loyalty.amount > 0)) return null;
   return (
     <div
       className={cn(
@@ -937,7 +938,7 @@ function LoyaltyBanner({ loyalty }) {
               Welcome back! {loyalty.percent}% off: you save {formatPkr(loyalty.amount)}
             </p>
             <p className="mt-0.5 text-xs leading-relaxed text-emerald-900/75">
-              Thank you for shopping with us again. Taken off full-price items (up to {formatPkr(loyalty.maxAmount)}), already in your total.
+              Thank you for shopping with us again. Up to {formatPkr(loyalty.maxAmount)} off, already in your total.
             </p>
           </>
         ) : (

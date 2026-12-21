@@ -58,7 +58,6 @@ import { linkVisitor, logServerEvent, looksLikeBot, saveEvents } from './lib/tra
 import { verifyGoogleCredential } from './lib/googleAuth.js';
 import {
   findUsableReward,
-  isOnSale,
   loyaltyAmountFor,
   presentLoyalty,
   releaseReward,
@@ -1027,7 +1026,6 @@ mall.post(
       }
       const unitPrice = product.salePrice > 0 && product.salePrice < product.price ? product.salePrice : product.price;
       lines.push({
-        onSale: isOnSale(product),
         productId: String(product._id),
         title: product.title,
         qty: item.qty,
@@ -1057,7 +1055,7 @@ mall.post(
       };
     }
     const creditAmount = credits?.applied || 0;
-    // Returning customer: 10% off full-price items, if this phone has a reward waiting.
+    // Returning customer: 10% off the products, if this phone has a reward waiting.
     const quotePhone = normalizePhone(req.body.phone);
     const reward = isPkMobile(quotePhone) ? await findUsableReward(quotePhone) : null;
     const loyaltyAmount = loyaltyAmountFor(lines, reward);
@@ -1134,7 +1132,7 @@ mall.post(
         throw new HttpError(400, `${product.title} only has ${product.stock} left.`);
       }
       const unitPrice = product.salePrice > 0 && product.salePrice < product.price ? product.salePrice : product.price;
-      lines.push({ product, qty: item.qty, unitPrice, onSale: isOnSale(product) });
+      lines.push({ product, qty: item.qty, unitPrice });
     }
 
     const decremented = [];
