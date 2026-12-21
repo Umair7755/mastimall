@@ -22,10 +22,10 @@ const DRAG_GAIN = 1.25; // the jet follows the finger from anywhere on the board
 
 /**
  * Sky Patrol: drag the jet (or use the arrow keys); it fires by itself.
- * Drones come down: 2-hit drones from stage 2, drones that shoot from stage 3. ⭐ = double shot for 8 s.
+ * Drones come down: 2-hit drones and drones that shoot from stage 2, more of both later. ⭐ = double shot for 8 s.
  */
 export function createPlaneGame(canvas, { stage, target, onHits, onLives, onEnd }) {
-  const speed = 1 + (stage - 1) * 0.13;
+  const speed = 1.1 + (stage - 1) * 0.17;
   const particles = createParticles();
   const [skyTop, skyBottom] = skyFor(stage);
   const night = stage >= 4;
@@ -56,9 +56,9 @@ export function createPlaneGame(canvas, { stage, target, onHits, onLives, onEnd 
 
   function spawn() {
     const kinds = ["basic", "basic"];
-    if (stage >= 2) kinds.push("tough");
-    if (stage >= 3) kinds.push("shooter");
-    if (stage >= 5) kinds.push("tough", "shooter");
+    if (stage >= 2) kinds.push("tough", "shooter");
+    if (stage >= 4) kinds.push("tough", "shooter");
+    if (stage >= 5) kinds.push("shooter");
     const kind = pick(kinds);
     const x = rand(36, W - 36);
     const drone = {
@@ -161,9 +161,9 @@ export function createPlaneGame(canvas, { stage, target, onHits, onLives, onEnd 
     // spawn
     if (!state.over) {
       state.spawnIn -= dt;
-      if (state.spawnIn <= 0 && state.drones.length < 4 + stage) {
+      if (state.spawnIn <= 0 && state.drones.length < 5 + stage) {
         spawn();
-        state.spawnIn = Math.max(0.38, 1.05 - stage * 0.13) * rand(0.7, 1.25);
+        state.spawnIn = Math.max(0.32, 0.95 - stage * 0.13) * rand(0.7, 1.25);
       }
       state.starIn -= dt;
       if (state.starIn <= 0) {
@@ -203,7 +203,7 @@ export function createPlaneGame(canvas, { stage, target, onHits, onLives, onEnd 
           const a = Math.atan2(jet.y - d.y, jet.x - d.x);
           const v = 190 * speed;
           state.pellets.push({ x: d.x, y: d.y + 12, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: 6 });
-          d.fireIn = rand(1.5, 2.4) / speed;
+          d.fireIn = rand(1.2, 2.0) / speed;
         }
       }
       if (!state.over && jet.inv <= 0 && hit(d, { x: jet.x, y: jet.y, r: 18 })) {

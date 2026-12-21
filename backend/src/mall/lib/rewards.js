@@ -30,8 +30,8 @@ export const DEFAULT_REWARDS = {
  * clear it. The storefront games use the same numbers (frontend/src/components/games/rules.js).
  */
 export const GAME_RULES = {
-  tank: { stages: 5, target: (stage) => 6 + stage * 3, minSeconds: (stage) => 8 + stage * 2 },
-  plane: { stages: 5, target: (stage) => 10 + stage * 4, minSeconds: (stage) => 10 + stage * 2 },
+  tank: { stages: 5, target: (stage) => 12 + stage * 5, minSeconds: (stage) => 10 + stage },
+  plane: { stages: 5, target: (stage) => 16 + stage * 6, minSeconds: (stage) => 10 + stage },
 };
 
 const MAX_RUN_MS = 30 * 60 * 1000;

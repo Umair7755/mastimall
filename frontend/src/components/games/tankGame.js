@@ -22,10 +22,11 @@ const SHELL_SPEED = 640;
 
 /**
  * Tank Blast: hold or tap the sky to aim and fire; move with ← → (keys or on-screen buttons).
- * Pop balloons, paper planes and toy UFOs. UFOs (stage 3+) drop bombs: a bomb on the tank costs a heart.
+ * Pop balloons, paper planes and toy UFOs. UFOs (stage 2+) drop bombs, and from stage 3 bombs also fall
+ * from the sky: a bomb on the tank costs a heart.
  */
 export function createTankGame(canvas, { stage, target, onHits, onLives, onEnd }) {
-  const speed = 1 + (stage - 1) * 0.14;
+  const speed = 1.1 + (stage - 1) * 0.18;
   const particles = createParticles();
   const [skyTop, skyBottom] = skyFor(stage);
   const night = stage >= 5;
@@ -53,9 +54,10 @@ export function createTankGame(canvas, { stage, target, onHits, onLives, onEnd }
 
   function spawn() {
     const types = ["balloon", "balloon"];
-    if (stage >= 2) types.push("plane");
-    if (stage >= 3) types.push("ufo");
+    if (stage >= 2) types.push("plane", "ufo");
+    if (stage >= 3) types.push("plane");
     if (stage >= 4) types.push("ufo", "plane");
+    if (stage >= 5) types.push("ufo");
     const type = pick(types);
     const fromLeft = Math.random() < 0.5;
     const dir = fromLeft ? 1 : -1;
@@ -65,7 +67,7 @@ export function createTankGame(canvas, { stage, target, onHits, onLives, onEnd }
     } else if (type === "plane") {
       state.enemies.push({ ...base, type, y: rand(80, 320), vx: dir * rand(110, 150) * speed, r: 18 });
     } else {
-      state.enemies.push({ ...base, type, y: rand(70, 210), vx: dir * rand(65, 95) * speed, r: 24, bombIn: rand(0.8, 1.8) / speed });
+      state.enemies.push({ ...base, type, y: rand(70, 210), vx: dir * rand(65, 95) * speed, r: 24, bombIn: rand(0.7, 1.5) / speed });
     }
   }
 
@@ -135,16 +137,16 @@ export function createTankGame(canvas, { stage, target, onHits, onLives, onEnd }
     // spawning
     if (!state.over) {
       state.spawnIn -= dt;
-      const most = 3 + stage;
+      const most = 4 + stage;
       if (state.spawnIn <= 0 && state.enemies.length < most) {
         spawn();
-        state.spawnIn = Math.max(0.45, 1.35 - stage * 0.16) * rand(0.7, 1.2);
+        state.spawnIn = Math.max(0.38, 1.25 - stage * 0.17) * rand(0.7, 1.2);
       }
-      if (stage >= 4) {
+      if (stage >= 3) {
         state.skyBombIn -= dt;
         if (state.skyBombIn <= 0) {
           state.bombs.push({ x: rand(30, W - 30), y: -20, vy: 60, r: 10 });
-          state.skyBombIn = rand(2.2, 3.6) / speed;
+          state.skyBombIn = rand(1.6, 2.8) / speed;
         }
       }
     }
@@ -161,7 +163,7 @@ export function createTankGame(canvas, { stage, target, onHits, onLives, onEnd }
         e.bombIn -= dt;
         if (e.bombIn <= 0 && e.x > 20 && e.x < W - 20) {
           state.bombs.push({ x: e.x, y: e.y + 18, vy: 40, r: 10 });
-          e.bombIn = rand(1.4, 2.6) / speed;
+          e.bombIn = rand(1.1, 2.1) / speed;
         }
       }
       if (e.x < -70 || e.x > W + 70) state.enemies.splice(i, 1);

@@ -9,8 +9,8 @@ export const GAMES = {
     tagline: "Tap the sky to aim. Pop every balloon and UFO!",
     how: ["Tap or click the sky: your tank aims and fires there.", "Move with ← → (keyboard or the on-screen buttons). Hold Space to keep firing.", "Dodge the falling bombs. You have 3 hearts."],
     stages: 5,
-    target: (stage) => 6 + stage * 3,
-    minSeconds: (stage) => 8 + stage * 2,
+    target: (stage) => 12 + stage * 5,
+    minSeconds: (stage) => 10 + stage,
     stageNames: ["Balloon Park", "Windy Hills", "UFO Alert", "Bomb Storm", "Boss Sky"],
     tone: {
       from: "#0f766e",
@@ -25,8 +25,8 @@ export const GAMES = {
     tagline: "Fly your jet, it fires by itself. Clear the sky!",
     how: ["Slide your finger anywhere on the sky, or use the ◀ ▶ buttons or arrow keys.", "It fires on its own. Grab ⭐ stars for double shots.", "Don't touch the drones or their shots. You have 3 hearts."],
     stages: 5,
-    target: (stage) => 10 + stage * 4,
-    minSeconds: (stage) => 10 + stage * 2,
+    target: (stage) => 16 + stage * 6,
+    minSeconds: (stage) => 10 + stage,
     stageNames: ["Morning Clouds", "Drone Squad", "Laser Rain", "Night Raid", "Storm Boss"],
     tone: {
       from: "#4f46e5",
