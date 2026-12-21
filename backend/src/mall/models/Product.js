@@ -37,6 +37,18 @@ const productSchema = new Schema(
     ratingAvg: { type: Number, default: 0 },
     ratingCount: { type: Number, default: 0 },
     seo: { title: String, description: String },
+    // Admin-only costs and profit snapshot. Never sent to the shop (presentProduct skips it).
+    pricing: {
+      buyingPrice: Number,
+      inboundCost: Number,
+      isAdvertised: { type: Boolean, default: false },
+      adCostOverride: Number,
+      profitTarget: Number,
+      breakEvenPrice: Number,
+      suggestedPrice: Number,
+      profitAtPrice: Number,
+      calculatedAt: Date,
+    },
   },
   { timestamps: true }
 );

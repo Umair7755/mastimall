@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { ProductListing } from "@/components/catalog/ProductListing";
 import { ListingSkeleton } from "@/components/ui/Skeleton";
+import { MetaPixelSearch } from "@/components/analytics/MetaPixel";
 import { getDepartments, getProducts } from "@/lib/data";
 import { DEFAULT_FILTERS } from "@/lib/constants";
 import { one, productQuery } from "@/lib/paths";
@@ -35,6 +36,7 @@ async function SearchContent({ searchParams }) {
   }
   return (
     <div data-department={department === "decor" ? "decor" : undefined}>
+      <MetaPixelSearch query={one(query.q) || ""} />
       <ProductListing
         title={titleFor(query)}
         pathname="/search"

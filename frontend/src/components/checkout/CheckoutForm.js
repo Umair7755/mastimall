@@ -24,6 +24,7 @@ import { isPkMobile, normalizePhone } from "@/lib/phone";
 import { useCart } from "@/store/cart";
 import { cn } from "@/lib/cn";
 import { scrollToFirstError } from "@/lib/scrollToError";
+import { trackInitiateCheckout, trackPurchase } from "@/lib/metaPixel";
 
 const MAX_RECEIPT_BYTES = 2.5 * 1024 * 1024;
 const ALLOWED_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
@@ -230,6 +231,14 @@ export function CheckoutForm() {
     return () => window.clearTimeout(timer);
   }, [phoneValue]);
   const { quote, loading, error } = useQuote(items, quoteCity || "Other", advancePlan, useCredits, quotePhone);
+
+  // Meta Pixel: once per checkout visit, as soon as the cart total is known.
+  const checkoutTracked = useRef(false);
+  useEffect(() => {
+    if (checkoutTracked.current || !quote || !items.length) return;
+    checkoutTracked.current = true;
+    trackInitiateCheckout(items, quote.total);
+  }, [quote, items]);
   const loyalty = quote?.loyalty || null;
   const credits = quote?.credits || null;
   const creditAmount = quote?.creditAmount ?? 0;
@@ -454,6 +463,17 @@ export function CheckoutForm() {
       } catch {
         // ignore
       }
+      // The placed order has no product ids, so take them from the cart (prices from the order).
+      const placedItems = data.order?.items || [];
+      trackPurchase({
+        orderNumber: data.orderNumber,
+        total: data.order?.total,
+        items: items.map((item) => ({
+          productId: item.productId,
+          qty: item.qty,
+          unitPrice: placedItems.find((line) => line.slug === item.slug)?.unitPrice,
+        })),
+      });
       clear();
       clearReceipt();
       router.push(`/order/${data.orderNumber}?placed=1`);

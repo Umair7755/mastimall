@@ -12,6 +12,7 @@ import { isPkMobile, normalizePhone } from "@/lib/phone";
 import { cn } from "@/lib/cn";
 import { scrollToFirstError } from "@/lib/scrollToError";
 import { GoogleButton } from "@/components/auth/GoogleButton";
+import { AvatarEditor } from "@/components/account/MenuAccount";
 
 const ORDER_PAGE_SIZE = 4;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -428,12 +429,15 @@ export function AccountPanel() {
     <div className="mx-auto w-full max-w-5xl px-4 py-5 sm:py-6">
       <div className="overflow-hidden rounded-2xl border border-brand/15 bg-gradient-to-r from-[#312e81] via-[#4f46e5] to-[#7c3aed] px-4 py-3.5 text-white shadow-soft sm:px-5">
         <div className="flex items-center justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-3">
+          <AvatarEditor customer={customer} onChange={setCustomer} size={60} onDark />
           <div className="min-w-0">
             <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-sun">Your account</p>
             <h1 className="truncate font-display text-xl font-semibold leading-tight sm:text-2xl">
               Welcome {firstName(customer.name)}
             </h1>
             <p className="truncate text-xs text-white/80">{customer.email}</p>
+          </div>
           </div>
           <Button
             className="h-9 shrink-0 border-white/20 bg-white/15 px-3 text-sm text-white hover:bg-white hover:text-brand"

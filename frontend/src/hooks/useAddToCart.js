@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useCart } from "@/store/cart";
 import { useFly } from "@/components/cart/FlyToCart";
+import { trackAddToCart } from "@/lib/metaPixel";
 
 /** Add a toy, fly its picture to the cart, then open the drawer or show a toast.
  *  Pass `{ buyNow: true }` to skip the drawer and go straight to checkout. */
@@ -17,6 +18,7 @@ export function useAddToCart() {
   return function addToCart(product, qty = 1, node, options = {}) {
     if (!product?.inStock) return;
     addItem(product, qty);
+    trackAddToCart(product, qty);
 
     if (options.buyNow) {
       closeDrawer();

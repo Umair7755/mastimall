@@ -184,6 +184,48 @@ export const productSchema = z.object({
   isFeatured: z.boolean().optional(),
   status: z.enum(['draft', 'active', 'archived']).optional(),
   seo: z.object({ title: z.string().optional(), description: z.string().optional() }).optional(),
+  pricing: z
+    .object({
+      buyingPrice: z.number().min(0).max(10_000_000).nullable().optional(),
+      inboundCost: z.number().min(0).max(10_000_000).nullable().optional(),
+      isAdvertised: z.boolean().optional(),
+      adCostOverride: z.number().min(0).max(10_000_000).nullable().optional(),
+      profitTarget: z.number().min(-10_000_000).max(10_000_000).nullable().optional(),
+    })
+    .optional(),
+});
+
+const pricingMoney = z.coerce.number().min(0).max(10_000_000);
+export const pricingSettingsSchema = z.object({
+  packagingCost: pricingMoney,
+  courierFee: pricingMoney,
+  shippingChargedToCustomer: pricingMoney,
+  returnFee: pricingMoney,
+  returnRate: z.coerce
+    .number()
+    .min(0, 'Return rate cannot be below 0%.')
+    .lt(0.9, 'Return rate must be below 90%.'),
+  taxRate: z.coerce
+    .number()
+    .min(0, 'Govt tax cannot be below 0%.')
+    .lt(0.5, 'Govt tax must be below 50%.')
+    .optional()
+    .default(0.04),
+  adCostPerOrder: pricingMoney,
+  organicAdShare: pricingMoney,
+  defaultProfitTarget: pricingMoney,
+  roundingStep: z.boolean(),
+  currency: z.string().trim().min(1).max(8).optional().default('PKR'),
+});
+
+export const pricingCalculateSchema = z.object({
+  buyingPrice: z.coerce.number().min(0).max(10_000_000),
+  inboundCost: z.coerce.number().min(0).max(10_000_000).nullable().optional(),
+  isAdvertised: z.boolean().optional(),
+  adCostOverride: z.coerce.number().min(0).max(10_000_000).nullable().optional(),
+  profitTarget: z.coerce.number().min(-10_000_000).max(10_000_000).nullable().optional(),
+  sellingPrice: z.coerce.number().min(0).max(10_000_000).nullable().optional(),
+  settings: z.record(z.any()).optional(),
 });
 
 export const homeSchema = z.object({

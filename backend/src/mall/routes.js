@@ -1487,7 +1487,8 @@ mall.post(
     } else {
       if (!customer.googleId) customer.googleId = profile.sub;
       if (!customer.name) customer.name = profile.name;
-      if (profile.picture) customer.avatar = profile.picture;
+      // Keep a photo the customer uploaded; otherwise use (or refresh) the Google photo.
+      if (profile.picture && !String(customer.avatar || '').startsWith('data:')) customer.avatar = profile.picture;
       await customer.save();
     }
     setMallCookie(res, signMallToken(customer));
@@ -1542,6 +1543,27 @@ mall.patch(
     }
     customer.name = String(req.body.name).trim();
     customer.phone = phone;
+    await customer.save();
+    res.json({ customer: publicCustomer(customer) });
+  })
+);
+
+/** Profile photo: a small square JPEG/PNG/WebP made in the browser (about 256 px), or '' to remove it. */
+const AVATAR_PATTERN = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
+const AVATAR_MAX_CHARS = 200_000;
+mall.patch(
+  '/auth/me/avatar',
+  requireMallAuth,
+  writeLimit,
+  asyncHandler(async (req, res) => {
+    const customer = await MallCustomer.findById(req.mallUserId);
+    if (!customer) throw new HttpError(401, 'Not authenticated');
+    const avatar = typeof req.body?.avatar === 'string' ? req.body.avatar.trim() : null;
+    if (avatar === null) throw new HttpError(400, 'Choose a photo.');
+    if (avatar && (avatar.length > AVATAR_MAX_CHARS || !AVATAR_PATTERN.test(avatar))) {
+      throw new HttpError(400, 'Photo must be a JPG, PNG or WebP image under 150 KB.');
+    }
+    customer.avatar = avatar;
     await customer.save();
     res.json({ customer: publicCustomer(customer) });
   })

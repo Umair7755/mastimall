@@ -32,6 +32,7 @@ import {
   Users,
   UtensilsCrossed,
   X,
+  History,
 } from "lucide-react";
 import { SubcategoryPanel } from "@/components/layout/SubcategoryPanel";
 import { SubcategorySheet } from "@/components/layout/SubcategorySheet";
@@ -40,6 +41,8 @@ import { useCart } from "@/store/cart";
 import { useWishlist } from "@/store/wishlist";
 import { useUi } from "@/store/ui";
 import { cn } from "@/lib/cn";
+import { apiFetch } from "@/lib/browser";
+import { MenuAccount, MenuHistory, UserAvatar } from "@/components/account/MenuAccount";
 
 /** Lucide icons by category slug — works for toys + décor without static SVGs. */
 const CATEGORY_ICONS = {
@@ -67,7 +70,7 @@ function categoryIcon(slug, departmentSlug) {
   return Puzzle;
 }
 
-function SidebarButton({ active, icon: Icon, label, onClick, href, tone = "neutral", badge }) {
+function SidebarButton({ active, icon: Icon, label, onClick, href, tone = "neutral", badge, avatar }) {
   const tones = {
     toys: active ? "bg-[#eef2ff] text-[#4338ca]" : "text-ink-muted hover:bg-white/80 hover:text-ink",
     decor: active ? "bg-[#ecfdf5] text-teal-800" : "text-ink-muted hover:bg-white/80 hover:text-ink",
@@ -93,7 +96,7 @@ function SidebarButton({ active, icon: Icon, label, onClick, href, tone = "neutr
               : "bg-transparent"
         )}
       >
-        <Icon aria-hidden="true" size={17} strokeWidth={active ? 2.4 : 2.1} />
+        {avatar || <Icon aria-hidden="true" size={17} strokeWidth={active ? 2.4 : 2.1} />}
         {badge ? (
           <span className="absolute -right-1 -top-1 grid h-4 min-w-4 place-items-center rounded-full bg-coral px-1 text-[9px] font-bold text-white">
             {badge}
@@ -158,6 +161,34 @@ export function ShopSheet({ departments = [] }) {
   }, [pathname, departmentParam, tabs]);
 
   const [panel, setPanel] = useState(defaultPanel);
+  /** Signed-in shopper for the Account / History panels: undefined = loading, null = signed out. */
+  const [me, setMe] = useState(undefined);
+  const [myOrders, setMyOrders] = useState(null);
+  const loadMe = useCallback(
+    () =>
+      apiFetch("/account/orders")
+        .then((data) => {
+          setMe(data.customer || null);
+          setMyOrders(data.orders || []);
+        })
+        .catch(() => {
+          setMe(null);
+          setMyOrders(null);
+        }),
+    []
+  );
+
+  useEffect(() => {
+    if (open) loadMe();
+  }, [open, loadMe]);
+
+  const setCustomer = useCallback((next) => {
+    setMe(next);
+    if (!next) {
+      setMyOrders(null);
+      setPanel((current) => (current === "history" ? "account" : current));
+    }
+  }, []);
   /** Phones and tablets: the category shown in the bottom sheet. */
   const [sheetSlug, setSheetSlug] = useState(null);
   /** Desktop: the category opened in place, inside this menu. */
@@ -290,9 +321,19 @@ export function ShopSheet({ departments = [] }) {
                   <SidebarButton
                     label="Account"
                     icon={UserRound}
+                    avatar={me?.avatar ? <UserAvatar customer={me} size={36} className="ring-1" /> : null}
                     active={panel === "account"}
                     onClick={() => setPanel("account")}
                   />
+                  {me ? (
+                    <SidebarButton
+                      label="History"
+                      icon={History}
+                      badge={myOrders?.length ? (myOrders.length > 9 ? "9+" : String(myOrders.length)) : undefined}
+                      active={panel === "history"}
+                      onClick={() => setPanel("history")}
+                    />
+                  ) : null}
                   <SidebarButton
                     label="Wishlist"
                     icon={Heart}
@@ -463,15 +504,17 @@ export function ShopSheet({ departments = [] }) {
                   ) : null}
 
                   {panel === "account" ? (
-                    <PanelCard
-                      title="Your account"
-                      text="Orders, profile, and saved checkout details."
-                      href="/account"
-                      icon={UserRound}
-                      cta="Open account"
-                      onClick={close}
+                    <MenuAccount
+                      customer={me}
+                      orders={myOrders}
+                      onCustomer={setCustomer}
+                      reload={loadMe}
+                      onNavigate={close}
+                      onShowHistory={() => setPanel("history")}
                     />
                   ) : null}
+
+                  {panel === "history" ? <MenuHistory customer={me} orders={myOrders} onNavigate={close} /> : null}
 
                   {panel === "wishlist" ? (
                     <PanelCard
@@ -495,7 +538,7 @@ export function ShopSheet({ departments = [] }) {
                     />
                   ) : null}
 
-                  {!showingCategories && !["sales", "account", "wishlist", "track"].includes(panel) ? (
+                  {!showingCategories && !["sales", "account", "history", "wishlist", "track"].includes(panel) ? (
                     <PanelCard
                       title="Welcome"
                       text="Pick Toys or Decor from the left to browse categories."

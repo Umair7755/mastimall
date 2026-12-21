@@ -24,6 +24,14 @@ import { bumpOrdersRevision } from './lib/catalogRevision.js';
 import { AGE_BANDS, AUDIENCES, ORDER_STATUSES, RESERVED_SLUGS } from './constants.js';
 import { DEFAULT_SALE_BANNER } from './lib/saleBanner.js';
 import { loadShippingSettings, saveShippingSettings } from './lib/shipping.js';
+import {
+  buildPricingSnapshot,
+  liveProfitOf,
+  loadPricingSettings,
+  pricingSummary,
+  savePricingSettings,
+} from './lib/pricing.js';
+import { calculatePricing, pricingSettingsError, normalizePricingSettings } from './lib/pricingMath.js';
 import { loadHeroSlides, saveHeroSlides } from './lib/heroSlides.js';
 import {
   adminReviewSchema,
@@ -36,6 +44,8 @@ import {
   productSchema,
   saleBannerSchema,
   shippingSettingsSchema,
+  pricingSettingsSchema,
+  pricingCalculateSchema,
   orderStatusSchema,
   supportAdminStatusSchema,
   supportReplySchema,
@@ -244,6 +254,7 @@ function presentAdminProduct(product) {
     tags: doc.tags || [],
     weightGrams: doc.weightGrams || null,
     seo: doc.seo || {},
+    pricing: doc.pricing || null,
     createdAt: doc.createdAt,
     updatedAt: doc.updatedAt,
   };
@@ -537,10 +548,12 @@ admin.get(
       { $group: { _id: '$product', count: { $sum: 1 } } },
     ]);
     const vendorCount = new Map(vendorCounts.map((row) => [String(row._id), row.count]));
+    const { settings: pricingSettings } = await loadPricingSettings();
     res.json({
       items: items.map((item) => ({
         ...presentAdminProduct(item),
         vendorCount: vendorCount.get(String(item._id)) || 0,
+        profit: liveProfitOf(item, pricingSettings),
       })),
       total,
       page,
@@ -683,6 +696,10 @@ admin.post(
     delete body.departmentId;
     delete body.categoryId;
     delete body.subcategoryId;
+    if (body.pricing) {
+      const { settings: pricingSettings } = await loadPricingSettings();
+      body.pricing = buildPricingSnapshot(body.pricing, body, pricingSettings);
+    }
     const exists = await Product.findOne({ slug: body.slug }).select('_id');
     if (exists) throw new HttpError(400, 'A product with this slug already exists.');
     const product = await Product.create(body);
@@ -734,9 +751,16 @@ admin.patch(
       body.newlyAdded = body.isNew;
       delete body.isNew;
     }
+    const pricingInput = body.pricing;
+    delete body.pricing;
     Object.assign(product, body);
     if (body.price != null || body.salePrice !== undefined) {
       applyEffectivePrice(product);
+    }
+    if (pricingInput || ((body.price != null || body.salePrice !== undefined) && product.pricing?.buyingPrice > 0)) {
+      const { settings: pricingSettings } = await loadPricingSettings();
+      const current = product.pricing?.toObject ? product.pricing.toObject() : product.pricing || {};
+      product.pricing = buildPricingSnapshot({ ...current, ...(pricingInput || {}) }, product, pricingSettings);
     }
     await product.save();
     pingRevalidate(['products', 'departments', 'home', `product:${product.slug}`]);
@@ -1649,6 +1673,46 @@ admin.put(
     const shipping = await saveShippingSettings(req.body);
     pingRevalidate(['home', 'products']);
     res.json({ shipping });
+  })
+);
+
+admin.get(
+  '/admin/settings/pricing',
+  requireMallAdmin,
+  asyncHandler(async (_req, res) => {
+    res.json(await loadPricingSettings());
+  })
+);
+
+admin.put(
+  '/admin/settings/pricing',
+  requireMallAdmin,
+  validate(pricingSettingsSchema),
+  asyncHandler(async (req, res) => {
+    res.json(await savePricingSettings(req.body));
+  })
+);
+
+admin.post(
+  '/admin/pricing/calculate',
+  requireMallAdmin,
+  validate(pricingCalculateSchema),
+  asyncHandler(async (req, res) => {
+    const saved = await loadPricingSettings();
+    const settings = req.body.settings
+      ? normalizePricingSettings({ ...saved.settings, ...req.body.settings })
+      : saved.settings;
+    const error = pricingSettingsError(settings);
+    if (error) throw new HttpError(400, error);
+    res.json({ result: calculatePricing(req.body, settings) });
+  })
+);
+
+admin.get(
+  '/admin/pricing/summary',
+  requireMallAdmin,
+  asyncHandler(async (_req, res) => {
+    res.json(await pricingSummary());
   })
 );
 

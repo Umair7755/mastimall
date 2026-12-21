@@ -17,6 +17,7 @@ import { formatPkr } from "@/lib/format";
 import { vibrateTap } from "@/lib/haptics";
 import { productPath } from "@/lib/paths";
 import { cn } from "@/lib/cn";
+import { trackViewContent } from "@/lib/metaPixel";
 
 export function BuyBox({ product }) {
   const [qty, setQty] = useState(1);
@@ -34,6 +35,12 @@ export function BuyBox({ product }) {
   useEffect(() => {
     busyRef.current = busy;
   }, [busy]);
+
+  // Meta Pixel: once per product opened.
+  useEffect(() => {
+    trackViewContent(product);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [product?.id]);
 
   function pulseBuy({ haptic = false } = {}) {
     if (haptic) vibrateTap([22, 40, 22, 40, 28]);

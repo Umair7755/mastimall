@@ -15,6 +15,7 @@ import {
 import { ProductMediaFields } from "@/components/admin/ProductMediaFields";
 import { ProductCreateVendor, vendorPayload, vendorTouched } from "@/components/admin/ProductCreateVendor";
 import { writeVendorDraft } from "@/components/admin/VendorForm";
+import { PricingCalculator, pricingFormFields, pricingPayload } from "@/components/admin/PricingCalculator";
 
 function emptyForm() {
   return {
@@ -41,6 +42,8 @@ function emptyForm() {
     tags: "",
     seoTitle: "",
     seoDescription: "",
+    ...pricingFormFields(null),
+    hadPricing: false,
   };
 }
 
@@ -133,6 +136,8 @@ export function ProductForm({ productId = null }) {
           tags: (product.tags || []).join(", "),
           seoTitle: product.seo?.title || "",
           seoDescription: product.seo?.description || "",
+          ...pricingFormFields(product.pricing),
+          hadPricing: Number(product.pricing?.buyingPrice) > 0,
         });
         setSlugTouched(true);
       })
@@ -234,6 +239,7 @@ export function ProductForm({ productId = null }) {
       videos: (form.videos || []).map((item) => ({ url: item.url, alt: item.alt || form.title })),
       tags: parseTags(form.tags),
       seo: { title: form.seoTitle.trim(), description: form.seoDescription.trim() },
+      pricing: pricingPayload(form, form.hadPricing),
     };
 
     try {
@@ -300,6 +306,7 @@ export function ProductForm({ productId = null }) {
         <AdminField label="Sale price">
           <AdminInput type="number" inputMode="numeric" min="0" value={form.salePrice} onChange={(e) => setField("salePrice", e.target.value)} />
         </AdminField>
+        <PricingCalculator form={form} setField={setField} />
         <AdminField label="Stock">
           <AdminInput type="number" inputMode="numeric" min="0" value={form.stock} onChange={(e) => setField("stock", e.target.value)} />
         </AdminField>

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Eye, EyeOff, Pencil, Plus, Search, Trash2, Users } from "lucide-react";
+import { AlertTriangle, Eye, EyeOff, Pencil, Plus, Search, Trash2, Users } from "lucide-react";
 import {
   AdminButton,
   AdminInput,
@@ -57,6 +57,26 @@ function statusLabel(status) {
   return status;
 }
 
+/** Profit per delivered order at today's costs, when the buying price is known. */
+function ProfitTag({ profit }) {
+  if (!profit) return null;
+  const tone =
+    profit.status === "good"
+      ? "bg-emerald-50 text-emerald-700"
+      : profit.status === "low"
+        ? "bg-amber-50 text-amber-700"
+        : "bg-rose-50 text-rose-700";
+  const amount = profit.profit < 0 ? -Math.round(-profit.profit) : Math.round(profit.profit);
+  return (
+    <span
+      className={`inline-flex items-center rounded-md px-1.5 py-0.5 text-[11px] font-semibold tabular-nums ${tone}`}
+      title={`Target ${formatMoney(profit.profitTarget)} · suggested price ${formatMoney(profit.suggestedPrice)}`}
+    >
+      {amount < 0 ? `Loss ${formatMoney(-amount)}` : `Profit ${formatMoney(amount)}`}
+    </span>
+  );
+}
+
 export default function AdminProductsPage() {
   const [q, setQ] = useState("");
   const [status, setStatus] = useState("");
@@ -66,6 +86,19 @@ export default function AdminProductsPage() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState("");
+  const [pricingSummary, setPricingSummary] = useState(null);
+
+  useEffect(() => {
+    let alive = true;
+    adminFetch("/admin/pricing/summary")
+      .then((result) => {
+        if (alive) setPricingSummary(result);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   async function load({ nextQ = q, nextStatus = status, nextPage = page, nextLimit = limit } = {}) {
     setLoading(true);
@@ -190,7 +223,12 @@ export default function AdminProductsPage() {
     {
       key: "price",
       label: "Price",
-      render: (row) => formatMoney(row.currentPrice ?? row.price),
+      render: (row) => (
+        <div className="grid justify-items-start gap-0.5">
+          <span>{formatMoney(row.currentPrice ?? row.price)}</span>
+          <ProfitTag profit={row.profit} />
+        </div>
+      ),
     },
     {
       key: "rating",
@@ -290,8 +328,11 @@ export default function AdminProductsPage() {
                 <Badge tone={statusTone(row.status)}>{statusLabel(row.status)}</Badge>
               </span>
             </span>
-            <span className="mt-1 block text-base font-semibold tabular-nums text-slate-900">
-              {formatMoney(row.currentPrice ?? row.price)}
+            <span className="mt-1 flex flex-wrap items-center gap-2">
+              <span className="text-base font-semibold tabular-nums text-slate-900">
+                {formatMoney(row.currentPrice ?? row.price)}
+              </span>
+              <ProfitTag profit={row.profit} />
             </span>
             <span className="flex flex-wrap gap-x-3 text-xs text-slate-500">
               <span className={row.stock <= 5 ? "font-semibold text-amber-700" : undefined}>
@@ -352,6 +393,32 @@ export default function AdminProductsPage() {
           </Link>
         }
       />
+
+      {pricingSummary?.belowTarget > 0 ? (
+        <Link
+          href="/admin/pricing"
+          className="mb-4 flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800 hover:bg-amber-100"
+        >
+          <AlertTriangle size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
+          <span>
+            {pricingSummary.settingsChangedBelowTarget > 0 ? (
+              <>
+                <span className="font-semibold">Cost settings changed.</span>{" "}
+                {pricingSummary.belowTarget === 1
+                  ? "1 product is now below its profit target."
+                  : `${pricingSummary.belowTarget} products are now below their profit target.`}
+              </>
+            ) : (
+              <span className="font-semibold">
+                {pricingSummary.belowTarget === 1
+                  ? "1 product is below its profit target."
+                  : `${pricingSummary.belowTarget} products are below their profit target.`}
+              </span>
+            )}
+            {pricingSummary.losing ? ` ${pricingSummary.losing} losing money.` : ""} Look for the amber and red tags.
+          </span>
+        </Link>
+      ) : null}
 
       <Card className="mb-4 overflow-hidden">
         <form onSubmit={search} className="grid grid-cols-1 gap-3 p-3 sm:p-4">
