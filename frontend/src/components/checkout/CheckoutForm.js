@@ -219,7 +219,18 @@ export function CheckoutForm() {
   }, [city]);
   // Play & Earn credits: on by default; only used when the server says this order can take them.
   const [useCredits, setUseCredits] = useState(true);
-  const { quote, loading, error } = useQuote(items, quoteCity || "Other", advancePlan, useCredits);
+  // Returning customers: once a full mobile number is typed, the quote checks for their 10% reward.
+  const phoneValue = watch("phone");
+  const [quotePhone, setQuotePhone] = useState("");
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      const value = normalizePhone(phoneValue || "");
+      setQuotePhone(isPkMobile(value) ? value : "");
+    }, 400);
+    return () => window.clearTimeout(timer);
+  }, [phoneValue]);
+  const { quote, loading, error } = useQuote(items, quoteCity || "Other", advancePlan, useCredits, quotePhone);
+  const loyalty = quote?.loyalty || null;
   const credits = quote?.credits || null;
   const creditAmount = quote?.creditAmount ?? 0;
 
@@ -479,6 +490,7 @@ export function CheckoutForm() {
           </p>
         ) : null}
       </div>
+      <LoyaltyBanner loyalty={loyalty} />
 
       <form
         ref={formRef}
@@ -818,7 +830,7 @@ export function CheckoutForm() {
           </p>
           {discountAmount > 0 ? (
             <p className="mt-1 flex justify-between text-sm text-emerald-700">
-              <span>Advance discount</span>
+              <span>{loyalty?.applied ? `Welcome back (${loyalty.percent}% off)` : "Advance discount"}</span>
               <span>−{formatPkr(discountAmount)}</span>
             </p>
           ) : null}
@@ -902,3 +914,42 @@ export function CheckoutForm() {
     </div>
   );
 }
+
+/** Returning customer: their 10% reward, or why it is kept for later. */
+function LoyaltyBanner({ loyalty }) {
+  if (!loyalty || !(loyalty.amount > 0)) return null;
+  const until = new Date(loyalty.expiresAt).toLocaleDateString("en-PK", { day: "numeric", month: "short", timeZone: "Asia/Karachi" });
+  return (
+    <div
+      className={cn(
+        "mt-3 flex items-start gap-3 rounded-2xl border p-3 sm:p-3.5",
+        loyalty.applied ? "border-emerald-200 bg-gradient-to-r from-emerald-50 to-[#fff8e6]" : "border-line/70 bg-white"
+      )}
+      role="status"
+    >
+      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white text-xl shadow-sm ring-1 ring-emerald-100" aria-hidden="true">
+        🎉
+      </span>
+      <div className="min-w-0">
+        {loyalty.applied ? (
+          <>
+            <p className="font-display text-[15px] font-semibold text-emerald-800">
+              Welcome back! {loyalty.percent}% off: you save {formatPkr(loyalty.amount)}
+            </p>
+            <p className="mt-0.5 text-xs leading-relaxed text-emerald-900/75">
+              Thank you for shopping with us again. Taken off full-price items (up to {formatPkr(loyalty.maxAmount)}), already in your total.
+            </p>
+          </>
+        ) : (
+          <>
+            <p className="font-display text-[15px] font-semibold text-ink">Your {loyalty.percent}% welcome-back reward is saved</p>
+            <p className="mt-0.5 text-xs leading-relaxed text-ink-muted">
+              The advance-payment discount saves you more on this order, so we used that. Your reward stays for your next order (until {until}).
+            </p>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+

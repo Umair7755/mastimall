@@ -18,6 +18,7 @@ import { Providers } from "@/components/providers/Providers";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { loadShell } from "@/lib/data";
 import { siteUrl } from "@/lib/seo";
+import { STORE_ADDRESS_PARTS } from "@/lib/contact";
 import "./globals.css";
 
 const fredoka = Fredoka({ subsets: ["latin"], variable: "--font-fredoka", display: "swap" });
@@ -32,7 +33,7 @@ export const metadata = {
     type: "website",
     siteName: "Masti Mall",
     locale: "en_PK",
-    images: [{ url: "/brand/masti-mall-logo.png", width: 760, height: 296, alt: "Masti Mall" }],
+    images: [{ url: "/brand/masti-mall-share.png", width: 1200, height: 630, alt: "Masti Mall: Many Moods, One Mall" }],
   },
   alternates: { canonical: "/" },
   icons: {
@@ -73,8 +74,9 @@ async function StorefrontChrome({ children }) {
               "@type": "Organization",
               name: "Masti Mall",
               url: site,
-              logo: `${site}/brand/masti-mall-logo.png`,
+              logo: `${site}/brand/favicon.png`,
               slogan: "Toys + décor. Full masti.",
+              address: { "@type": "PostalAddress", ...STORE_ADDRESS_PARTS },
             },
             {
               "@type": "WebSite",

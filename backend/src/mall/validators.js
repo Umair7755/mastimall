@@ -47,6 +47,8 @@ export const quoteSchema = z.object({
   advancePlan: ADVANCE_PLANS.optional().default('none'),
   /** Play & Earn credits: signed-in customers only, capped on the server. */
   useCredits: z.boolean().optional().default(false),
+  /** Checkout phone: finds a returning-customer reward. */
+  phone: z.string().trim().max(20).optional().default(''),
 });
 
 export const gameStartSchema = z.object({

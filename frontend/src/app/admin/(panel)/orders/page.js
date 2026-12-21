@@ -364,13 +364,19 @@ export default function AdminOrdersPage() {
                   {hasAdvance ? (
                     <div className="mt-1 space-y-0.5 text-xs text-slate-600">
                       <p>
-                        Discount −{formatMoney(order.payment?.discountAmount || 0)} ({order.payment?.discountPercent || 0}%)
+                        Discount −{formatMoney(order.payment?.discountAmount || 0)} (
+                        {order.payment?.loyaltyAmount > 0 ? "welcome-back 10%" : `${order.payment?.discountPercent || 0}%`})
                       </p>
                       <p className="font-semibold text-emerald-700">
                         Advance {formatMoney(order.payment?.advanceAmount || 0)}
                       </p>
                       <p>Balance {formatMoney(order.payment?.balanceAmount || 0)}</p>
                     </div>
+                  ) : null}
+                  {!hasAdvance && order.payment?.loyaltyAmount > 0 ? (
+                    <p className="mt-1 text-xs font-semibold text-emerald-700">
+                      Welcome-back 10% −{formatMoney(order.payment.loyaltyAmount)}
+                    </p>
                   ) : null}
                   {order.payment?.creditsUsed > 0 ? (
                     <p className="mt-1 text-xs font-semibold text-amber-700">

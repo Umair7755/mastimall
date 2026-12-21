@@ -66,15 +66,20 @@ function pkr(n) {
 }
 
 /**
- * @param {{ subtotal: number, shippingFee: number, advancePlan?: string, creditAmount?: number }} input
+ * @param {{ subtotal: number, shippingFee: number, advancePlan?: string, creditAmount?: number, loyaltyAmount?: number }} input
  * creditAmount = game credits (Play & Earn) already capped by the caller; they come off the products after the
  * advance discount, and the advance % is then taken from the lower total.
+ * loyaltyAmount = the returning-customer reward (see loyalty.js). It is not added to the advance discount:
+ * the bigger of the two is taken, and loyaltyApplied says whether the reward was the one used.
  */
-export function computeAdvancePricing({ subtotal, shippingFee, advancePlan = "none", creditAmount = 0 }) {
+export function computeAdvancePricing({ subtotal, shippingFee, advancePlan = "none", creditAmount = 0, loyaltyAmount = 0 }) {
   const plan = getAdvancePlan(advancePlan);
   const safeSubtotal = pkr(subtotal);
   const safeShipping = pkr(shippingFee);
-  const discountAmount = pkr((safeSubtotal * plan.discountPercent) / 100);
+  const planDiscount = pkr((safeSubtotal * plan.discountPercent) / 100);
+  const loyalty = Math.min(pkr(loyaltyAmount), safeSubtotal);
+  const loyaltyApplied = loyalty > planDiscount;
+  const discountAmount = loyaltyApplied ? loyalty : planDiscount;
   const credits = Math.min(pkr(creditAmount), Math.max(0, safeSubtotal - discountAmount));
   const afterDiscount = Math.max(0, safeSubtotal - discountAmount - credits);
   const total = afterDiscount + safeShipping;
@@ -91,6 +96,9 @@ export function computeAdvancePricing({ subtotal, shippingFee, advancePlan = "no
     subtotal: safeSubtotal,
     shippingFee: safeShipping,
     discountAmount,
+    planDiscountAmount: planDiscount,
+    loyaltyApplied,
+    loyaltyAmount: loyaltyApplied ? loyalty : 0,
     creditAmount: credits,
     afterDiscount,
     total,
@@ -101,8 +109,8 @@ export function computeAdvancePricing({ subtotal, shippingFee, advancePlan = "no
 }
 
 /** Build all plan quotes for checkout cards. */
-export function listAdvanceQuotes({ subtotal, shippingFee, creditAmount = 0 }) {
+export function listAdvanceQuotes({ subtotal, shippingFee, creditAmount = 0, loyaltyAmount = 0 }) {
   return ADVANCE_PLAN_IDS.map((id) =>
-    computeAdvancePricing({ subtotal, shippingFee, advancePlan: id, creditAmount })
+    computeAdvancePricing({ subtotal, shippingFee, advancePlan: id, creditAmount, loyaltyAmount })
   );
 }

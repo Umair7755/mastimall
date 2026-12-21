@@ -1,4 +1,5 @@
 import { PolicyDocument } from "@/components/policy/PolicyDocument";
+import { STORE_ADDRESS } from "@/lib/contact";
 
 export const metadata = {
   title: "Shipping & Delivery Policy",
@@ -156,6 +157,10 @@ const SECTIONS = [
       {
         type: "p",
         text: "For eligibility, documentation requirements, and resolution options, please refer to our **Return, Refund & Exchange Policy**.",
+      },
+      {
+        type: "p",
+        text: `If a return is approved, the product is sent back to our return address: **${STORE_ADDRESS}**.`,
       },
     ],
   },

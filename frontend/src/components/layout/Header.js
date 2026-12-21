@@ -12,7 +12,7 @@ import {
   LayoutGrid,
   Menu,
   Percent,
-  ShoppingBag,
+  ShoppingCart,
   Sparkles,
   Sofa,
   Star,
@@ -332,12 +332,11 @@ export function Header({ nav = [], departments = [] }) {
             <HeaderAction href="/play" icon={Gamepad2} label="Play & Earn" tone="play" compactOnMobile />
             <HeaderAction href="/wishlist" icon={Heart} label="Wishlist" tone="love" badge={wishBadge} compactOnMobile />
             {/* Icon-only on phones (beside Wishlist), icon + text from tablet up. */}
-            {/* Phones: Account lives in the Menu, so the top row stays calm. */}
-            <HeaderAction href="/account" icon={UserRound} label="Account" compactOnMobile hideOnMobile />
+            <HeaderAction href="/account" icon={UserRound} label="Account" compactOnMobile />
 
             <HeaderAction
               id="cart-target"
-              icon={ShoppingBag}
+              icon={ShoppingCart}
               label="Cart"
               tone="cart"
               onClick={openDrawer}

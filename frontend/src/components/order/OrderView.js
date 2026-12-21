@@ -12,6 +12,31 @@ import { apiFetch } from "@/lib/browser";
 import { formatPkr } from "@/lib/format";
 import { cn } from "@/lib/cn";
 
+/** Shown on a delivered order: the 10% off it earned for the customer's next order. */
+function NextOrderReward({ reward }) {
+  const until = new Date(reward.expiresAt).toLocaleDateString("en-PK", {
+    day: "numeric",
+    month: "long",
+    timeZone: "Asia/Karachi",
+  });
+  return (
+    <div className="relative overflow-hidden rounded-2xl border border-[#f5d48a] bg-gradient-to-br from-[#fff8e6] via-white to-[#ecfdf5] p-4 shadow-soft">
+      <span className="pointer-events-none absolute -right-6 -top-8 h-24 w-24 rounded-full bg-[#fbbf24]/25 blur-2xl" aria-hidden="true" />
+      <p className="relative text-[11px] font-bold uppercase tracking-[0.14em] text-[#b45309]">Thank you for your order</p>
+      <p className="relative mt-1 font-display text-xl font-semibold text-ink">
+        🎁 You get {reward.percent}% off your next order
+      </p>
+      <p className="relative mt-1 text-sm leading-relaxed text-ink-muted">
+        Use the same phone number at checkout and it comes off by itself, up to {formatPkr(reward.maxAmount)} on full-price
+        items. Valid until {until}.
+      </p>
+      <ButtonLink href="/" className="relative mt-3">
+        Shop now
+      </ButtonLink>
+    </div>
+  );
+}
+
 export function OrderView({ orderNumber, order, error, placed }) {
   const searchParams = useSearchParams();
   const [saved, setSaved] = useState(order);
@@ -79,6 +104,7 @@ export function OrderView({ orderNumber, order, error, placed }) {
       {saved ? (
         <div className={cn("grid", placed ? "gap-3" : "gap-4")}>
           <OrderStatusTrack status={saved.status} compact={placed} />
+          {saved.reward ? <NextOrderReward reward={saved.reward} /> : null}
 
           <div className="overflow-hidden rounded-2xl border border-line/70 bg-white shadow-soft">
             <div
@@ -160,7 +186,11 @@ export function OrderView({ orderNumber, order, error, placed }) {
             >
               {saved.payment?.discountAmount > 0 ? (
                 <p className="flex justify-between text-xs text-emerald-700">
-                  <span>Advance discount ({saved.payment.discountPercent || 0}%)</span>
+                  <span>
+                    {saved.payment.loyaltyAmount > 0
+                      ? "Welcome-back discount (10%)"
+                      : `Advance discount (${saved.payment.discountPercent || 0}%)`}
+                  </span>
                   <span>−{formatPkr(saved.payment.discountAmount)}</span>
                 </p>
               ) : null}

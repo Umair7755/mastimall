@@ -11,6 +11,7 @@ import {
   HeartHandshake,
   Info,
   Mail,
+  MapPin,
   MessageCircle,
   Package,
   PackageSearch,
@@ -31,7 +32,7 @@ import { SocialLinks } from "@/components/brand/SocialLinks";
 import { TrustBar } from "@/components/home/TrustBar";
 import { useCheckoutSettings } from "@/hooks/useCheckoutSettings";
 import { AGE_BANDS, AUDIENCES, BUDGETS } from "@/lib/constants";
-import { SUPPORT_EMAIL, SUPPORT_PHONE, SUPPORT_PHONE_DISPLAY } from "@/lib/contact";
+import { STORE_ADDRESS, STORE_MAP_URL, SUPPORT_EMAIL, SUPPORT_PHONE, SUPPORT_PHONE_DISPLAY } from "@/lib/contact";
 import { cn } from "@/lib/cn";
 import { formatPkr } from "@/lib/format";
 import { CONTAINER } from "@/lib/layout";
@@ -170,6 +171,17 @@ export function Footer({ departments = [], whatsapp = "" }) {
                 <a href={SITE_URL} target="_blank" rel="noreferrer" className="inline-flex min-h-9 items-center gap-2 transition hover:text-sun">
                   <Globe aria-hidden="true" size={15} className="text-sun/90" />
                   {SITE_DOMAIN}
+                </a>
+              </li>
+              <li>
+                <a
+                  href={STORE_MAP_URL}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex min-h-9 items-start gap-2 py-1.5 transition hover:text-sun"
+                >
+                  <MapPin aria-hidden="true" size={15} className="mt-0.5 shrink-0 text-sun/90" />
+                  <span>{STORE_ADDRESS}</span>
                 </a>
               </li>
             </ul>

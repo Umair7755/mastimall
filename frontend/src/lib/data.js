@@ -98,7 +98,8 @@ export async function loadShell() {
 /** Order lookup is private and always read live. */
 export async function getOrder(orderNumber, phone) {
   const data = await apiGet(`/orders/${encodeURIComponent(orderNumber)}?phone=${encodeURIComponent(phone)}`);
-  return data?.order || null;
+  // A delivered order also tells the customer about the 10% reward it earned for their next order.
+  return data?.order ? { ...data.order, reward: data.reward || null } : null;
 }
 
 const REVIEWS_PAGE_SIZE = 12;

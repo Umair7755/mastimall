@@ -19,6 +19,7 @@ import { createProductUploadUrl, r2Configured } from './lib/r2.js';
 import { presentReview, refreshProductRating } from './lib/reviews.js';
 import { pingRevalidate } from './lib/revalidate.js';
 import { refundOrderCredits } from './lib/rewards.js';
+import { loyaltyReport, syncLoyaltyForOrder } from './lib/loyalty.js';
 import { bumpOrdersRevision } from './lib/catalogRevision.js';
 import { AGE_BANDS, AUDIENCES, ORDER_STATUSES, RESERVED_SLUGS } from './constants.js';
 import { DEFAULT_SALE_BANNER } from './lib/saleBanner.js';
@@ -167,6 +168,7 @@ function presentAdminOrder(order) {
       discountAmount: doc.payment?.discountAmount || doc.discountAmount || 0,
       creditsUsed: doc.payment?.creditsUsed || 0,
       creditsRefunded: Boolean(doc.payment?.creditsRefunded),
+      loyaltyAmount: doc.payment?.loyaltyAmount || 0,
       advancePercent: doc.payment?.advancePercent || 0,
       advanceAmount: doc.payment?.advanceAmount || 0,
       balanceAmount: doc.payment?.balanceAmount || 0,
@@ -1261,6 +1263,7 @@ admin.patch(
   asyncHandler(async (req, res) => {
     const order = await MallOrder.findById(req.params.id);
     if (!order) throw new HttpError(404, 'Order not found');
+    const previousStatus = order.status;
     if (req.body.status) order.status = req.body.status;
     // Cancelled or returned: the customer gets their game credits back (once).
     if (['cancelled', 'returned'].includes(order.status)) await refundOrderCredits(order);
@@ -1303,10 +1306,24 @@ admin.patch(
       order.payment.receivedAt = new Date();
     }
     await order.save();
+    // Returning-customer reward: delivered earns 10% off the next order; cancel / return gives back the one used.
+    await syncLoyaltyForOrder(order, previousStatus).catch((error) => {
+      console.error('[loyalty] could not update rewards for', order.orderNumber, error.message);
+    });
     bumpOrdersRevision().catch((error) => {
       console.error('Orders revision bump failed', error.message);
     });
     res.json({ order: presentAdminOrder(order) });
+  })
+);
+
+/** Admin → Rewards: returning-customer rewards given, waiting, used, and what they brought in. */
+admin.get(
+  '/admin/loyalty',
+  requireMallAdmin,
+  asyncHandler(async (_req, res) => {
+    res.set('Cache-Control', 'no-store');
+    res.json(await loyaltyReport());
   })
 );
 

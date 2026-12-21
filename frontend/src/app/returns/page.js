@@ -188,7 +188,15 @@ const SECTIONS = [
       { type: "p", text: "The product must be dispatched within **7 days of return approval**." },
       {
         type: "p",
-        text: "**Return Address:** Please use the return address mentioned on your original parcel/package slip. Contact our support team if you need assistance confirming the return details.",
+        text: "**Return Address:** Please send your approved return to our return address below:",
+      },
+      { type: "returnAddress" },
+      {
+        type: "ul",
+        items: [
+          "Write your order number and name clearly on the outer package.",
+          "Keep the courier receipt and share the tracking number with us on WhatsApp or email after sending the parcel.",
+        ],
       },
       {
         type: "note",

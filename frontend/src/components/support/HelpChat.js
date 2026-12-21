@@ -19,6 +19,7 @@ import { apiFetch } from "@/lib/browser";
 import { cn } from "@/lib/cn";
 import { SUPPORT_PHONE_DISPLAY, SUPPORT_WHATSAPP_URL } from "@/lib/contact";
 import { formatPkr } from "@/lib/format";
+import { HelpReviews } from "./HelpReviews";
 
 const STORAGE_KEY = "mastimall-support-thread";
 const POLL_MS = 3000;
@@ -423,7 +424,8 @@ export function HelpChat() {
                 <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-3">
                   {!guide ? (
                     <div className="grid gap-2">
-                      <p className="px-1 text-xs font-semibold uppercase tracking-[0.12em] text-ink-muted">
+                      <HelpReviews onNavigate={() => setOpen(false)} />
+                      <p className="mt-1 px-1 text-xs font-semibold uppercase tracking-[0.12em] text-ink-muted">
                         Pick a path
                       </p>
                       {helpSteps.map((item) => {

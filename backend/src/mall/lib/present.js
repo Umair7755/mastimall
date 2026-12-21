@@ -121,6 +121,7 @@ export function presentOrder(order) {
       discountAmount: doc.payment?.discountAmount || doc.discountAmount || 0,
       creditsUsed: doc.payment?.creditsUsed || 0,
       creditsRefunded: Boolean(doc.payment?.creditsRefunded),
+      loyaltyAmount: doc.payment?.loyaltyAmount || 0,
       advancePercent: doc.payment?.advancePercent || 0,
       advanceAmount: doc.payment?.advanceAmount || 0,
       balanceAmount: doc.payment?.balanceAmount || 0,

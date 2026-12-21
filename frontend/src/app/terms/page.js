@@ -1,4 +1,5 @@
 import { PolicyDocument } from "@/components/policy/PolicyDocument";
+import { STORE_ADDRESS } from "@/lib/contact";
 
 export const metadata = {
   title: "Terms of Service",
@@ -215,6 +216,10 @@ const SECTIONS = [
       {
         type: "p",
         text: "For any eligible return or exchange request, the reporting deadlines, product conditions, exclusions, shipping arrangements, and refund procedures outlined in our **Return, Refund & Exchange Policy** will apply.",
+      },
+      {
+        type: "p",
+        text: `Approved returns must be sent to our return address: **${STORE_ADDRESS}**. Please do not send any product back before our team has approved the return.`,
       },
     ],
   },

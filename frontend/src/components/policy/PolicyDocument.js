@@ -4,11 +4,12 @@ import {
   CheckCircle2,
   ChevronRight,
   Mail,
+  MapPin,
   MessageCircle,
   ShieldCheck,
 } from "lucide-react";
 import { cn } from "@/lib/cn";
-import { SUPPORT_PHONE_DISPLAY, SUPPORT_WHATSAPP_URL } from "@/lib/contact";
+import { STORE_ADDRESS, STORE_MAP_URL, SUPPORT_PHONE_DISPLAY, SUPPORT_WHATSAPP_URL } from "@/lib/contact";
 
 function Block({ block }) {
   if (!block) return null;
@@ -68,6 +69,28 @@ function Block({ block }) {
     );
   }
 
+  if (block.type === "returnAddress") {
+    return (
+      <div className="rounded-2xl border-2 border-dashed border-brand/35 bg-white p-4 sm:p-5">
+        <p className="text-xs font-semibold uppercase tracking-[0.14em] text-brand">Send approved returns to</p>
+        <p className="mt-2 font-display text-lg text-ink">Masti Mall (Returns)</p>
+        <p className="mt-1 text-[15px] leading-relaxed text-ink/80">{STORE_ADDRESS}</p>
+        <p className="mt-1 text-[15px] text-ink/80">
+          Phone / WhatsApp: <span className="whitespace-nowrap">{SUPPORT_PHONE_DISPLAY}</span>
+        </p>
+        <a
+          href={STORE_MAP_URL}
+          target="_blank"
+          rel="noreferrer"
+          className="mt-3 inline-flex items-center gap-2 text-sm font-semibold text-brand"
+        >
+          <MapPin size={15} aria-hidden="true" />
+          Open in Google Maps
+        </a>
+      </div>
+    );
+  }
+
   if (block.type === "contact") {
     return (
       <div className="grid gap-2 rounded-2xl border border-brand/20 bg-brand-soft/70 p-4 sm:grid-cols-2">
@@ -99,6 +122,15 @@ function Block({ block }) {
             {block.website.replace(/^https?:\/\//, "")}
           </a>
         ) : null}
+        <a
+          href={STORE_MAP_URL}
+          target="_blank"
+          rel="noreferrer"
+          className="inline-flex items-start gap-2 text-sm font-semibold text-brand sm:col-span-2"
+        >
+          <MapPin size={15} className="mt-0.5 shrink-0" aria-hidden="true" />
+          {STORE_ADDRESS}
+        </a>
         {block.business ? <p className="text-sm text-ink/70 sm:col-span-2">Business: {block.business}</p> : null}
       </div>
     );

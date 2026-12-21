@@ -24,10 +24,9 @@ import {
   PackageSearch,
   Percent,
   Puzzle,
-  ShoppingBag,
+  ShoppingCart,
   Sofa,
   Sparkles,
-  Star,
   Trees,
   UserRound,
   Users,
@@ -302,13 +301,6 @@ export function ShopSheet({ departments = [] }) {
                     onClick={() => setPanel("wishlist")}
                   />
                   <SidebarButton
-                    label="Reviews"
-                    icon={Star}
-                    href="/reviews"
-                    active={pathname.startsWith("/reviews")}
-                    onClick={close}
-                  />
-                  <SidebarButton
                     label="Track"
                     icon={PackageSearch}
                     active={panel === "track"}
@@ -316,7 +308,7 @@ export function ShopSheet({ departments = [] }) {
                   />
                   <SidebarButton
                     label="Cart"
-                    icon={ShoppingBag}
+                    icon={ShoppingCart}
                     badge={cartBadge}
                     active={panel === "cart"}
                     onClick={() => {

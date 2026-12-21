@@ -43,6 +43,9 @@ const orderSchema = new Schema(
       /** Play & Earn game credits used on this order, and whether they were given back (cancel / return). */
       creditsUsed: { type: Number, default: 0 },
       creditsRefunded: { type: Boolean, default: false },
+      /** Returning-customer reward used on this order (10% off full-price items), in rupees. */
+      loyaltyAmount: { type: Number, default: 0 },
+      loyaltyReward: { type: Schema.Types.ObjectId, ref: 'MallLoyaltyReward', default: null },
       advancePercent: { type: Number, default: 0 },
       advanceAmount: { type: Number, default: 0 },
       balanceAmount: { type: Number, default: 0 },
@@ -78,6 +81,7 @@ const orderSchema = new Schema(
     pricing: {
       subtotal: Number,
       discountAmount: Number,
+      loyaltyAmount: Number,
       creditAmount: Number,
       shippingFee: Number,
       total: Number,

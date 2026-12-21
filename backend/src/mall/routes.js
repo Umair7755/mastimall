@@ -56,6 +56,16 @@ import { MallCart } from './models/MallCart.js';
 import { karachiDayKey, newTrackingId } from './lib/analyticsDay.js';
 import { linkVisitor, logServerEvent, looksLikeBot, saveEvents } from './lib/tracking.js';
 import { verifyGoogleCredential } from './lib/googleAuth.js';
+import {
+  findUsableReward,
+  isOnSale,
+  loyaltyAmountFor,
+  presentLoyalty,
+  releaseReward,
+  reserveReward,
+  rewardEarnedBy,
+} from './lib/loyalty.js';
+import { MallLoyaltyReward } from './models/MallLoyaltyReward.js';
 import { isValidResumeToken, newResumeToken } from './lib/cartResume.js';
 import {
   appendMessage,
@@ -1017,6 +1027,7 @@ mall.post(
       }
       const unitPrice = product.salePrice > 0 && product.salePrice < product.price ? product.salePrice : product.price;
       lines.push({
+        onSale: isOnSale(product),
         productId: String(product._id),
         title: product.title,
         qty: item.qty,
@@ -1046,13 +1057,18 @@ mall.post(
       };
     }
     const creditAmount = credits?.applied || 0;
+    // Returning customer: 10% off full-price items, if this phone has a reward waiting.
+    const quotePhone = normalizePhone(req.body.phone);
+    const reward = isPkMobile(quotePhone) ? await findUsableReward(quotePhone) : null;
+    const loyaltyAmount = loyaltyAmountFor(lines, reward);
     const pricing = computeAdvancePricing({
       subtotal,
       shippingFee: fee,
       advancePlan,
       creditAmount,
+      loyaltyAmount,
     });
-    const plans = listAdvanceQuotes({ subtotal, shippingFee: fee, creditAmount });
+    const plans = listAdvanceQuotes({ subtotal, shippingFee: fee, creditAmount, loyaltyAmount });
     res.json({
       lines,
       subtotal,
@@ -1061,6 +1077,7 @@ mall.post(
       discountAmount: pricing.discountAmount,
       creditAmount: pricing.creditAmount,
       credits,
+      loyalty: presentLoyalty(reward, { amount: loyaltyAmount, applied: pricing.loyaltyApplied }),
       advancePlan: pricing.planId,
       advanceAmount: pricing.advanceAmount,
       balanceAmount: pricing.balanceAmount,
@@ -1117,7 +1134,7 @@ mall.post(
         throw new HttpError(400, `${product.title} only has ${product.stock} left.`);
       }
       const unitPrice = product.salePrice > 0 && product.salePrice < product.price ? product.salePrice : product.price;
-      lines.push({ product, qty: item.qty, unitPrice });
+      lines.push({ product, qty: item.qty, unitPrice, onSale: isOnSale(product) });
     }
 
     const decremented = [];
@@ -1147,11 +1164,13 @@ mall.post(
       const settings = await loadRewardSettings();
       creditAmount = usableCredits({ subtotal, balance: await creditBalance(req.mallUserId), settings });
     }
+    const reward = await findUsableReward(phone);
     const pricing = computeAdvancePricing({
       subtotal,
       shippingFee: fee,
       advancePlan,
       creditAmount,
+      loyaltyAmount: loyaltyAmountFor(lines, reward),
     });
     if (pricing.requiresReceipt && req.body.paymentMethod === 'cod') {
       throw new HttpError(400, 'Choose JazzCash or EasyPaisa to send your advance payment.');
@@ -1161,8 +1180,16 @@ mall.post(
 
     let order;
     let creditSpend = null;
+    let rewardClaimed = false;
     try {
       if (pricing.creditAmount > 0) creditSpend = await spendCredits(req.mallUserId, pricing.creditAmount);
+      // Claim the reward before the order is saved, so one reward cannot pay for two orders placed at once.
+      if (pricing.loyaltyApplied) {
+        rewardClaimed = await reserveReward(reward._id, { _id: null, orderNumber, total: pricing.total }, pricing.loyaltyAmount);
+        if (!rewardClaimed) {
+          throw new HttpError(409, 'Your returning-customer discount was just used on another order. Please check your total and try again.');
+        }
+      }
       const needsReceipt =
         pricing.requiresReceipt ||
         req.body.paymentMethod === 'jazzcash' ||
@@ -1194,6 +1221,8 @@ mall.post(
           discountPercent: pricing.discountPercent,
           discountAmount: pricing.discountAmount,
           creditsUsed: pricing.creditAmount,
+          loyaltyAmount: pricing.loyaltyAmount,
+          loyaltyReward: pricing.loyaltyApplied ? reward._id : null,
           advancePercent: pricing.advancePercent,
           advanceAmount: pricing.advanceAmount,
           balanceAmount: pricing.balanceAmount,
@@ -1204,6 +1233,7 @@ mall.post(
         pricing: {
           subtotal: pricing.subtotal,
           discountAmount: pricing.discountAmount,
+          loyaltyAmount: pricing.loyaltyAmount,
           creditAmount: pricing.creditAmount,
           shippingFee: pricing.shippingFee,
           total: pricing.total,
@@ -1222,7 +1252,11 @@ mall.post(
         lines.map((line) => Product.updateOne({ _id: line.product._id }, { $inc: { stock: line.qty } }))
       );
       await cancelSpend(creditSpend).catch((err) => console.error('[rewards] could not undo credit spend', err));
+      if (rewardClaimed) await releaseReward(reward._id).catch((err) => console.error('[loyalty] could not give the reward back', err));
       throw error;
+    }
+    if (rewardClaimed) {
+      await MallLoyaltyReward.updateOne({ _id: reward._id }, { 'usedOn.order': order._id });
     }
     if (creditSpend) {
       await RewardEntry.updateOne({ _id: creditSpend._id }, { order: order._id, orderNumber: order.orderNumber });
@@ -1265,7 +1299,9 @@ mall.get(
     if (!isPkMobile(phone)) throw new HttpError(400, 'Phone number should look like 03XX-XXXXXXX.');
     const order = await MallOrder.findOne({ orderNumber: req.params.orderNumber, 'customer.phone': phone });
     if (!order) throw new HttpError(404, 'Order not found');
-    res.json({ order: presentOrder(order) });
+    // Delivered: show the 10% reward this order earned for the next one.
+    const reward = order.status === 'delivered' ? await rewardEarnedBy(order._id) : null;
+    res.json({ order: presentOrder(order), reward });
   })
 );
 
