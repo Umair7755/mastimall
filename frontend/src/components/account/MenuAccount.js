@@ -336,7 +336,7 @@ export function MenuAccount({ customer, orders, onCustomer, reload, onNavigate, 
   const active = list.filter((order) => !["delivered", "cancelled", "returned"].includes(order.status)).length;
 
   return (
-    <div className="grid gap-3">
+    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3">
       <div className="overflow-hidden rounded-3xl bg-white shadow-sm ring-1 ring-black/5">
         <div className="bg-gradient-to-br from-[#fff4d6] via-[#fff9ec] to-white px-4 pb-4 pt-5">
           <div className="flex items-center gap-4">
@@ -384,6 +384,28 @@ export function MenuAccount({ customer, orders, onCustomer, reload, onNavigate, 
   );
 }
 
+/** First product photo of an order; a box icon when there is none or it fails to load. */
+function OrderThumb({ src }) {
+  const [failed, setFailed] = useState("");
+  const show = src && failed !== src;
+  return (
+    <span className="relative grid size-14 shrink-0 place-items-center overflow-hidden rounded-xl bg-[#f6f1e7]">
+      <PackageSearch className="size-5 text-ink-muted" aria-hidden="true" />
+      {show ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={src}
+          alt=""
+          loading="lazy"
+          decoding="async"
+          onError={() => setFailed(src)}
+          className="absolute inset-0 h-full w-full bg-white object-cover"
+        />
+      ) : null}
+    </span>
+  );
+}
+
 /** The menu's History panel: the signed-in customer's orders, newest first. */
 export function MenuHistory({ customer, orders, onNavigate }) {
   if (customer === undefined || (customer && !orders)) return <MenuSkeleton />;
@@ -400,7 +422,7 @@ export function MenuHistory({ customer, orders, onNavigate }) {
     );
   }
   return (
-    <div className="grid gap-2.5">
+    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2.5">
       <p className="px-1 text-xs font-semibold uppercase tracking-wide text-ink-muted">
         {list.length} order{list.length === 1 ? "" : "s"}
       </p>
@@ -413,18 +435,11 @@ export function MenuHistory({ customer, orders, onNavigate }) {
             key={order.orderNumber}
             href={orderHref(order, customer)}
             onClick={onNavigate}
-            className="flex items-center gap-3 rounded-2xl bg-white p-3 shadow-sm ring-1 ring-black/5 transition hover:ring-ink/20"
+            className="flex w-full min-w-0 items-center gap-3 overflow-hidden rounded-2xl bg-white p-3 shadow-sm ring-1 ring-black/5 transition hover:ring-ink/20"
           >
-            <span className="grid size-14 shrink-0 place-items-center overflow-hidden rounded-xl bg-[#f6f1e7]">
-              {first?.image ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={first.image} alt="" className="h-full w-full object-cover" />
-              ) : (
-                <PackageSearch className="size-5 text-ink-muted" aria-hidden="true" />
-              )}
-            </span>
+            <OrderThumb src={first?.image} />
             <span className="min-w-0 flex-1">
-              <span className="flex items-center justify-between gap-2">
+              <span className="flex min-w-0 items-center justify-between gap-2">
                 <span className="truncate font-display text-sm font-semibold text-ink">{order.orderNumber}</span>
                 <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold", status.tone)}>{status.label}</span>
               </span>
