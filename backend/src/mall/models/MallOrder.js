@@ -97,7 +97,7 @@ const orderSchema = new Schema(
       enum: ['new', 'confirmed', 'packed', 'shipped', 'delivered', 'cancelled', 'returned'],
       default: 'new',
     },
-    source: { type: String, enum: ['web', 'wishlist-whatsapp'], default: 'web' },
+    source: { type: String, enum: ['web', 'wishlist-whatsapp', 'app'], default: 'web' },
   },
   { timestamps: true }
 );

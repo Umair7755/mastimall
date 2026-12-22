@@ -1,0 +1,62 @@
+{
+  "expo": {
+    "name": "Masti Mall",
+    "slug": "masti-mall",
+    "scheme": "mastimall",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "backgroundColor": "#f7f4ee",
+    "ios": {
+      "bundleIdentifier": "pk.mastimall.app",
+      "supportsTablet": false
+    },
+    "android": {
+      "package": "pk.mastimall.app",
+      "adaptiveIcon": {
+        "backgroundColor": "#ffffff",
+        "foregroundImage": "./assets/android-icon-foreground.png"
+      }
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-status-bar",
+      "expo-font",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 200,
+          "resizeMode": "contain",
+          "backgroundColor": "#f7f4ee"
+        }
+      ],
+      "expo-image",
+      "expo-web-browser",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Masti Mall uses your photos so you can choose a profile picture.",
+          "cameraPermission": false,
+          "microphonePermission": false
+        }
+      ],
+      "expo-asset"
+    ],
+    "experiments": {
+      "typedRoutes": false
+    },
+    "extra": {
+      "apiUrl": "https://www.mastimall.pk/api",
+      "siteUrl": "https://www.mastimall.pk",
+      "googleWebClientId": "945969451622-dovkh3nda0bim67umhfrcm0841hlt2gr.apps.googleusercontent.com",
+      "googleAndroidClientId": "",
+      "googleIosClientId": "",
+      "googleSetupTodo": "TODO: create an Android OAuth client (package pk.mastimall.app + SHA-1 of the signing key) and an iOS OAuth client (bundle id pk.mastimall.app) in Google Cloud Console for project 945969451622, paste their ids above, and add both ids to GOOGLE_APP_CLIENT_IDS on the backend. Until then the Google button shows a friendly message."
+    }
+  }
+}

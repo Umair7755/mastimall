@@ -319,6 +319,7 @@ export default function AdminOrdersPage() {
                     <p className="text-base font-semibold text-slate-900">{order.orderNumber}</p>
                     <Badge tone={tone(order.status)}>{statusLabel(order.status)}</Badge>
                     <Badge tone={advanceTone(plan)}>{advanceLabel(plan)}</Badge>
+                    {order.source === "app" ? <Badge tone="indigo">📱 App</Badge> : null}
                     {hasAdvance && order.payment?.advanceStatus ? (
                       <Badge tone={order.payment.advanceStatus === "verified" ? "green" : order.payment.advanceStatus === "rejected" ? "rose" : "amber"}>
                         {advanceStatusLabel(order.payment.advanceStatus)}

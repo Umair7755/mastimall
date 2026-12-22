@@ -87,7 +87,7 @@ export const orderSchema = z.object({
   paymentReceipt: z.string().max(4_000_000).optional().default(''),
   advancePlan: ADVANCE_PLANS.optional().default('none'),
   useCredits: z.boolean().optional().default(false),
-  source: z.enum(['web', 'wishlist-whatsapp']).default('web'),
+  source: z.enum(['web', 'wishlist-whatsapp', 'app']).default('web'),
 }).superRefine((data, ctx) => {
   const advance = data.advancePlan && data.advancePlan !== 'none';
   if (advance && data.paymentMethod === 'cod') {

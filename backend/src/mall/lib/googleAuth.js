@@ -8,12 +8,24 @@ export function googleClientId() {
 }
 
 /**
+ * Every client id a Google ID token may be made for: the website's, plus the mobile app's
+ * Android / iOS client ids (GOOGLE_APP_CLIENT_IDS, comma separated). All are public ids.
+ */
+export function googleAudiences() {
+  const extra = String(process.env.GOOGLE_APP_CLIENT_IDS || '')
+    .split(',')
+    .map((id) => id.trim())
+    .filter(Boolean);
+  return new Set([googleClientId(), ...extra].filter(Boolean));
+}
+
+/**
  * Check a Google sign-in credential (an ID token from One Tap or the Google button) with Google itself,
  * and make sure it was made for this store. Returns the verified name, email, photo and Google id.
  */
 export async function verifyGoogleCredential(credential) {
-  const clientId = googleClientId();
-  if (!clientId) throw new HttpError(503, 'Google sign-in is not set up yet.', 'GOOGLE_OFF');
+  const audiences = googleAudiences();
+  if (!googleClientId()) throw new HttpError(503, 'Google sign-in is not set up yet.', 'GOOGLE_OFF');
   if (!credential || credential.length > 4096) throw new HttpError(400, 'Google sign-in failed. Please try again.');
   let info;
   try {
@@ -27,7 +39,7 @@ export async function verifyGoogleCredential(credential) {
   }
   const fresh = Number(info.exp) * 1000 > Date.now();
   const verified = info.email_verified === true || info.email_verified === 'true';
-  if (info.aud !== clientId || !ISSUERS.has(info.iss) || !fresh || !verified || !info.email || !info.sub) {
+  if (!audiences.has(info.aud) || !ISSUERS.has(info.iss) || !fresh || !verified || !info.email || !info.sub) {
     throw new HttpError(401, 'Google sign-in failed. Please try again.', 'GOOGLE_BAD');
   }
   return {

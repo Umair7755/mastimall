@@ -53,6 +53,8 @@ import { SupportThread } from './models/SupportThread.js';
 import { SupportMessage } from './models/SupportMessage.js';
 import { MallVisit } from './models/MallVisit.js';
 import { MallCart } from './models/MallCart.js';
+import { GameRun } from './models/GameRun.js';
+import { MallEvent } from './models/MallEvent.js';
 import { karachiDayKey, newTrackingId } from './lib/analyticsDay.js';
 import { linkVisitor, logServerEvent, looksLikeBot, saveEvents } from './lib/tracking.js';
 import { verifyGoogleCredential } from './lib/googleAuth.js';
@@ -1270,9 +1272,12 @@ mall.post(
     });
 
     // Guest checkout counts as sign-up: their details are saved for the next order.
+    // The app keeps no cookies, so a new account's sign-in also comes back as a token for it.
+    let appSession = null;
     if (!req.mallUserId) {
       try {
-        await attachGuestOrderToAccount(res, order, { name: req.body.customer.name, phone, email });
+        const created = await attachGuestOrderToAccount(res, order, { name: req.body.customer.name, phone, email });
+        if (created && req.body.source === 'app') appSession = created;
       } catch (error) {
         console.error('[masti-mall] could not attach order to an account', error);
       }
@@ -1285,7 +1290,11 @@ mall.post(
       await linkVisitor(visitorId, owner);
     }
 
-    res.status(201).json({ orderNumber: order.orderNumber, order: presentOrder(order) });
+    res.status(201).json({
+      orderNumber: order.orderNumber,
+      order: presentOrder(order),
+      ...(appSession ? { token: appSession.token, customer: publicCustomer(appSession.customer) } : {}),
+    });
   })
 );
 
@@ -1324,6 +1333,16 @@ function publicCustomer(customer) {
 }
 
 /**
+ * Sign this device in. The website keeps the session in an httpOnly cookie; the mobile app keeps
+ * no cookies, so when it asks (header X-Mall-Client: app) the token also comes back in the JSON body.
+ */
+function startSession(req, res, customer) {
+  const token = signMallToken(customer);
+  setMallCookie(res, token);
+  return String(req.get('x-mall-client') || '').toLowerCase() === 'app' ? { token } : {};
+}
+
+/**
  * After a guest order:
  * - new phone → create a password-less account, link the order, and sign this device in,
  *   so the next checkout fills itself. The shopper can set a password from Account.
@@ -1345,7 +1364,9 @@ async function attachGuestOrderToAccount(res, order, { name, phone, email }) {
     source: 'order',
   });
   await MallOrder.updateOne({ _id: order._id }, { $set: { user: customer._id } });
-  setMallCookie(res, signMallToken(customer));
+  const token = signMallToken(customer);
+  setMallCookie(res, token);
+  return { token, customer };
 }
 
 mall.post(
@@ -1393,10 +1414,9 @@ mall.post(
         role: 'customer',
       });
     }
-    const token = signMallToken(customer);
-    setMallCookie(res, token);
+    const session = startSession(req, res, customer);
     await noteSignIn(req, customer, 'Created account');
-    res.status(201).json({ customer: publicCustomer(customer) });
+    res.status(201).json({ customer: publicCustomer(customer), ...session });
   })
 );
 
@@ -1446,9 +1466,9 @@ mall.post(
       guestId: String(req.cookies?.[GUEST_CART_COOKIE] || '').trim() || undefined,
       visitorId: String(req.cookies?.[VISITOR_COOKIE] || '').trim() || undefined,
     });
-    setMallCookie(res, signMallToken(customer));
+    const session = startSession(req, res, customer);
     await noteSignIn(req, customer, 'Signed in');
-    res.json({ customer: publicCustomer(customer) });
+    res.json({ customer: publicCustomer(customer), ...session });
   })
 );
 
@@ -1491,9 +1511,9 @@ mall.post(
       if (profile.picture && !String(customer.avatar || '').startsWith('data:')) customer.avatar = profile.picture;
       await customer.save();
     }
-    setMallCookie(res, signMallToken(customer));
+    const session = startSession(req, res, customer);
     await noteSignIn(req, customer, created ? 'Joined with Google' : 'Signed in with Google');
-    res.status(created ? 201 : 200).json({ customer: publicCustomer(customer), created });
+    res.status(created ? 201 : 200).json({ customer: publicCustomer(customer), created, ...session });
   })
 );
 
@@ -1501,6 +1521,35 @@ mall.post('/auth/logout', (_req, res) => {
   clearMallCookie(res);
   res.json({ ok: true });
 });
+
+/**
+ * Delete my account (the app stores require this). Orders stay for the shop's records and
+ * delivery, but are no longer linked to an account; the saved cart, game credits and
+ * personal details go. Admin accounts can't be deleted.
+ */
+mall.delete(
+  '/auth/me',
+  requireMallAuth,
+  writeLimit,
+  asyncHandler(async (req, res) => {
+    const customer = await MallCustomer.findById(req.mallUserId);
+    if (!customer) throw new HttpError(401, 'Not authenticated');
+    if (customer.role === 'admin') throw new HttpError(403, 'The admin account cannot be deleted.', 'ADMIN_DELETE');
+    const id = customer._id;
+    await Promise.all([
+      MallOrder.updateMany({ user: id }, { $set: { user: null } }),
+      MallCart.deleteMany({ user: id }),
+      RewardEntry.deleteMany({ customer: id }),
+      GameRun.deleteMany({ customer: id }),
+      MallLoyaltyReward.updateMany({ user: id }, { $set: { user: null } }),
+      MallEvent.updateMany({ userId: id }, { $set: { userId: null } }),
+      MallVisit.updateMany({ userId: id }, { $set: { userId: null } }),
+    ]);
+    await MallCustomer.deleteOne({ _id: id, role: { $ne: 'admin' } });
+    clearMallCookie(res);
+    res.json({ ok: true });
+  })
+);
 
 mall.get(
   '/auth/me',
