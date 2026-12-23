@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "
 import Link from "next/link";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import {
+  ArrowBigUp,
   ArrowLeft,
   Check,
   ChevronLeft,
@@ -23,14 +24,14 @@ import { GAMES } from "@/components/games/rules";
 import { saveCleared } from "@/components/games/rules";
 import { readMuted, setMuted, sfx } from "@/components/games/sound";
 import { notifyProgress, useGameProgress, useRewards } from "@/components/games/useRewards";
-import { createTankGame } from "@/components/games/tankGame";
+import { createRunGame } from "@/components/games/runGame";
 import { createPlaneGame } from "@/components/games/planeGame";
 import { GameArt } from "@/components/games/GameArt";
 import { apiFetch } from "@/lib/browser";
 import { formatPkr } from "@/lib/format";
 import { cn } from "@/lib/cn";
 
-const CREATORS = { tank: createTankGame, plane: createPlaneGame };
+const CREATORS = { run: createRunGame, plane: createPlaneGame };
 const MUTE_EVENT = "mastimall:game-muted";
 
 function subscribeMuted(callback) {
@@ -230,6 +231,7 @@ export function GameScreen({ slug }) {
     const input = engineRef.current?.input;
     if (!input) return;
     if (direction === "left") input.setLeft(value);
+    else if (direction === "jump") input.setJump?.(value);
     else input.setRight(value);
   }
 
@@ -312,31 +314,34 @@ export function GameScreen({ slug }) {
             </div>
           </div>
 
-          {/* Touch screens: big on-screen arrows. Computers: keyboard (hint below). */}
+          {/* Touch screens: big on-screen buttons. Computers: keyboard (hint below). */}
           {phase === "playing" || phase === "countdown" ? (
-            <div className="pointer-events-none absolute inset-x-0 bottom-3 z-10 hidden justify-between px-3 [@media(pointer:coarse)]:flex">
-              {[
-                ["left", ChevronLeft, "Move left"],
-                ["right", ChevronRight, "Move right"],
-              ].map(([direction, Icon, label]) => (
-                <button
-                  key={direction}
-                  type="button"
-                  aria-label={label}
-                  className="pointer-events-auto grid h-14 w-14 touch-none select-none place-items-center rounded-2xl border-2 border-white/60 bg-black/20 text-white shadow-lg backdrop-blur active:scale-95 active:bg-white/45"
-                  onPointerDown={(event) => {
-                    event.preventDefault();
-                    event.currentTarget.setPointerCapture?.(event.pointerId);
-                    hold(direction, true);
-                  }}
-                  onPointerUp={() => hold(direction, false)}
-                  onLostPointerCapture={() => hold(direction, false)}
-                  onPointerCancel={() => hold(direction, false)}
-                  onContextMenu={(event) => event.preventDefault()}
-                >
-                  <Icon size={30} strokeWidth={3} aria-hidden="true" />
-                </button>
-              ))}
+            <div className="pointer-events-none absolute inset-x-0 bottom-3 z-10 hidden items-end justify-between px-3 [@media(pointer:coarse)]:flex">
+              {slug === "run" ? (
+                <>
+                  <div className="flex gap-2">
+                    <HoldPad direction="left" label="Run left" onHold={hold}>
+                      <ChevronLeft size={30} strokeWidth={3} aria-hidden="true" />
+                    </HoldPad>
+                    <HoldPad direction="right" label="Run right" onHold={hold}>
+                      <ChevronRight size={30} strokeWidth={3} aria-hidden="true" />
+                    </HoldPad>
+                  </div>
+                  <HoldPad direction="jump" label="Jump" onHold={hold} wide>
+                    <ArrowBigUp size={26} strokeWidth={2.5} aria-hidden="true" className="fill-white/30" />
+                    <span className="font-display text-sm font-bold">Jump</span>
+                  </HoldPad>
+                </>
+              ) : (
+                <>
+                  <HoldPad direction="left" label="Move left" onHold={hold}>
+                    <ChevronLeft size={30} strokeWidth={3} aria-hidden="true" />
+                  </HoldPad>
+                  <HoldPad direction="right" label="Move right" onHold={hold}>
+                    <ChevronRight size={30} strokeWidth={3} aria-hidden="true" />
+                  </HoldPad>
+                </>
+              )}
             </div>
           ) : null}
 
@@ -352,7 +357,7 @@ export function GameScreen({ slug }) {
                   </>
                 ) : (
                   <>
-                    move · <Kbd>Space</Kbd> fire · <Kbd>Esc</Kbd> pause
+                    run · <Kbd>Space</Kbd> jump · <Kbd>Esc</Kbd> pause
                   </>
                 )}
               </p>
@@ -393,7 +398,7 @@ export function GameScreen({ slug }) {
                     {count}
                   </p>
                   <p className="mt-2 rounded-full bg-black/30 px-4 py-1.5 font-display text-sm font-semibold text-white backdrop-blur">
-                    {stageName} · hit {target} in {game.seconds(run?.stage ?? stage)}s
+                    {stageName} · {game.goal(target)} in {game.seconds(run?.stage ?? stage)}s
                   </p>
                 </div>
               </motion.div>
@@ -622,6 +627,31 @@ function BigButton({ tone, children, className, ...props }) {
   );
 }
 
+/** A big touch button that stays pressed while a finger is on it (fingers can press several at once). */
+function HoldPad({ direction, label, onHold, wide = false, children }) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      className={cn(
+        "pointer-events-auto grid h-14 touch-none select-none place-items-center rounded-2xl border-2 border-white/60 bg-black/20 text-white shadow-lg backdrop-blur active:scale-95 active:bg-white/45",
+        wide ? "w-24 grid-flow-col gap-1 px-2" : "w-14",
+      )}
+      onPointerDown={(event) => {
+        event.preventDefault();
+        event.currentTarget.setPointerCapture?.(event.pointerId);
+        onHold(direction, true);
+      }}
+      onPointerUp={() => onHold(direction, false)}
+      onLostPointerCapture={() => onHold(direction, false)}
+      onPointerCancel={() => onHold(direction, false)}
+      onContextMenu={(event) => event.preventDefault()}
+    >
+      {children}
+    </button>
+  );
+}
+
 function StageMenu({ game, stage, cleared, paidToday, signedIn, offline, loading, leftToday, leftMonth, settings, onPick, onPlay }) {
   return (
     <Panel className="p-4 sm:p-5">
@@ -668,7 +698,7 @@ function StageMenu({ game, stage, cleared, paidToday, signedIn, offline, loading
         <b>{game.stageNames[stage - 1]}</b>
         <span className="text-ink-muted">
           {" "}
-          · hit {game.target(stage)} in {game.seconds(stage)}s to win
+          · {game.goal(game.target(stage))} in {game.seconds(stage)}s to win
         </span>
       </p>
 

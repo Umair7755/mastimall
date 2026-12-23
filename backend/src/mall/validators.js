@@ -52,7 +52,7 @@ export const quoteSchema = z.object({
 });
 
 export const gameStartSchema = z.object({
-  game: z.enum(['tank', 'plane']),
+  game: z.enum(['run', 'plane']),
   stage: z.number().int().min(1).max(5),
 });
 

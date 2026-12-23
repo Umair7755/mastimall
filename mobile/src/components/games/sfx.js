@@ -9,6 +9,7 @@ import { Platform } from "react-native";
 const FILES = {
   shoot: require("../../../assets/sfx/shoot.wav"),
   cannon: require("../../../assets/sfx/cannon.wav"),
+  jump: require("../../../assets/sfx/jump.wav"),
   pop: require("../../../assets/sfx/pop.wav"),
   boom: require("../../../assets/sfx/boom.wav"),
   hurt: require("../../../assets/sfx/hurt.wav"),
@@ -19,7 +20,7 @@ const FILES = {
   lose: require("../../../assets/sfx/lose.wav"),
 };
 /** Sounds that repeat quickly get a few players, so a new one does not cut the last one off. */
-const COPIES = { shoot: 3, cannon: 3, pop: 4 };
+const COPIES = { shoot: 3, cannon: 3, pop: 4, coin: 3, jump: 2 };
 
 let soundOn = true;
 let buzzOn = true;
@@ -80,6 +81,7 @@ function buzz(fn) {
 export const appSfx = {
   shoot: () => play("shoot"),
   cannon: () => play("cannon"),
+  jump: () => play("jump"),
   pop() {
     play("pop");
     const now = Date.now();

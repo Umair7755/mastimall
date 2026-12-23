@@ -29,11 +29,11 @@ export const DEFAULT_REWARDS = {
  * Stages per game. `target` = hits needed to clear the stage; `minSeconds` = the fastest a real player can
  * clear it. The storefront games use the same numbers (frontend/src/components/games/rules.js).
  */
-/** Hits to clear each stage: MUST match the games' core/levels.js (website and app). */
-const TARGETS = { tank: [20, 26, 32, 38, 45], plane: [24, 30, 36, 42, 50] };
+/** Hits (coins in Masti Run) to clear each stage: MUST match the games' core/levels.js (website and app). */
+const TARGETS = { run: [26, 32, 34, 40, 42], plane: [24, 30, 36, 42, 50] };
 
 export const GAME_RULES = {
-  tank: { stages: 5, target: (stage) => TARGETS.tank[stage - 1], minSeconds: (stage) => 10 + stage },
+  run: { stages: 5, target: (stage) => TARGETS.run[stage - 1], minSeconds: (stage) => 10 + stage },
   plane: { stages: 5, target: (stage) => TARGETS.plane[stage - 1], minSeconds: (stage) => 10 + stage },
 };
 

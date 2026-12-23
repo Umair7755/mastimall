@@ -40,7 +40,7 @@ export function hit(a, b) {
 }
 
 /** No-op sounds; each platform passes its own (web audio on the site, haptics in the app). */
-export const SILENT = { cannon() {}, shoot() {}, pop() {}, hurt() {}, boom() {}, star() {}, win() {}, lose() {}, coin() {}, tick() {} };
+export const SILENT = { cannon() {}, shoot() {}, jump() {}, pop() {}, hurt() {}, boom() {}, star() {}, win() {}, lose() {}, coin() {}, tick() {} };
 
 /** Confetti / smoke / sparks. */
 export function createParticles() {

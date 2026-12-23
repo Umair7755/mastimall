@@ -84,7 +84,7 @@ function snapshot() {
   }
 }
 
-/** { tank: highestStageCleared, plane: ... } */
+/** { run: highestStageCleared, plane: ... } */
 export function useGameProgress() {
   const raw = useSyncExternalStore(subscribe, snapshot, () => "{}");
   try {

@@ -5,6 +5,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   ArrowCounterClockwise,
+  ArrowFatUp,
   CaretLeft,
   CaretRight,
   Heart,
@@ -26,7 +27,7 @@ import { api } from "../../lib/api";
 import { formatPkr } from "../../lib/format";
 import { GAMES } from "../../components/games/rules";
 import { GameBoard } from "../../components/games/GameBoard";
-import { createTankCore } from "../../components/games/core/tank";
+import { createRunCore } from "../../components/games/core/run";
 import { createPlaneCore } from "../../components/games/core/plane";
 import {
   appSfx,
@@ -39,7 +40,7 @@ import { Coin } from "../../components/games/Coin";
 import { StackHeader, goBack } from "../../components/StackHeader";
 import { EmptyState, Tap } from "../../components/ui";
 
-const CORES = { tank: createTankCore, plane: createPlaneCore };
+const CORES = { run: createRunCore, plane: createPlaneCore };
 const BOARD_RATIO = 450 / 700;
 
 /**
@@ -390,20 +391,30 @@ function Game({ game }) {
               </View>
             </View>
 
-            {/* Tank: hold to move (another finger can aim at the same time) */}
-            {slug === "tank" && inRound && core ? (
+            {/* Masti Run: hold ◀ ▶ to run and press Jump with another finger (or tap the board) */}
+            {slug === "run" && inRound && core ? (
               <View style={styles.controls} pointerEvents="box-none">
+                <View style={styles.pad} pointerEvents="box-none">
+                  <HoldButton
+                    label="Run left"
+                    onHold={(value) => core.input.setLeft(value)}
+                  >
+                    <CaretLeft size={30} color="#ffffff" weight="bold" />
+                  </HoldButton>
+                  <HoldButton
+                    label="Run right"
+                    onHold={(value) => core.input.setRight(value)}
+                  >
+                    <CaretRight size={30} color="#ffffff" weight="bold" />
+                  </HoldButton>
+                </View>
                 <HoldButton
-                  label="Move left"
-                  onHold={(value) => core.input.setLeft(value)}
+                  label="Jump"
+                  wide
+                  onHold={(value) => core.input.setJump(value)}
                 >
-                  <CaretLeft size={30} color="#ffffff" weight="bold" />
-                </HoldButton>
-                <HoldButton
-                  label="Move right"
-                  onHold={(value) => core.input.setRight(value)}
-                >
-                  <CaretRight size={30} color="#ffffff" weight="bold" />
+                  <ArrowFatUp size={24} color="#ffffff" weight="fill" />
+                  <Text style={styles.jumpText}>Jump</Text>
                 </HoldButton>
               </View>
             ) : null}
@@ -413,7 +424,8 @@ function Game({ game }) {
                 <Text style={styles.countBig}>{count}</Text>
                 <View style={styles.countNote}>
                   <Text style={styles.countNoteText}>
-                    {stageName} · hit {target} in {game.seconds(shownStage)}s
+                    {stageName} · {game.goal(target)} in{" "}
+                    {game.seconds(shownStage)}s
                   </Text>
                 </View>
               </View>
@@ -535,7 +547,7 @@ function HudButton({ label, onPress, children }) {
 }
 
 /** Press-and-hold arrow: raw touch events so it works while another finger is on the board. */
-function HoldButton({ label, onHold, children }) {
+function HoldButton({ label, onHold, wide = false, children }) {
   const [down, setDown] = useState(false);
   const set = (value) => {
     setDown(value);
@@ -548,7 +560,11 @@ function HoldButton({ label, onHold, children }) {
       onTouchStart={() => set(true)}
       onTouchEnd={() => set(false)}
       onTouchCancel={() => set(false)}
-      style={[styles.hold, down ? styles.holdDown : null]}
+      style={[
+        styles.hold,
+        wide ? styles.holdWide : null,
+        down ? styles.holdDown : null,
+      ]}
     >
       {children}
     </View>
@@ -685,7 +701,7 @@ function StageMenu({
       <View style={styles.goalRow}>
         <View style={[styles.goalChip, { backgroundColor: game.tone.soft }]}>
           <Text style={[styles.goalText, { color: game.tone.ink }]}>
-            🎯 Hit {game.target(stage)}
+            🎯 {game.goalShort(game.target(stage))}
           </Text>
         </View>
         <View style={[styles.goalChip, { backgroundColor: "#ffe4e6" }]}>
@@ -941,6 +957,20 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderColor: "rgba(255,255,255,0.6)",
     backgroundColor: "rgba(0,0,0,0.22)",
+  },
+  holdWide: {
+    width: 104,
+    flexDirection: "row",
+    gap: 4,
+  },
+  pad: {
+    flexDirection: "row",
+    gap: 10,
+  },
+  jumpText: {
+    fontFamily: "Fredoka_700Bold",
+    fontSize: 16,
+    color: "#ffffff",
   },
   holdDown: {
     backgroundColor: "rgba(255,255,255,0.45)",

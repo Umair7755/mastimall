@@ -9,6 +9,9 @@ import { useGameProgress, useRewards } from "@/components/games/useRewards";
 import { formatPkr } from "@/lib/format";
 import { cn } from "@/lib/cn";
 
+/** History rows keep their game name, including Tank Blast (retired). */
+const GAME_NAMES = { run: "Masti Run", plane: "Sky Patrol", tank: "Tank Blast" };
+
 const HERO_STARS = [
   [6, 18, 2],
   [14, 62, 1.5],
@@ -128,7 +131,7 @@ export function PlayHub() {
         <h2 className="mt-10 font-display text-2xl font-bold text-ink sm:text-3xl">How it works</h2>
         <ol className="mt-3 grid gap-3 sm:grid-cols-3">
           {[
-            [Gamepad2, "Play a stage", "Pick Tank Blast or Sky Patrol and hit the target before your 3 hearts run out.", "bg-indigo-100 text-indigo-700"],
+            [Gamepad2, "Play a stage", "Pick Masti Run or Sky Patrol and reach the target before the clock or your 3 hearts run out.", "bg-indigo-100 text-indigo-700"],
             [Coins, `Win ${formatPkr(settings.perStage)}`, `Each stage pays once a day: up to ${formatPkr(settings.dailyCap)} a day and ${formatPkr(settings.monthlyCap)} a month. Sign in so we can save your coins.`, "bg-amber-100 text-amber-700"],
             [ShoppingBag, "Save on toys", `At checkout, credits pay up to ${settings.maxPercent}% of an order of ${formatPkr(settings.minOrder)} or more.`, "bg-emerald-100 text-emerald-700"],
           ].map(([Icon, title, text, tone], i) => (
@@ -334,7 +337,7 @@ function GameCard({ game, cleared, paid, reduce }) {
 
 function History({ rows }) {
   const label = (row) => {
-    if (row.kind === "earn") return `Won · ${row.game === "tank" ? "Tank Blast" : "Sky Patrol"} stage ${row.stage}`;
+    if (row.kind === "earn") return `Won · ${GAME_NAMES[row.game] || "a game"} stage ${row.stage}`;
     if (row.kind === "spend") return `Used on order ${row.orderNumber || ""}`.trim();
     return `Returned from order ${row.orderNumber || ""}`.trim();
   };

@@ -27,6 +27,10 @@ const nextConfig = {
     contentDispositionType: "attachment",
     contentSecurityPolicy: "default-src 'self'; script-src 'none'; sandbox;",
   },
+  // Tank Blast was replaced by Masti Run: old links and search results land on the new game.
+  async redirects() {
+    return [{ source: "/play/tank", destination: "/play/run", permanent: true }];
+  },
   async rewrites() {
     const api = process.env.API_URL || "http://127.0.0.1:4000/api";
     return [{ source: "/api/:path*", destination: `${api}/:path*` }];

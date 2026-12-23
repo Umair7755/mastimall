@@ -1,48 +1,70 @@
 /** Small hand-drawn SVG pictures for each game (cards, menus). Decorative only. */
 export function GameArt({ slug, className }) {
-  return slug === "tank" ? <TankArt className={className} /> : <JetArt className={className} />;
+  return slug === "run" ? <RunArt className={className} /> : <JetArt className={className} />;
 }
 
-function TankArt({ className }) {
+function RunArt({ className }) {
   return (
     <svg viewBox="0 0 120 120" className={className} aria-hidden="true">
-      <circle cx="60" cy="60" r="56" fill="#ecfeff" />
-      <circle cx="60" cy="60" r="56" fill="url(#tank-sky)" />
       <defs>
-        <linearGradient id="tank-sky" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#7dd3fc" />
-          <stop offset="1" stopColor="#e0f2fe" />
+        <linearGradient id="run-sky" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#fda4af" />
+          <stop offset="1" stopColor="#fef3c7" />
         </linearGradient>
-        <clipPath id="tank-clip">
+        <clipPath id="run-clip">
           <circle cx="60" cy="60" r="56" />
         </clipPath>
       </defs>
-      <g clipPath="url(#tank-clip)">
-        <path d="M0 86 Q30 70 60 82 T120 78 V120 H0Z" fill="#4ade80" />
-        <rect x="0" y="96" width="120" height="30" fill="#16a34a" />
-        {/* balloons */}
-        <g>
-          <path d="M28 46 q2 10 -1 18" stroke="#64748b" strokeWidth="1" fill="none" />
-          <ellipse cx="28" cy="36" rx="9" ry="11" fill="#fb7185" />
-          <ellipse cx="25" cy="32" rx="2.5" ry="4" fill="#fff" opacity=".6" />
-          <path d="M92 34 q-2 8 1 14" stroke="#64748b" strokeWidth="1" fill="none" />
-          <ellipse cx="92" cy="26" rx="8" ry="10" fill="#fbbf24" />
-          <ellipse cx="89" cy="22" rx="2.2" ry="3.4" fill="#fff" opacity=".6" />
+      <circle cx="60" cy="60" r="56" fill="url(#run-sky)" />
+      <g clipPath="url(#run-clip)">
+        <path d="M8 44 a8 8 0 0 1 14 -4 a10 10 0 0 1 18 3 a7 7 0 0 1 3 9 H8Z" fill="#fff" opacity=".75" />
+        {/* toy blocks */}
+        <rect x="70" y="52" width="18" height="18" rx="4" fill="#60a5fa" />
+        <rect x="73" y="55" width="12" height="12" rx="2.5" fill="none" stroke="#fff" strokeOpacity=".6" strokeWidth="1.6" />
+        <rect x="88" y="52" width="18" height="18" rx="4" fill="#ef4444" />
+        <rect x="95" y="52" width="4" height="18" fill="#fde047" />
+        <rect x="88" y="59" width="18" height="4" fill="#fde047" />
+        {/* coins */}
+        {[
+          [79, 42],
+          [97, 42],
+          [40, 30],
+        ].map(([x, y]) => (
+          <g key={x}>
+            <circle cx={x} cy={y} r="5.5" fill="#f59e0b" />
+            <circle cx={x} cy={y} r="4" fill="#fbbf24" />
+          </g>
+        ))}
+        {/* ground */}
+        <rect x="0" y="92" width="120" height="30" fill="#b45309" />
+        <rect x="0" y="88" width="120" height="7" fill="#22c55e" />
+        <rect x="0" y="93" width="120" height="2" fill="#16a34a" />
+        {/* toy car */}
+        <g transform="translate(96 88)">
+          <rect x="-9" y="-12" width="18" height="8" rx="3.5" fill="#ef4444" />
+          <rect x="-5" y="-17" width="10" height="6" rx="2.5" fill="#fecaca" />
+          <circle cx="-5" cy="-3" r="3" fill="#1f2937" />
+          <circle cx="5" cy="-3" r="3" fill="#1f2937" />
         </g>
-        {/* shell + spark */}
-        <circle cx="74" cy="44" r="4" fill="#fbbf24" stroke="#b45309" strokeWidth="1.5" />
-        <circle cx="69" cy="51" r="2.4" fill="#fde68a" opacity=".7" />
-        {/* tank */}
-        <g>
-          <rect x="56" y="60" width="26" height="7" rx="3.5" fill="#312e81" transform="rotate(-38 58 66)" />
-          <path d="M44 72 a14 14 0 0 1 28 0Z" fill="#312e81" />
-          <rect x="30" y="70" width="56" height="18" rx="8" fill="#4f46e5" />
-          <rect x="34" y="78" width="48" height="3" fill="#fbbf24" />
-          <rect x="26" y="86" width="64" height="16" rx="8" fill="#1e293b" />
-          {[36, 48, 60, 72, 84].map((x) => (
-            <circle key={x} cx={x - 2} cy="94" r="4.5" fill="#94a3b8" />
-          ))}
+        {/* hero mid-jump */}
+        <g transform="translate(42 70) rotate(-6)">
+          <rect x="-7" y="10" width="5" height="8" rx="2.5" fill="#312e81" />
+          <rect x="2" y="8" width="5" height="8" rx="2.5" fill="#312e81" />
+          <rect x="-10" y="-6" width="20" height="17" rx="6" fill="#4f46e5" />
+          <rect x="-5" y="-2" width="10" height="7" rx="3" fill="#fbbf24" />
+          <rect x="-11" y="-20" width="22" height="15" rx="6" fill="#6366f1" />
+          <rect x="-7" y="-17" width="15" height="8" rx="4" fill="#0f172a" />
+          <rect x="-3" y="-15.5" width="3" height="4.5" rx="1.5" fill="#67e8f9" />
+          <rect x="3" y="-15.5" width="3" height="4.5" rx="1.5" fill="#67e8f9" />
+          <path d="M0 -20 V-25" stroke="#312e81" strokeWidth="1.8" />
+          <circle cx="0" cy="-27" r="2.8" fill="#fb7185" />
+          <rect x="-16" y="-1" width="5" height="3" fill="#fbbf24" />
+          <ellipse cx="-17" cy="-3" rx="2.5" ry="3" fill="#fbbf24" />
+          <ellipse cx="-17" cy="4" rx="2.5" ry="3" fill="#fbbf24" />
         </g>
+        {/* flag */}
+        <rect x="16" y="54" width="2.5" height="36" fill="#e2e8f0" />
+        <path d="M18.5 56 Q26 57 33 60 Q26 63 18.5 66Z" fill="#ec4899" />
       </g>
       <circle cx="60" cy="60" r="56" fill="none" stroke="#fff" strokeWidth="4" />
     </svg>

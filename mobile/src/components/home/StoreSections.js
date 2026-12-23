@@ -63,7 +63,7 @@ export function PlayPromo() {
         </View>
         <View style={{ width: 96, height: 96 }}>
           <Floaty distance={5} duration={1400} style={{ position: "absolute", left: 0, top: 6 }}>
-            <GameArt slug="tank" size={62} />
+            <GameArt slug="run" size={62} />
           </Floaty>
           <Floaty distance={6} duration={1700} delay={400} style={{ position: "absolute", right: 0, bottom: 0 }}>
             <GameArt slug="plane" size={56} />

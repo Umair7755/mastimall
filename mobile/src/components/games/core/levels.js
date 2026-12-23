@@ -1,23 +1,24 @@
 /**
  * Difficulty of every stage. SHARED CORE: the same file is in frontend/src/components/games/core and
  * mobile/src/components/games/core; change both together.
- * `target` (hits to clear) MUST match backend/src/mall/lib/rewards.js (GAME_RULES): the server only pays a
+ * `target` (hits, or coins in Masti Run, to clear) MUST match backend/src/mall/lib/rewards.js (GAME_RULES): the server only pays a
  * stage when the hits reach it.
  *
  * Every stage has a clock: clear the target before it runs out. Stage 1 is already a real fight and each
  * stage after it is faster, busier and meaner than the one before.
  */
 export const LEVELS = {
-  tank: [
-    // stage 1: balloons, paper planes and bombing UFOs from the start
-    { target: 20, time: 45, speed: 1.35, most: 6, spawnEvery: 0.95, types: ["balloon", "balloon", "balloon", "plane", "ufo"], armored: 0, ufoBombEvery: [1.4, 2.3], skyBombEvery: null, twinBombs: false },
-    // stage 2: bombs start falling from the sky too, some armoured targets (2 hits)
-    { target: 26, time: 50, speed: 1.6, most: 7, spawnEvery: 0.82, types: ["balloon", "balloon", "plane", "plane", "ufo", "ufo"], armored: 0.15, ufoBombEvery: [1.2, 2.0], skyBombEvery: [2.4, 3.4], twinBombs: false },
-    { target: 32, time: 55, speed: 1.85, most: 8, spawnEvery: 0.72, types: ["balloon", "plane", "plane", "ufo", "ufo"], armored: 0.25, ufoBombEvery: [1.05, 1.8], skyBombEvery: [1.8, 2.8], twinBombs: false },
-    // stage 4: UFOs drop bombs in pairs
-    { target: 38, time: 60, speed: 2.1, most: 9, spawnEvery: 0.62, types: ["balloon", "plane", "plane", "ufo", "ufo", "ufo"], armored: 0.35, ufoBombEvery: [0.95, 1.6], skyBombEvery: [1.3, 2.2], twinBombs: true },
-    // stage 5: everything at once
-    { target: 45, time: 65, speed: 2.35, most: 10, spawnEvery: 0.55, types: ["balloon", "plane", "plane", "plane", "ufo", "ufo", "ufo"], armored: 0.45, ufoBombEvery: [0.85, 1.4], skyBombEvery: [1.0, 1.8], twinBombs: true },
+  run: [
+    // stage 1: gaps, hills and wind-up toy cars from the start
+    { target: 26, time: 45, seed: 148, length: 95, gap: [1, 2], enemy: 0.6, enemies: ["car"], enemySpeed: 70, moverSpeed: 0, chunks: ["run", "run", "gap", "gap", "step", "blocks", "stairs"] },
+    // stage 2: wider gaps, bouncing balls, springs to high coins
+    { target: 32, time: 50, seed: 253, length: 110, gap: [1, 3], enemy: 0.7, enemies: ["car", "car", "ball"], enemySpeed: 80, moverSpeed: 0, chunks: ["run", "gap", "gap", "step", "blocks", "stairs", "spring"] },
+    // stage 3: spikes and moving planks over big pits
+    { target: 34, time: 55, seed: 231, length: 125, gap: [2, 3], enemy: 0.75, enemies: ["car", "ball"], enemySpeed: 90, moverSpeed: 80, chunks: ["run", "gap", "gap", "step", "blocks", "stairs", "spring", "spikes", "spikes", "mover"] },
+    // stage 4: paper planes swoop in, everything faster
+    { target: 40, time: 60, seed: 187, length: 140, gap: [2, 3], enemy: 0.8, enemies: ["car", "ball", "bird"], enemySpeed: 100, moverSpeed: 95, pairs: true, chunks: ["run", "gap", "gap", "step", "blocks", "stairs", "spring", "spikes", "spikes", "mover", "mover"] },
+    // stage 5: the longest, busiest run
+    { target: 42, time: 65, seed: 175, length: 155, gap: [2, 3], enemy: 0.9, enemies: ["car", "ball", "bird", "bird"], enemySpeed: 112, moverSpeed: 110, pairs: true, chunks: ["run", "gap", "gap", "gap", "step", "blocks", "stairs", "spring", "spikes", "spikes", "mover", "mover"] },
   ],
   plane: [
     // stage 1: tough (2-hit) and shooting drones from the start
@@ -33,7 +34,7 @@ export const LEVELS = {
 };
 
 export function levelFor(game, stage) {
-  const list = LEVELS[game] || LEVELS.tank;
+  const list = LEVELS[game] || LEVELS.plane;
   return list[Math.max(0, Math.min(list.length - 1, stage - 1))];
 }
 

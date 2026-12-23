@@ -5,20 +5,28 @@ import { targetFor, timeFor } from "./core/levels";
  * The games run natively in the app from the shared core (./core): same stages, targets and clocks.
  */
 export const GAMES = {
-  tank: {
-    slug: "tank",
-    title: "Tank Blast",
-    tagline: "Tap the sky to aim. Pop every balloon and UFO!",
+  run: {
+    slug: "run",
+    title: "Masti Run",
+    tagline: "Run, jump and stomp through the toy shop. Grab the coins!",
     how: [
-      "Touch the sky: your tank aims there and keeps firing while you hold.",
-      "Move with the ◀ ▶ buttons at the bottom.",
-      "Beat the clock! White-ringed targets need 2 hits. Dodge the bombs: 3 hearts.",
+      "Hold ◀ ▶ to run. Press Jump (or tap the board); hold it to jump higher.",
+      "Grab coins, bump 🎁 gift boxes from below and stomp wind-up toys for +1. Springs throw you up high.",
+      "Reach the flag with enough coins before the clock runs out. Pits, spikes and toys cost a heart: 3 hearts.",
     ],
     stages: 5,
-    target: (stage) => targetFor("tank", stage),
-    seconds: (stage) => timeFor("tank", stage),
-    stageNames: ["Balloon Park", "Windy Hills", "UFO Alert", "Bomb Storm", "Boss Sky"],
-    tone: { from: "#0f766e", to: "#22c55e", soft: "#dcfce7", ink: "#065f46" },
+    target: (stage) => targetFor("run", stage),
+    seconds: (stage) => timeFor("run", stage),
+    goalShort: (n) => `${n} coins`,
+    goal: (n) => `grab ${n} coins`,
+    stageNames: [
+      "Toy Town",
+      "Bouncy Hills",
+      "Spike Alley",
+      "Paper Sky",
+      "Midnight Mall",
+    ],
+    tone: { from: "#f43f5e", to: "#f59e0b", soft: "#ffe4e6", ink: "#9f1239" },
   },
   plane: {
     slug: "plane",
@@ -32,12 +40,20 @@ export const GAMES = {
     stages: 5,
     target: (stage) => targetFor("plane", stage),
     seconds: (stage) => timeFor("plane", stage),
-    stageNames: ["Morning Clouds", "Drone Squad", "Laser Rain", "Night Raid", "Storm Boss"],
+    goalShort: (n) => `Hit ${n}`,
+    goal: (n) => `hit ${n}`,
+    stageNames: [
+      "Morning Clouds",
+      "Drone Squad",
+      "Laser Rain",
+      "Night Raid",
+      "Storm Boss",
+    ],
     tone: { from: "#4f46e5", to: "#ec4899", soft: "#eef0ff", ink: "#3730a3" },
   },
 };
 
-export const GAME_LIST = [GAMES.tank, GAMES.plane];
+export const GAME_LIST = [GAMES.run, GAMES.plane];
 
 /** Same key the website uses, so stages unlocked show on the app's hub. */
 export const PROGRESS_KEY = "mastimall-game-progress";
