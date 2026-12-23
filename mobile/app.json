@@ -1,7 +1,7 @@
 {
   "expo": {
     "name": "Masti Mall",
-    "slug": "masti-mall",
+    "slug": "mastimall",
     "scheme": "mastimall",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -56,7 +56,16 @@
       "googleWebClientId": "945969451622-dovkh3nda0bim67umhfrcm0841hlt2gr.apps.googleusercontent.com",
       "googleAndroidClientId": "",
       "googleIosClientId": "",
-      "googleSetupTodo": "TODO: create an Android OAuth client (package pk.mastimall.app + SHA-1 of the signing key) and an iOS OAuth client (bundle id pk.mastimall.app) in Google Cloud Console for project 945969451622, paste their ids above, and add both ids to GOOGLE_APP_CLIENT_IDS on the backend. Until then the Google button shows a friendly message."
-    }
+      "googleSetupTodo": "TODO: create an Android OAuth client (package pk.mastimall.app + SHA-1 of the signing key) and an iOS OAuth client (bundle id pk.mastimall.app) in Google Cloud Console for project 945969451622, paste their ids above, and add both ids to GOOGLE_APP_CLIENT_IDS on the backend. Until then the Google button shows a friendly message.",
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "f463ac95-eeb0-4861-a7ca-ec117525e791"
+      }
+    },
+    "owner": "umairshafiques-team"
   }
 }
