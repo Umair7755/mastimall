@@ -3,6 +3,19 @@ import { AGE_BANDS, AUDIENCES, BUDGETS } from "@/lib/constants";
 import { catalogCoverage, hasAge, hasAudience, hasBudget, hasPath } from "@/lib/coverage";
 import { absoluteUrl, siteUrl } from "@/lib/seo";
 
+/**
+ * Next.js writes sitemap URLs into the XML as they are, without escaping. A bare "&" (for example in an
+ * image link like ?v=1&width=1000) makes the whole file invalid, and Google then reads none of it.
+ */
+function xmlSafe(value) {
+  return String(value)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&apos;");
+}
+
 /** Only pages with products go in: empty listings are thin content and pull the whole site down. */
 export default async function sitemap() {
   const site = siteUrl();
@@ -52,5 +65,9 @@ export default async function sitemap() {
       priority: 0.8,
     });
   }
-  return urls;
+  return urls.map((entry) => ({
+    ...entry,
+    url: xmlSafe(entry.url),
+    ...(entry.images ? { images: entry.images.map(xmlSafe) } : {}),
+  }));
 }
