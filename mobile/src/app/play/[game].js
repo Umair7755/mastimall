@@ -393,30 +393,7 @@ function Game({ game }) {
 
             {/* Masti Run: hold ◀ ▶ to run and press Jump with another finger (or tap the board) */}
             {slug === "run" && inRound && core ? (
-              <View style={styles.controls} pointerEvents="box-none">
-                <View style={styles.pad} pointerEvents="box-none">
-                  <HoldButton
-                    label="Run left"
-                    onHold={(value) => core.input.setLeft(value)}
-                  >
-                    <CaretLeft size={30} color="#ffffff" weight="bold" />
-                  </HoldButton>
-                  <HoldButton
-                    label="Run right"
-                    onHold={(value) => core.input.setRight(value)}
-                  >
-                    <CaretRight size={30} color="#ffffff" weight="bold" />
-                  </HoldButton>
-                </View>
-                <HoldButton
-                  label="Jump"
-                  wide
-                  onHold={(value) => core.input.setJump(value)}
-                >
-                  <ArrowFatUp size={24} color="#ffffff" weight="fill" />
-                  <Text style={styles.jumpText}>Jump</Text>
-                </HoldButton>
-              </View>
+              <RunPad input={core.input} />
             ) : null}
 
             {phase === "countdown" ? (
@@ -547,26 +524,186 @@ function HudButton({ label, onPress, children }) {
 }
 
 /** Press-and-hold arrow: raw touch events so it works while another finger is on the board. */
-function HoldButton({ label, onHold, wide = false, children }) {
-  const [down, setDown] = useState(false);
-  const set = (value) => {
-    setDown(value);
-    onHold(value);
+/**
+ * Masti Run's ◀ ▶ and Jump as ONE touch area that follows every finger by where it is.
+ * (Android sends a second finger to the view the first finger pressed, so three separate buttons
+ * would miss Jump while ◀ or ▶ is held.) A finger anywhere else in this area also jumps.
+ */
+function RunPad({ input }) {
+  const rects = useRef({});
+  const origin = useRef(null);
+  const box = useRef(null);
+  const measured = useRef(null);
+  const fingers = useRef(new Map());
+  const held = useRef({ left: false, right: false, jump: false });
+  const [shown, setShown] = useState({
+    left: false,
+    right: false,
+    jump: false,
+  });
+
+  const layoutLeft = (event) => {
+    rects.current.left = event.nativeEvent.layout;
   };
+  const layoutRight = (event) => {
+    rects.current.right = event.nativeEvent.layout;
+  };
+  const layoutJump = (event) => {
+    rects.current.jump = event.nativeEvent.layout;
+  };
+  /** Where the pad sits on screen (used when a touch has no locationX, e.g. the web preview). */
+  const measure = () => {
+    box.current?.measure?.((x, y, width, height, pageX, pageY) => {
+      if (Number.isFinite(pageX) && Number.isFinite(pageY))
+        measured.current = { x: pageX, y: pageY };
+    });
+  };
+  const inside = (rect, x, y) =>
+    Boolean(rect) &&
+    x >= rect.x - 8 &&
+    x <= rect.x + rect.width + 8 &&
+    y >= rect.y - 14 &&
+    y <= rect.y + rect.height + 14;
+
+  function apply(next) {
+    const prev = held.current;
+    if (
+      next.left === prev.left &&
+      next.right === prev.right &&
+      next.jump === prev.jump
+    )
+      return;
+    if (next.left !== prev.left) input.setLeft(next.left);
+    if (next.right !== prev.right) input.setRight(next.right);
+    if (next.jump !== prev.jump) input.setJump(next.jump);
+    held.current = next;
+    setShown(next);
+  }
+
+  /** Which button a finger is on: "left", "right", or "jump" (Jump, or anywhere else here). */
+  function where(touch) {
+    const o = origin.current || measured.current;
+    if (!o) return "jump";
+    const x = touch.pageX - o.x;
+    const y = touch.pageY - o.y;
+    if (inside(rects.current.left, x, y)) return "left";
+    if (inside(rects.current.right, x, y)) return "right";
+    return "jump";
+  }
+
+  function refresh() {
+    const on = [...fingers.current.values()];
+    apply({
+      left: on.includes("left"),
+      right: on.includes("right"),
+      jump: on.includes("jump"),
+    });
+  }
+
+  const changedOf = (native) =>
+    native.changedTouches ? Array.from(native.changedTouches) : [native];
+
+  // Each finger keeps the button it pressed until it lifts (it may slide between ◀ and ▶).
+  function onStart(event) {
+    const native = event.nativeEvent;
+    const changed = changedOf(native);
+    const first = changed[0];
+    if (
+      first &&
+      Number.isFinite(first.locationX) &&
+      Number.isFinite(first.pageX)
+    ) {
+      origin.current = {
+        x: first.pageX - first.locationX,
+        y: first.pageY - first.locationY,
+      };
+    }
+    for (const touch of changed)
+      fingers.current.set(touch.identifier, where(touch));
+    refresh();
+  }
+
+  function onMove(event) {
+    for (const touch of changedOf(event.nativeEvent)) {
+      const was = fingers.current.get(touch.identifier);
+      if (was !== "left" && was !== "right") continue;
+      const now = where(touch);
+      if (now === "left" || now === "right")
+        fingers.current.set(touch.identifier, now);
+    }
+    refresh();
+  }
+
+  function onEnd(event) {
+    const native = event.nativeEvent;
+    for (const touch of changedOf(native))
+      fingers.current.delete(touch.identifier);
+    if (native.touches && native.touches.length === 0) fingers.current.clear();
+    refresh();
+  }
+
+  const releaseAll = () => {
+    fingers.current.clear();
+    refresh();
+  };
+
+  // let go of everything if the pad goes away mid-press (pause, round over)
+  useEffect(
+    () => () => {
+      input.setLeft(false);
+      input.setRight(false);
+      input.setJump(false);
+    },
+    [input],
+  );
+
   return (
     <View
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      onTouchStart={() => set(true)}
-      onTouchEnd={() => set(false)}
-      onTouchCancel={() => set(false)}
-      style={[
-        styles.hold,
-        wide ? styles.holdWide : null,
-        down ? styles.holdDown : null,
-      ]}
+      ref={box}
+      onLayout={measure}
+      style={styles.controls}
+      onTouchStart={onStart}
+      onTouchMove={onMove}
+      onTouchEnd={onEnd}
+      onTouchCancel={releaseAll}
     >
-      {children}
+      <View
+        pointerEvents="none"
+        accessibilityRole="button"
+        accessibilityLabel="Run left"
+        onLayout={layoutLeft}
+        style={[styles.hold, shown.left ? styles.holdDown : null]}
+      >
+        <CaretLeft size={30} color="#ffffff" weight="bold" />
+      </View>
+      <View
+        pointerEvents="none"
+        accessibilityRole="button"
+        accessibilityLabel="Run right"
+        onLayout={layoutRight}
+        style={[
+          styles.hold,
+          { marginLeft: 10 },
+          shown.right ? styles.holdDown : null,
+        ]}
+      >
+        <CaretRight size={30} color="#ffffff" weight="bold" />
+      </View>
+      <View style={{ flex: 1 }} pointerEvents="none" />
+      <View
+        pointerEvents="none"
+        accessibilityRole="button"
+        accessibilityLabel="Jump"
+        onLayout={layoutJump}
+        style={[
+          styles.hold,
+          styles.holdWide,
+          shown.jump ? styles.holdDown : null,
+        ]}
+      >
+        <ArrowFatUp size={24} color="#ffffff" weight="fill" />
+        <Text style={styles.jumpText}>Jump</Text>
+      </View>
     </View>
   );
 }
@@ -962,10 +1099,6 @@ const styles = StyleSheet.create({
     width: 104,
     flexDirection: "row",
     gap: 4,
-  },
-  pad: {
-    flexDirection: "row",
-    gap: 10,
   },
   jumpText: {
     fontFamily: "Fredoka_700Bold",
