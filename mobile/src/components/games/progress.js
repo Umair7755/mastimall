@@ -7,6 +7,9 @@ export const useGameProgress = create(
   persist(
     (set) => ({
       cleared: {},
+      /** Vibrate on hits, hurts and wins. */
+      buzz: true,
+      setBuzz: (value) => set({ buzz: Boolean(value) }),
       merge: (next) =>
         set((state) => {
           if (!next || typeof next !== "object") return state;

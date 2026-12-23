@@ -60,5 +60,6 @@ export const sfx = {
     tone({ freq: 988, time: 0.07, type: "square", volume: 0.045 });
     tone({ freq: 1319, time: 0.25, type: "square", volume: 0.045, delay: 0.07 });
   },
+  tick: () => tone({ freq: 1200, to: 1100, time: 0.05, type: "square", volume: 0.03 }),
   lose: () => [392, 330, 262].forEach((freq, i) => tone({ freq, time: 0.22, type: "triangle", volume: 0.06, delay: i * 0.16 })),
 };

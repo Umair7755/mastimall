@@ -1,16 +1,22 @@
+import { targetFor, timeFor } from "@/components/games/core/levels";
+
 /**
- * Play & Earn games. Stage numbers MUST match backend/src/mall/lib/rewards.js (GAME_RULES):
- * the server only pays a stage when the hits and the time look like real play.
+ * Play & Earn games. Targets and clocks live in core/levels.js (shared with the app); targets MUST match
+ * backend/src/mall/lib/rewards.js (GAME_RULES): the server only pays a stage when the hits reach them.
  */
 export const GAMES = {
   tank: {
     slug: "tank",
     title: "Tank Blast",
     tagline: "Tap the sky to aim. Pop every balloon and UFO!",
-    how: ["Tap or click the sky: your tank aims and fires there.", "Move with ← → (keyboard or the on-screen buttons). Hold Space to keep firing.", "Dodge the falling bombs. You have 3 hearts."],
+    how: [
+      "Tap or click the sky: your tank aims and fires there.",
+      "Move with ← → (keyboard or the on-screen buttons). Hold Space to keep firing.",
+      "Beat the clock! Armoured targets (white ring) need 2 hits. Dodge the bombs: you have 3 hearts.",
+    ],
     stages: 5,
-    target: (stage) => 12 + stage * 5,
-    minSeconds: (stage) => 10 + stage,
+    target: (stage) => targetFor("tank", stage),
+    seconds: (stage) => timeFor("tank", stage),
     stageNames: ["Balloon Park", "Windy Hills", "UFO Alert", "Bomb Storm", "Boss Sky"],
     tone: {
       from: "#0f766e",
@@ -23,10 +29,14 @@ export const GAMES = {
     slug: "plane",
     title: "Sky Patrol",
     tagline: "Fly your jet, it fires by itself. Clear the sky!",
-    how: ["Slide your finger anywhere on the sky, or use the ◀ ▶ buttons or arrow keys.", "It fires on its own. Grab ⭐ stars for double shots.", "Don't touch the drones or their shots. You have 3 hearts."],
+    how: [
+      "Slide your finger anywhere on the sky, or use the ◀ ▶ buttons or arrow keys.",
+      "It fires on its own. Grab ⭐ stars for double shots. Beat the clock!",
+      "Dodge drones and their shots (red divers chase you). You have 3 hearts.",
+    ],
     stages: 5,
-    target: (stage) => 16 + stage * 6,
-    minSeconds: (stage) => 10 + stage,
+    target: (stage) => targetFor("plane", stage),
+    seconds: (stage) => timeFor("plane", stage),
     stageNames: ["Morning Clouds", "Drone Squad", "Laser Rain", "Night Raid", "Storm Boss"],
     tone: {
       from: "#4f46e5",

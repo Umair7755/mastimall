@@ -63,6 +63,7 @@ export function GameScreen({ slug }) {
   const [lives, setLives] = useState(3);
   const [count, setCount] = useState(3);
   const [result, setResult] = useState(null);
+  const [lostBy, setLostBy] = useState(""); // "time" | "hearts"
 
   const canvasRef = useRef(null);
   const boardRef = useRef(null);
@@ -91,7 +92,10 @@ export function GameScreen({ slug }) {
         setHits(value);
       },
       onLives: setLives,
-      onEnd: (outcome) => setPhase(outcome === "win" ? "won" : "lost"),
+      onEnd: (outcome, reason) => {
+        setLostBy(outcome === "win" ? "" : reason || "hearts");
+        setPhase(outcome === "win" ? "won" : "lost");
+      },
     });
     engine.setPaused(true);
     engineRef.current = engine;
@@ -389,7 +393,7 @@ export function GameScreen({ slug }) {
                     {count}
                   </p>
                   <p className="mt-2 rounded-full bg-black/30 px-4 py-1.5 font-display text-sm font-semibold text-white backdrop-blur">
-                    {stageName} · hit {target}
+                    {stageName} · hit {target} in {game.seconds(run?.stage ?? stage)}s
                   </p>
                 </div>
               </motion.div>
@@ -445,9 +449,9 @@ export function GameScreen({ slug }) {
               <Overlay key="lost" reduce={reduce}>
                 <Panel>
                   <div className="mx-auto grid h-16 w-16 place-items-center rounded-full bg-rose-100 text-4xl" aria-hidden="true">
-                    💥
+                    {lostBy === "time" ? "⏰" : "💥"}
                   </div>
-                  <p className="mt-3 font-display text-3xl font-bold text-ink">So close!</p>
+                  <p className="mt-3 font-display text-3xl font-bold text-ink">{lostBy === "time" ? "Time's up!" : "So close!"}</p>
                   <p className="mt-1 text-sm text-ink-muted">
                     You got <b className="text-ink">{hits}</b> of {target}. One more try?
                   </p>
@@ -662,7 +666,10 @@ function StageMenu({ game, stage, cleared, paidToday, signedIn, offline, loading
       </div>
       <p className="mt-2 text-left text-[13px] text-ink">
         <b>{game.stageNames[stage - 1]}</b>
-        <span className="text-ink-muted"> · hit {game.target(stage)} to win</span>
+        <span className="text-ink-muted">
+          {" "}
+          · hit {game.target(stage)} in {game.seconds(stage)}s to win
+        </span>
       </p>
 
       <div className="mt-3 rounded-2xl bg-amber-50 px-3 py-2 text-left text-[12.5px] leading-snug text-amber-900 ring-1 ring-amber-200">
