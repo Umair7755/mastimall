@@ -27,6 +27,7 @@ import {
   UserRound,
   Wallet,
 } from "lucide-react";
+import { AppComingSoon } from "@/components/brand/AppComingSoon";
 import { MastiLogo } from "@/components/brand/MastiLogo";
 import { SocialLinks } from "@/components/brand/SocialLinks";
 import { OPEN_HELP_EVENT } from "@/components/support/HelpChat";
@@ -134,7 +135,7 @@ export function Footer({ departments = [], whatsapp = "" }) {
         </div>
 
         <div className={`${CONTAINER} relative grid gap-x-8 gap-y-2 pb-6 pt-1 sm:grid-cols-2 sm:gap-y-8 sm:pb-8 lg:grid-cols-[1.3fr_1fr_1fr_1fr]`}>
-          <div className="pb-4 sm:pb-0">
+          <div className="pb-4 sm:pb-0 lg:row-span-2">
             <MastiLogo height={88} theme="dark" slogan="moods" orbit tagline={false} className="max-w-[14rem] sm:max-w-[16rem]" />
             <p className="mt-2 text-sm font-medium text-sun/90">Easy for kids. Fast for parents.</p>
             <p className="mt-2 max-w-xs text-sm leading-relaxed text-white/80">
@@ -240,6 +241,9 @@ export function Footer({ departments = [], whatsapp = "" }) {
               </li>
             </FootSection>
           </div>
+
+          {/* Desktop: under the link columns, its bottom lined up with the social icons on the left. */}
+          <AppComingSoon className="mt-4 sm:col-span-2 sm:mt-0 lg:col-span-3 lg:col-start-2 lg:w-full lg:max-w-md lg:self-end lg:justify-self-end" />
         </div>
 
         <div className="relative border-t border-white/10 bg-[#1e1b4b]">
