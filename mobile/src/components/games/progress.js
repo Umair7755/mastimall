@@ -7,6 +7,9 @@ export const useGameProgress = create(
   persist(
     (set) => ({
       cleared: {},
+      /** Game sound effects. */
+      sound: true,
+      setSound: (value) => set({ sound: Boolean(value) }),
       /** Vibrate on hits, hurts and wins. */
       buzz: true,
       setBuzz: (value) => set({ buzz: Boolean(value) }),
@@ -25,6 +28,9 @@ export const useGameProgress = create(
           return changed ? { cleared } : state;
         }),
     }),
-    { name: "mastimall-game-progress", storage: createJSONStorage(() => AsyncStorage) }
-  )
+    {
+      name: "mastimall-game-progress",
+      storage: createJSONStorage(() => AsyncStorage),
+    },
+  ),
 );

@@ -12,6 +12,8 @@ import {
   Pause,
   Play,
   Sparkle,
+  SpeakerHigh,
+  SpeakerSlash,
   Timer,
   Trophy,
   Vibrate,
@@ -26,7 +28,12 @@ import { GAMES } from "../../components/games/rules";
 import { GameBoard } from "../../components/games/GameBoard";
 import { createTankCore } from "../../components/games/core/tank";
 import { createPlaneCore } from "../../components/games/core/plane";
-import { appSfx, setGameBuzz } from "../../components/games/sfx";
+import {
+  appSfx,
+  loadGameSounds,
+  setGameBuzz,
+  setGameSound,
+} from "../../components/games/sfx";
 import { useGameProgress } from "../../components/games/progress";
 import { Coin } from "../../components/games/Coin";
 import { StackHeader, goBack } from "../../components/StackHeader";
@@ -72,6 +79,8 @@ function Game({ game }) {
   const merge = useGameProgress((state) => state.merge);
   const buzz = useGameProgress((state) => state.buzz !== false);
   const setBuzz = useGameProgress((state) => state.setBuzz);
+  const sound = useGameProgress((state) => state.sound !== false);
+  const setSound = useGameProgress((state) => state.setSound);
 
   const nextOpen = Math.min(game.stages, cleared + 1);
   const [picked, setPicked] = useState(null);
@@ -103,6 +112,8 @@ function Game({ game }) {
   const leftToday = rewards.summary?.leftToday ?? settings.dailyCap;
 
   useEffect(() => setGameBuzz(buzz), [buzz]);
+  useEffect(() => setGameSound(sound), [sound]);
+  useEffect(() => loadGameSounds(), []);
 
   // Latest sign-in state for the win handler (the round's callbacks are made when it starts).
   const latest = useRef({});
@@ -329,6 +340,21 @@ function Game({ game }) {
                   ))}
                 </View>
                 <View style={{ flex: 1 }} />
+                <HudButton
+                  label={sound ? "Sound off" : "Sound on"}
+                  onPress={() => setSound(!sound)}
+                >
+                  {sound ? (
+                    <SpeakerHigh size={17} color="#ffffff" weight="fill" />
+                  ) : (
+                    <SpeakerSlash
+                      size={17}
+                      color="#ffffff"
+                      weight="fill"
+                      style={{ opacity: 0.55 }}
+                    />
+                  )}
+                </HudButton>
                 <HudButton
                   label={buzz ? "Vibration off" : "Vibration on"}
                   onPress={() => setBuzz(!buzz)}
