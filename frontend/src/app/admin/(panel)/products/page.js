@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { AlertTriangle, Eye, EyeOff, Pencil, Plus, Search, Trash2, Users } from "lucide-react";
 import {
   AdminButton,
@@ -14,6 +15,7 @@ import {
   Pagination,
 } from "@/components/admin/ui";
 import { adminFetch, adminMutate, formatMoney } from "@/lib/admin";
+import { ALL_TIME, DateRangeFilter, applyRange, rangeFromSearch } from "@/components/admin/DateRangeFilter";
 import { cn } from "@/lib/cn";
 
 function ActionBtn({ href, onClick, disabled, tone = "slate", children, title, label }) {
@@ -77,9 +79,23 @@ function ProfitTag({ profit }) {
   );
 }
 
+const STATUS_VALUES = new Set(["active", "draft", "archived"]);
+
 export default function AdminProductsPage() {
+  return (
+    <Suspense fallback={<p className="text-sm text-slate-500">Loading products…</p>}>
+      <AdminProductsPageInner />
+    </Suspense>
+  );
+}
+
+function AdminProductsPageInner() {
+  // Dashboard links: ?status=active|draft, ?stock=low|out
+  const searchParams = useSearchParams();
   const [q, setQ] = useState("");
-  const [status, setStatus] = useState("");
+  const [status, setStatus] = useState(() => (STATUS_VALUES.has(searchParams.get("status")) ? searchParams.get("status") : ""));
+  const [stock, setStock] = useState(() => (["low", "out"].includes(searchParams.get("stock")) ? searchParams.get("stock") : ""));
+  const [range, setRange] = useState(() => rangeFromSearch(searchParams, ALL_TIME));
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(10);
   const [data, setData] = useState(null);
@@ -100,7 +116,7 @@ export default function AdminProductsPage() {
     };
   }, []);
 
-  async function load({ nextQ = q, nextStatus = status, nextPage = page, nextLimit = limit } = {}) {
+  async function load({ nextQ = q, nextStatus = status, nextStock = stock, nextRange = range, nextPage = page, nextLimit = limit } = {}) {
     setLoading(true);
     const params = new URLSearchParams({
       page: String(nextPage),
@@ -108,6 +124,8 @@ export default function AdminProductsPage() {
     });
     if (nextQ) params.set("q", nextQ);
     if (nextStatus) params.set("status", nextStatus);
+    if (nextStock) params.set("stock", nextStock);
+    applyRange(params, nextRange);
     try {
       setData(await adminFetch(`/admin/products?${params}`));
       setError("");
@@ -384,6 +402,17 @@ export default function AdminProductsPage() {
         title="Products"
         description="Hide keeps the product in admin. Remove deletes it from the store forever."
         actions={
+          <>
+          <DateRangeFilter
+            value={range}
+            label="Added"
+            onChange={(next) => {
+              setRange(next);
+              setPage(1);
+              load({ nextRange: next, nextPage: 1 });
+            }}
+            className="min-w-0 flex-1 min-[420px]:w-52 min-[420px]:flex-none"
+          />
           <Link
             href="/admin/products/new"
             className="inline-flex h-11 cursor-pointer items-center gap-2 rounded-lg bg-indigo-600 lg:h-10 px-3 text-sm font-semibold text-white hover:bg-indigo-500"
@@ -391,6 +420,7 @@ export default function AdminProductsPage() {
             <Plus size={16} aria-hidden="true" />
             Add product
           </Link>
+          </>
         }
       />
 
@@ -447,8 +477,9 @@ export default function AdminProductsPage() {
                 value={status}
                 onChange={(e) => {
                   setStatus(e.target.value);
+                  setStock("");
                   setPage(1);
-                  load({ nextStatus: e.target.value, nextPage: 1 });
+                  load({ nextStatus: e.target.value, nextStock: "", nextPage: 1 });
                 }}
               >
                 <option value="">All products</option>
@@ -463,7 +494,7 @@ export default function AdminProductsPage() {
             </div>
           </div>
 
-          <div className="grid grid-cols-4 items-center gap-1.5 border-slate-100 lg:flex lg:flex-wrap lg:border-t lg:pt-3">
+          <div className="grid grid-cols-3 items-center gap-1.5 border-slate-100 lg:flex lg:flex-wrap lg:border-t lg:pt-3">
             <span className="mr-1 hidden text-[11px] font-semibold uppercase tracking-wide text-slate-400 lg:inline">
               Quick filter
             </span>
@@ -472,16 +503,22 @@ export default function AdminProductsPage() {
               { value: "active", label: "Visible" },
               { value: "draft", label: "Hidden" },
               { value: "archived", label: "Archived" },
+              { stock: "low", label: "Low stock" },
+              { stock: "out", label: "Out of stock" },
             ].map((chip) => {
-              const active = status === chip.value;
+              const active = chip.stock ? stock === chip.stock : !stock && status === chip.value;
               return (
                 <button
                   key={chip.label}
                   type="button"
                   onClick={() => {
-                    setStatus(chip.value);
+                    // Low / out of stock count only products on the store, like the dashboard.
+                    const nextStatus = chip.stock ? "" : chip.value;
+                    const nextStock = chip.stock || "";
+                    setStatus(nextStatus);
+                    setStock(nextStock);
                     setPage(1);
-                    load({ nextStatus: chip.value, nextPage: 1 });
+                    load({ nextStatus, nextStock, nextPage: 1 });
                   }}
                   className={cn(
                     "inline-flex h-11 cursor-pointer items-center justify-center rounded-full border px-1 text-xs font-semibold transition lg:h-8 lg:px-3",

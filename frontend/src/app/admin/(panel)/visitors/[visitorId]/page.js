@@ -27,6 +27,7 @@ import { adminFetch, formatMoney } from "@/lib/admin";
 import { cn } from "@/lib/cn";
 import { whatsappChatUrl } from "@/lib/phone";
 import { Avatar } from "@/components/admin/visitors/Avatar";
+import { BlockVisitor } from "@/components/admin/visitors/BlockVisitor";
 import { DEVICE_LABEL, duration, pageName, pkDate, pkTime, timeAgo } from "@/components/admin/visitors/bits";
 
 const LOOK = {
@@ -164,13 +165,13 @@ export default function VisitorPage({ params }) {
       ) : !data ? (
         <p className="text-sm text-slate-500">Loading…</p>
       ) : (
-        <Visitor data={data} />
+        <Visitor data={data} onChanged={refresh} />
       )}
     </div>
   );
 }
 
-function Visitor({ data }) {
+function Visitor({ data, onChanged }) {
   const v = data.visitor;
   const wa = whatsappChatUrl(v.phone, `Assalam o Alaikum${v.name ? ` ${v.name.split(" ")[0]}` : ""}! This is Masti Mall.`);
   const activeCart = data.carts.find((c) => c.status === "active" && c.items.length);
@@ -198,6 +199,7 @@ function Visitor({ data }) {
               <div className="min-w-0 flex-1">
                 <p className="truncate text-lg font-semibold text-slate-900">{v.label}</p>
                 <p className="text-xs font-medium text-slate-500">
+                  {v.blocked ? <span className="mr-1 rounded-full bg-rose-100 px-1.5 py-0.5 font-semibold text-rose-700">Blacklisted</span> : null}
                   {v.live ? <span className="text-emerald-700">On the store now</span> : v.signedIn ? "Customer" : "Guest visitor"}
                   {v.google ? " · Signs in with Google" : ""}
                 </p>
@@ -223,6 +225,14 @@ function Visitor({ data }) {
                 ) : null}
               </div>
             ) : null}
+            <BlockVisitor
+              visitorId={v.visitorId}
+              blocked={v.blocked}
+              isAdmin={v.isAdmin}
+              name={v.label}
+              onChanged={onChanged}
+              className="mt-3"
+            />
           </div>
           <dl className="grid grid-cols-2 gap-px border-t border-slate-100 bg-slate-100 lg:grid-cols-1">
             {facts.map((f) => (

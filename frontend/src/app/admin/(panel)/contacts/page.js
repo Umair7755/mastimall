@@ -11,6 +11,7 @@ import {
   StatCard,
 } from "@/components/admin/ui";
 import { adminFetch } from "@/lib/admin";
+import { ALL_TIME, DateRangeFilter, applyRange } from "@/components/admin/DateRangeFilter";
 import { cn } from "@/lib/cn";
 import { whatsappChatUrl } from "@/lib/phone";
 
@@ -22,6 +23,9 @@ const WA_WINDOW_NAME = "mastimall-wa-broadcast";
 
 export default function AdminContactsPage() {
   const [q, setQ] = useState("");
+  const [range, setRange] = useState(ALL_TIME);
+  /** Card filter: "" everyone, "wa" can get WhatsApp, "email" has an email. */
+  const [show, setShow] = useState("");
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
@@ -32,10 +36,11 @@ export default function AdminContactsPage() {
   const [queueDone, setQueueDone] = useState(0);
   const waWindowRef = useRef(null);
 
-  async function load(nextQ = q) {
+  async function load(nextQ = q, nextRange = range) {
     setLoading(true);
     const params = new URLSearchParams({ _t: String(Date.now()) });
     if (nextQ) params.set("q", nextQ);
+    applyRange(params, nextRange);
     try {
       setData(await adminFetch(`/admin/contacts?${params}`));
       setError("");
@@ -51,7 +56,13 @@ export default function AdminContactsPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const items = data?.items || [];
+  const allItems = data?.items;
+  const items = useMemo(() => {
+    const list = allItems || [];
+    if (show === "wa") return list.filter((item) => item.canWhatsApp);
+    if (show === "email") return list.filter((item) => item.email);
+    return list;
+  }, [allItems, show]);
   const waItems = useMemo(() => items.filter((item) => item.canWhatsApp), [items]);
 
   const selectedList = useMemo(
@@ -169,17 +180,43 @@ export default function AdminContactsPage() {
         title="Contacts"
         description="Select people, write one message, then send one-by-one in a single WhatsApp tab."
         actions={
-          <AdminButton type="button" variant="secondary" onClick={() => load()} disabled={loading}>
-            <RefreshCw className={cn("h-4 w-4", loading && "animate-spin")} />
-            Refresh
-          </AdminButton>
+          <>
+            <DateRangeFilter
+              value={range}
+              label="Ordered"
+              onChange={(next) => {
+                setRange(next);
+                setSelected(new Set());
+                load(q, next);
+              }}
+              className="min-w-0 flex-1 min-[420px]:w-52 min-[420px]:flex-none"
+            />
+            <AdminButton type="button" variant="secondary" onClick={() => load()} disabled={loading}>
+              <RefreshCw className={cn("h-4 w-4", loading && "animate-spin")} />
+              Refresh
+            </AdminButton>
+          </>
         }
       />
 
+      {range.from ? <p className="-mt-2 mb-3 text-sm text-slate-500">People who placed an order in these dates.</p> : null}
+
       <div className="mb-4 grid grid-cols-3 gap-2 sm:gap-3">
-        <StatCard label="Contacts" value={data?.total ?? "—"} />
-        <StatCard label="With WhatsApp" value={data?.withWhatsApp ?? "—"} />
-        <StatCard label="With email" value={data?.withEmail ?? "—"} />
+        <StatCard label="Contacts" value={data?.total ?? "—"} tone="indigo" active={show === ""} onClick={() => setShow("")} />
+        <StatCard
+          label="With WhatsApp"
+          value={data?.withWhatsApp ?? "—"}
+          tone="emerald"
+          active={show === "wa"}
+          onClick={() => setShow(show === "wa" ? "" : "wa")}
+        />
+        <StatCard
+          label="With email"
+          value={data?.withEmail ?? "—"}
+          tone="sky"
+          active={show === "email"}
+          onClick={() => setShow(show === "email" ? "" : "email")}
+        />
       </div>
 
       <Card className="mb-4 p-3">

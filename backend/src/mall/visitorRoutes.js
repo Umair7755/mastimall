@@ -7,6 +7,9 @@ import { MallEvent } from './models/MallEvent.js';
 import { MallCustomer } from './models/MallCustomer.js';
 import { MallCart } from './models/MallCart.js';
 import { MallOrder } from './models/MallOrder.js';
+import { MallBlocklist } from './models/MallBlocklist.js';
+import { BLACKLIST_MESSAGE, deactivateBlocks, normalizeEmail, upsertBlock } from './lib/blocklist.js';
+import { normalizePhone } from './lib/phone.js';
 import { karachiDayKey } from './lib/analyticsDay.js';
 import { googleClientId } from './lib/googleAuth.js';
 
@@ -117,6 +120,70 @@ function identity(row, { userMap, cartMap }) {
   };
 }
 
+/** Which of these visitors are blacklisted: by browser, cart cookie, or their (blocked) account. */
+async function blockedVisitorIds(rows) {
+  if (!rows.length) return new Set();
+  const visitorIds = rows.map((r) => r.visitorId);
+  const guestIds = rows.map((r) => r.guestId).filter(Boolean);
+  const userIds = [...new Set(rows.map((r) => r.userId).filter(Boolean).map(String))];
+  const [blocks, blockedUsers] = await Promise.all([
+    MallBlocklist.find({
+      active: true,
+      $or: [
+        { visitorId: { $in: visitorIds } },
+        { kind: 'guest', value: { $in: [...visitorIds, ...guestIds] } },
+        ...(userIds.length ? [{ kind: 'user', value: { $in: userIds } }] : []),
+      ],
+    })
+      .select('kind value visitorId')
+      .lean(),
+    userIds.length ? MallCustomer.find({ _id: { $in: userIds }, blocked: true }).select('_id').lean() : [],
+  ]);
+  const hit = new Set();
+  for (const b of blocks) {
+    if (b.visitorId) hit.add(`v:${b.visitorId}`);
+    hit.add(`${b.kind === 'user' ? 'u' : 'g'}:${b.value}`);
+  }
+  for (const u of blockedUsers) hit.add(`u:${u._id}`);
+  return new Set(
+    rows
+      .filter(
+        (r) =>
+          hit.has(`v:${r.visitorId}`) ||
+          hit.has(`g:${r.visitorId}`) ||
+          (r.guestId && hit.has(`g:${r.guestId}`)) ||
+          (r.userId && hit.has(`u:${r.userId}`))
+      )
+      .map((r) => r.visitorId)
+  );
+}
+
+/** Everything that identifies one visitor: browser id, cart cookies, account, and contact typed at checkout. */
+async function visitorSignals(visitorId) {
+  const visits = await MallVisit.find({ visitorId }).select('guestId userId').lean();
+  if (!visits.length) throw new HttpError(404, 'Visitor not found');
+  const guestIds = [...new Set(visits.map((v) => v.guestId).filter(Boolean))];
+  const userId = visits.find((v) => v.userId)?.userId || null;
+  const [user, carts] = await Promise.all([
+    userId ? MallCustomer.findById(userId) : null,
+    guestIds.length ? MallCart.find({ guestId: { $in: guestIds } }).select('contact').lean() : [],
+  ]);
+  const phones = new Set();
+  const emails = new Set();
+  for (const cart of carts) {
+    if (cart.contact?.phone) phones.add(normalizePhone(cart.contact.phone));
+    if (cart.contact?.email) emails.add(normalizeEmail(cart.contact.email));
+  }
+  const contact = carts.find((c) => c.contact?.name || c.contact?.phone)?.contact || {};
+  return {
+    guestIds,
+    user,
+    phones: [...phones].filter(Boolean),
+    emails: [...emails].filter(Boolean),
+    label: user?.name || contact.name || contact.phone || user?.email || `Visitor ${shortId(visitorId)}`,
+  };
+}
+
 /* ---------- overview: numbers only ---------- */
 router.get(
   '/admin/visitors/overview',
@@ -205,6 +272,7 @@ router.get(
       { $group: { _id: '$visitorId', days: { $sum: 1 } } },
     ]);
     const dayMap = new Map(allDays.map((d) => [d._id, d.days]));
+    const blocked = await blockedVisitorIds(rows);
 
     let items = rows.map((r) => {
       const who = identity(r, people);
@@ -227,12 +295,14 @@ router.get(
         reachedCheckout: sets.checkout.has(r.visitorId),
         ordered: sets.order.has(r.visitorId),
         live: r.lastSeenAt && Date.now() - new Date(r.lastSeenAt).getTime() < LIVE_MS,
+        blocked: blocked.has(r.visitorId),
       };
     });
     if (filter === 'known') items = items.filter((i) => i.known);
     if (filter === 'cart') items = items.filter((i) => i.addedToCart && !i.ordered);
     if (filter === 'ordered') items = items.filter((i) => i.ordered);
     if (filter === 'returning') items = items.filter((i) => i.totalDays > 1);
+    if (filter === 'blocked') items = items.filter((i) => i.blocked);
     items.sort((a, b) => new Date(b.lastSeenAt) - new Date(a.lastSeenAt));
     const total = items.length;
     res.json({ range, items: items.slice((page - 1) * limit, page * limit), total, page, pages: Math.max(1, Math.ceil(total / limit)) });
@@ -278,6 +348,58 @@ router.get(
   })
 );
 
+/* ---------- blacklist one visitor (browser, cart cookies, account, phone, email) ---------- */
+router.post(
+  '/admin/visitors/:visitorId/block',
+  asyncHandler(async (req, res) => {
+    const visitorId = String(req.params.visitorId).slice(0, 64);
+    const who = await visitorSignals(visitorId);
+    if (who.user?.role === 'admin') throw new HttpError(400, 'Admins cannot be blocked.');
+    const reason = String(req.body?.reason || '').trim().slice(0, 240) || BLACKLIST_MESSAGE;
+    const base = { visitorId, reason, label: who.label, createdBy: req.mallUserId || null };
+
+    const blocks = [await upsertBlock({ ...base, kind: 'guest', value: visitorId })];
+    for (const guestId of who.guestIds) {
+      if (guestId !== visitorId) blocks.push(await upsertBlock({ ...base, kind: 'guest', value: guestId }));
+    }
+    if (who.user) {
+      who.user.blocked = true;
+      await who.user.save();
+      blocks.push(await upsertBlock({ ...base, kind: 'user', value: String(who.user._id) }));
+    }
+    // A signed-in account already covers its own phone and email; these are what a guest typed.
+    for (const phone of who.phones) {
+      if (phone !== normalizePhone(who.user?.phone || '')) blocks.push(await upsertBlock({ ...base, kind: 'phone', value: phone }));
+    }
+    for (const email of who.emails) {
+      if (email !== normalizeEmail(who.user?.email || '')) blocks.push(await upsertBlock({ ...base, kind: 'email', value: email }));
+    }
+    res.json({ ok: true, blocked: true, count: blocks.filter(Boolean).length });
+  })
+);
+
+router.delete(
+  '/admin/visitors/:visitorId/block',
+  asyncHandler(async (req, res) => {
+    const visitorId = String(req.params.visitorId).slice(0, 64);
+    const who = await visitorSignals(visitorId);
+    const ops = [
+      deactivateBlocks({ visitorId }),
+      deactivateBlocks({ kind: 'guest', value: { $in: [visitorId, ...who.guestIds] } }),
+      ...(who.phones.length ? [deactivateBlocks({ kind: 'phone', value: { $in: who.phones } })] : []),
+      ...(who.emails.length ? [deactivateBlocks({ kind: 'email', value: { $in: who.emails } })] : []),
+    ];
+    if (who.user) {
+      who.user.blocked = false;
+      ops.push(who.user.save(), deactivateBlocks({ kind: 'user', value: String(who.user._id) }));
+      if (who.user.phone) ops.push(deactivateBlocks({ kind: 'phone', value: normalizePhone(who.user.phone) }));
+      if (who.user.email) ops.push(deactivateBlocks({ kind: 'email', value: normalizeEmail(who.user.email) }));
+    }
+    await Promise.all(ops);
+    res.json({ ok: true, blocked: false });
+  })
+);
+
 /* ---------- one visitor: full history ---------- */
 router.get(
   '/admin/visitors/:visitorId',
@@ -292,7 +414,7 @@ router.get(
     const [events, allVisits, user, carts, orders] = await Promise.all([
       MallEvent.find({ visitorId: { $in: ids } }).sort({ at: -1 }).limit(1500).lean(),
       ids.length > 1 ? MallVisit.find({ visitorId: { $in: ids } }).sort({ day: -1 }).limit(200).lean() : visits,
-      userId ? MallCustomer.findById(userId).select('name phone email avatar createdAt source googleId').lean() : null,
+      userId ? MallCustomer.findById(userId).select('name phone email avatar createdAt source googleId role').lean() : null,
       MallCart.find({ $or: [{ guestId: { $in: visits.map((v) => v.guestId).filter(Boolean) } }, ...(userId ? [{ user: userId }] : [])] })
         .sort({ lastSeenAt: -1 })
         .limit(5)
@@ -336,6 +458,7 @@ router.get(
       });
 
     const latest = visits[0];
+    const blockedNow = (await blockedVisitorIds(visits.map((v) => ({ visitorId, guestId: v.guestId, userId: v.userId })))).has(visitorId);
     res.json({
       visitor: {
         visitorId,
@@ -359,6 +482,8 @@ router.get(
         source: first?.source || latest.source || '',
         campaign: first?.campaign || '',
         live: latest.lastSeenAt && Date.now() - new Date(latest.lastSeenAt).getTime() < LIVE_MS,
+        blocked: blockedNow,
+        isAdmin: user?.role === 'admin',
       },
       carts: carts.map((c) => ({ status: c.status, items: c.items.map((i) => ({ title: i.title, qty: i.qty, href: i.href })), lastSeenAt: c.lastSeenAt })),
       orders: orders.map((o) => ({ id: String(o._id), orderNumber: o.orderNumber, total: o.total, status: o.status, createdAt: o.createdAt })),

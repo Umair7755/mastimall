@@ -352,6 +352,18 @@ export const supportAdminStatusSchema = z.object({
 });
 
 /** A vendor on a product. Only the name is required, so it can be saved quickly at the market. */
+/** A vendor on its own (Admin → Vendors), without one product's stock and price. */
+export const vendorSchema = z.object({
+  name: z.string().trim().min(2, 'Enter the vendor name.').max(80),
+  phone: z.string().trim().max(20).optional().default(''),
+  address: z.string().trim().max(300).optional().default(''),
+  cards: z
+    .array(z.object({ url: z.string().max(600).regex(/^https?:\/\//i) }))
+    .max(6)
+    .optional()
+    .default([]),
+});
+
 export const productVendorSchema = z.object({
   vendorId: z.string().min(1).optional(),
   name: z

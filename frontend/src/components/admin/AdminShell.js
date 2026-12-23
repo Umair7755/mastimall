@@ -24,6 +24,7 @@ import {
   Radar,
   Gift,
   Calculator,
+  Factory,
 } from "lucide-react";
 import { adminFetch } from "@/lib/admin";
 import { ADMIN_BADGES_REFRESH } from "@/lib/adminEvents";
@@ -34,6 +35,7 @@ const NAV = [
   { href: "/admin", label: "Dashboard", icon: LayoutDashboard, exact: true },
   { href: "/admin/products", label: "Products", icon: Package },
   { href: "/admin/categories", label: "Categories", icon: FolderTree },
+  { href: "/admin/vendors", label: "Vendors", icon: Factory },
   { href: "/admin/orders", label: "Orders", icon: ShoppingBag, badgeKey: "newOrders" },
   { href: "/admin/money", label: "Money", icon: Wallet },
   { href: "/admin/rewards", label: "Rewards", icon: Gift },

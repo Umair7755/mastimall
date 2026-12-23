@@ -12,8 +12,10 @@ import {
   FilterBar,
   PageHeader,
   Pagination,
+  StatCard,
 } from "@/components/admin/ui";
 import { adminFetch } from "@/lib/admin";
+import { ALL_TIME, DateRangeFilter, applyRange, rangeFromSearch } from "@/components/admin/DateRangeFilter";
 import { refreshAdminBadges } from "@/lib/adminEvents";
 import { cn } from "@/lib/cn";
 
@@ -83,8 +85,9 @@ function AdminCartsPageInner() {
   const initialKind = ["abandoned", "open", "all"].includes(searchParams.get("kind"))
     ? searchParams.get("kind")
     : "abandoned";
-  const [q, setQ] = useState("");
+  const [q, setQ] = useState(() => searchParams.get("q") || "");
   const [kind, setKind] = useState(initialKind);
+  const [range, setRange] = useState(() => rangeFromSearch(searchParams, ALL_TIME));
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(10);
   const [data, setData] = useState(null);
@@ -95,6 +98,7 @@ function AdminCartsPageInner() {
   async function load({
     nextQ = q,
     nextKind = kind,
+    nextRange = range,
     nextPage = page,
     nextLimit = limit,
     silent = false,
@@ -107,6 +111,7 @@ function AdminCartsPageInner() {
       _t: String(Date.now()),
     });
     if (nextQ) params.set("q", nextQ);
+    applyRange(params, nextRange);
     try {
       setData(await adminFetch(`/admin/carts?${params}`));
       setError("");
@@ -120,7 +125,7 @@ function AdminCartsPageInner() {
   useEffect(() => {
     load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page, limit, kind]);
+  }, [page, limit, kind, range]);
 
   useEffect(() => {
     const POLL_MS = 8000;
@@ -137,7 +142,7 @@ function AdminCartsPageInner() {
       document.removeEventListener("visibilitychange", onFocus);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page, limit, kind, q]);
+  }, [page, limit, kind, q, range]);
 
   function search(event) {
     event.preventDefault();
@@ -193,25 +198,43 @@ function AdminCartsPageInner() {
     <div>
       <PageHeader
         title="Carts"
-        description="Each number is shoppers (people), not products. Open a row to see which items they added."
+        description={
+          range.from
+            ? "Shoppers last active in these dates. Each number is people, not products."
+            : "Each number is shoppers (people), not products. Tap a card to switch the list."
+        }
+        actions={
+          <DateRangeFilter
+            value={range}
+            label="Last active"
+            onChange={(next) => {
+              setRange(next);
+              setPage(1);
+            }}
+            className="w-full min-[420px]:w-56"
+          />
+        }
       />
 
       <div className="mb-4 grid grid-cols-3 gap-2 sm:gap-3">
-        <Card className="p-3">
-          <p className="text-xs font-semibold leading-tight text-slate-500 sm:text-[11px] sm:uppercase sm:tracking-wide">Left without buying</p>
-          <p className="mt-1 text-2xl font-semibold tabular-nums">{summary.abandoned}</p>
-          <p className="hidden text-xs text-slate-500 sm:block">Shoppers idle 2h+ with items still in cart</p>
-        </Card>
-        <Card className="p-3">
-          <p className="text-xs font-semibold leading-tight text-slate-500 sm:text-[11px] sm:uppercase sm:tracking-wide">Shopping now</p>
-          <p className="mt-1 text-2xl font-semibold tabular-nums">{summary.open}</p>
-          <p className="hidden text-xs text-slate-500 sm:block">Shoppers active in the last 2 hours</p>
-        </Card>
-        <Card className="p-3">
-          <p className="text-xs font-semibold leading-tight text-slate-500 sm:text-[11px] sm:uppercase sm:tracking-wide">Total shoppers</p>
-          <p className="mt-1 text-2xl font-semibold tabular-nums">{summary.all}</p>
-          <p className="hidden text-xs text-slate-500 sm:block">People with items in cart (not product count)</p>
-        </Card>
+        {[
+          { id: "abandoned", label: "Left without buying", value: summary.abandoned, hint: "Idle 2h+ with items still in cart", tone: "rose" },
+          { id: "open", label: "Shopping now", value: summary.open, hint: "Active in the last 2 hours", tone: "amber" },
+          { id: "all", label: "Total shoppers", value: summary.all, hint: "People with items in cart", tone: "indigo" },
+        ].map((card) => (
+          <StatCard
+            key={card.id}
+            label={card.label}
+            value={card.value}
+            hint={<span className="hidden sm:inline">{card.hint}</span>}
+            tone={card.tone}
+            active={kind === card.id}
+            onClick={() => {
+              setKind(card.id);
+              setPage(1);
+            }}
+          />
+        ))}
       </div>
 
       <Card className="mb-4 p-3">

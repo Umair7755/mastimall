@@ -6,7 +6,8 @@ import { requireMallAdmin } from './middleware/mallAuth.js';
 import { Product } from './models/Product.js';
 import { ProductVendor, Vendor } from './models/Vendor.js';
 import { isPkMobile, normalizePhone } from './lib/phone.js';
-import { productVendorSchema } from './validators.js';
+import { productVendorSchema, vendorSchema } from './validators.js';
+import { dateMatch } from './lib/dateRange.js';
 
 const router = Router();
 
@@ -47,6 +48,132 @@ async function countProducts(vendorIds) {
   ]);
   return new Map(rows.map((row) => [String(row._id), row.count]));
 }
+
+const escapeRegex = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/** Another vendor already saved with this mobile number, so the same shop is not added twice. */
+async function samePhoneVendor(phone, exceptId = null) {
+  if (!isPkMobile(phone)) return null;
+  return Vendor.findOne({ phone: normalizePhone(phone), ...(exceptId ? { _id: { $ne: exceptId } } : {}) })
+    .select('name')
+    .lean();
+}
+
+/* ---------- Admin → Vendors: list, one vendor, add, edit, delete ---------- */
+router.get(
+  '/admin/vendors/manage',
+  requireMallAdmin,
+  asyncHandler(async (req, res) => {
+    const page = Math.max(1, Number(req.query.page) || 1);
+    const limit = Math.min(50, Math.max(1, Number(req.query.limit) || 20));
+    const query = { ...dateMatch(req.query) };
+    const q = String(req.query.q || '').trim();
+    if (q) {
+      const pattern = new RegExp(escapeRegex(q), 'i');
+      query.$or = [{ name: pattern }, { phone: pattern }, { address: pattern }];
+    }
+    const [total, vendors, allVendors, linkedVendors, links] = await Promise.all([
+      Vendor.countDocuments(query),
+      Vendor.find(query)
+        .sort({ updatedAt: -1 })
+        .skip((page - 1) * limit)
+        .limit(limit)
+        .lean(),
+      Vendor.countDocuments({}),
+      ProductVendor.distinct('vendor'),
+      ProductVendor.countDocuments({}),
+    ]);
+    const counts = await countProducts(vendors.map((vendor) => vendor._id));
+    res.json({
+      items: vendors.map((vendor) => ({
+        ...presentVendor(vendor),
+        productCount: counts.get(String(vendor._id)) || 0,
+        createdAt: vendor.createdAt,
+        updatedAt: vendor.updatedAt,
+      })),
+      total,
+      page,
+      pages: Math.max(1, Math.ceil(total / limit)),
+      summary: { vendors: allVendors, withProducts: linkedVendors.length, links },
+    });
+  })
+);
+
+router.get(
+  '/admin/vendors/:id',
+  requireMallAdmin,
+  asyncHandler(async (req, res) => {
+    const vendor = await Vendor.findById(req.params.id).lean();
+    if (!vendor) throw new HttpError(404, 'Vendor not found');
+    const links = (
+      await ProductVendor.find({ vendor: vendor._id })
+        .sort({ updatedAt: -1 })
+        .populate('product', 'title images status price')
+        .lean()
+    ).filter((link) => link.product);
+    res.json({
+      vendor: { ...presentVendor(vendor), productCount: links.length, createdAt: vendor.createdAt, updatedAt: vendor.updatedAt },
+      products: links.map((link) => ({
+        linkId: String(link._id),
+        id: String(link.product._id),
+        title: link.product.title,
+        image: link.product.images?.[0]?.url || '',
+        status: link.product.status,
+        salePrice: link.product.price ?? null,
+        stock: link.stock ?? null,
+        price: link.price ?? null,
+      })),
+    });
+  })
+);
+
+router.post(
+  '/admin/vendors',
+  requireMallAdmin,
+  validate(vendorSchema),
+  asyncHandler(async (req, res) => {
+    const twin = await samePhoneVendor(req.body.phone);
+    if (twin) throw new HttpError(409, `${twin.name} is already saved with this phone number.`);
+    const vendor = await Vendor.create(vendorFields(req.body));
+    res.status(201).json({ vendor: { ...presentVendor(vendor), productCount: 0, createdAt: vendor.createdAt, updatedAt: vendor.updatedAt } });
+  })
+);
+
+router.patch(
+  '/admin/vendors/:id',
+  requireMallAdmin,
+  validate(vendorSchema),
+  asyncHandler(async (req, res) => {
+    const vendor = await Vendor.findById(req.params.id);
+    if (!vendor) throw new HttpError(404, 'Vendor not found');
+    const twin = await samePhoneVendor(req.body.phone, vendor._id);
+    if (twin) throw new HttpError(409, `${twin.name} is already saved with this phone number.`);
+    vendor.set(vendorFields(req.body));
+    await vendor.save();
+    const counts = await countProducts([vendor._id]);
+    res.json({
+      vendor: {
+        ...presentVendor(vendor),
+        productCount: counts.get(String(vendor._id)) || 0,
+        createdAt: vendor.createdAt,
+        updatedAt: vendor.updatedAt,
+      },
+    });
+  })
+);
+
+/** Deletes the vendor and takes it off every product it was on. Products themselves stay. */
+router.delete(
+  '/admin/vendors/:id',
+  requireMallAdmin,
+  asyncHandler(async (req, res) => {
+    const vendor = await Vendor.findById(req.params.id).select('_id');
+    if (!vendor) throw new HttpError(404, 'Vendor not found');
+    const { deletedCount } = await ProductVendor.deleteMany({ vendor: vendor._id });
+    await Vendor.deleteOne({ _id: vendor._id });
+    res.json({ ok: true, removedFromProducts: deletedCount });
+  })
+);
 
 /** Saved vendors, used to fill the form when the same vendor sells another product. */
 router.get(

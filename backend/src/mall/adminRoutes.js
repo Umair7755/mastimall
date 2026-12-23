@@ -61,6 +61,7 @@ import { MallVisit } from './models/MallVisit.js';
 import { MallCart } from './models/MallCart.js';
 import { MallBlocklist } from './models/MallBlocklist.js';
 import { karachiDayKey, karachiDayRange } from './lib/analyticsDay.js';
+import { dateMatch, karachiTodayStart, readDateRange } from './lib/dateRange.js';
 import { ensureResumeToken } from './lib/cartResume.js';
 import { appendMessage, presentMessage, presentThread } from './lib/support.js';
 import { readSupportRevision } from './lib/catalogRevision.js';
@@ -352,7 +353,10 @@ admin.get(
 admin.get(
   '/admin/dashboard',
   requireMallAdmin,
-  asyncHandler(async (_req, res) => {
+  asyncHandler(async (req, res) => {
+    // Optional dates: revenue, orders, status mix, top products and visits follow them. "Today" cards never do.
+    const range = readDateRange(req.query);
+    const dated = dateMatch(req.query);
     const since = new Date();
     since.setDate(since.getDate() - 13);
     since.setHours(0, 0, 0, 0);
@@ -360,8 +364,7 @@ admin.get(
     // Revenue is booked only after successful delivery.
     const deliveredOnly = { status: 'delivered' };
 
-    const todayStart = new Date();
-    todayStart.setHours(0, 0, 0, 0);
+    const todayStart = karachiTodayStart();
 
     const todayKey = karachiDayKey();
     const visitDays = karachiDayRange(30);
@@ -407,17 +410,17 @@ admin.get(
       Product.countDocuments({ status: 'active', stock: { $lte: 0 } }),
       MallCustomer.countDocuments({ role: { $ne: 'admin' } }),
       MallCustomer.countDocuments({ role: 'admin' }),
-      MallOrder.countDocuments({}),
+      MallOrder.countDocuments(dated),
       MallOrder.countDocuments({ createdAt: { $gte: todayStart } }),
       MallOrder.aggregate([
-        { $match: deliveredOnly },
+        { $match: { ...deliveredOnly, ...dated } },
         { $group: { _id: null, revenue: { $sum: '$total' }, orders: { $sum: 1 } } },
       ]),
       MallOrder.aggregate([
         { $match: { createdAt: { $gte: todayStart }, ...deliveredOnly } },
         { $group: { _id: null, revenue: { $sum: '$total' }, orders: { $sum: 1 } } },
       ]),
-      MallOrder.aggregate([{ $group: { _id: '$status', count: { $sum: 1 } } }]),
+      MallOrder.aggregate([{ $match: dated }, { $group: { _id: '$status', count: { $sum: 1 } } }]),
       MallOrder.aggregate([
         { $match: { createdAt: { $gte: since }, ...deliveredOnly } },
         {
@@ -430,7 +433,7 @@ admin.get(
         { $sort: { _id: 1 } },
       ]),
       MallOrder.aggregate([
-        { $match: deliveredOnly },
+        { $match: { ...deliveredOnly, ...dated } },
         { $unwind: '$items' },
         {
           $group: {
@@ -445,7 +448,7 @@ admin.get(
       ]),
       MallOrder.find({}).sort({ createdAt: -1 }).limit(8),
       MallVisit.countDocuments({ day: todayKey }),
-      MallVisit.countDocuments({}),
+      MallVisit.countDocuments(range ? { day: { $gte: range.from, $lte: range.to } } : {}),
       MallVisit.aggregate([
         { $match: { day: { $gte: visitSince } } },
         { $group: { _id: '$day', visits: { $sum: 1 } } },
@@ -482,6 +485,7 @@ admin.get(
     }));
 
     res.json({
+      range: range ? { from: range.from, to: range.to } : null,
       summary: {
         revenue: revenueAgg[0]?.revenue || 0,
         orders: revenueAgg[0]?.orders || 0,
@@ -529,6 +533,10 @@ admin.get(
     const limit = Math.min(50, Math.max(1, Number(req.query.limit) || 20));
     const query = {};
     if (req.query.status) query.status = String(req.query.status);
+    Object.assign(query, dateMatch(req.query));
+    // Same rules as the dashboard cards: only products on the store count as low / out of stock.
+    if (req.query.stock === 'low') Object.assign(query, { status: 'active', stock: { $gt: 0, $lte: 5 } });
+    if (req.query.stock === 'out') Object.assign(query, { status: 'active', stock: { $lte: 0 } });
     if (req.query.q) {
       const pattern = new RegExp(escapeRegex(String(req.query.q).trim()), 'i');
       query.$or = [{ title: pattern }, { slug: pattern }, { brand: pattern }, { sku: pattern }];
@@ -800,9 +808,12 @@ admin.get(
   asyncHandler(async (req, res) => {
     const page = Math.max(1, Number(req.query.page) || 1);
     const limit = Math.min(50, Math.max(1, Number(req.query.limit) || 20));
-    const query = {};
+    // Placed between these dates (Pakistan days). The stats below follow the same dates.
+    const dated = dateMatch(req.query);
+    const query = { ...dated };
     if (req.query.status) query.status = String(req.query.status);
-    if (req.query.advancePlan) query['payment.advancePlan'] = String(req.query.advancePlan);
+    if (req.query.advancePlan === 'any') query['payment.advancePlan'] = { $in: ['25', '50', '100'] };
+    else if (req.query.advancePlan) query['payment.advancePlan'] = String(req.query.advancePlan);
     if (req.query.advanceStatus) query['payment.advanceStatus'] = String(req.query.advanceStatus);
     if (req.query.courier) query['shipping.courier'] = String(req.query.courier);
     if (req.query.q) {
@@ -817,8 +828,7 @@ admin.get(
       ];
     }
 
-    const todayStart = new Date();
-    todayStart.setHours(0, 0, 0, 0);
+    const todayStart = karachiTodayStart();
 
     const [total, items, statusRows, todayOrders, todayRevenueAgg, allCount, advancePending, advanceRows] =
       await Promise.all([
@@ -827,16 +837,16 @@ admin.get(
           .sort({ createdAt: -1 })
           .skip((page - 1) * limit)
           .limit(limit),
-        MallOrder.aggregate([{ $group: { _id: '$status', count: { $sum: 1 } } }]),
+        MallOrder.aggregate([{ $match: dated }, { $group: { _id: '$status', count: { $sum: 1 } } }]),
         MallOrder.countDocuments({ createdAt: { $gte: todayStart } }),
         MallOrder.aggregate([
           { $match: { createdAt: { $gte: todayStart }, status: { $ne: 'cancelled' } } },
           { $group: { _id: null, total: { $sum: '$total' } } },
         ]),
-        MallOrder.countDocuments({}),
-        MallOrder.countDocuments({ 'payment.advanceStatus': 'pending' }),
+        MallOrder.countDocuments(dated),
+        MallOrder.countDocuments({ ...dated, 'payment.advanceStatus': 'pending' }),
         MallOrder.aggregate([
-          { $match: { 'payment.advancePlan': { $in: ['25', '50', '100'] } } },
+          { $match: { ...dated, 'payment.advancePlan': { $in: ['25', '50', '100'] } } },
           {
             $group: {
               _id: '$payment.advancePlan',
@@ -905,6 +915,8 @@ admin.get(
         { 'customer.phone': { $exists: true, $nin: [null, ''] } },
         { 'customer.email': { $exists: true, $nin: [null, ''] } },
       ],
+      // Only people who ordered between these dates.
+      ...dateMatch(req.query),
     };
     if (pattern) {
       match.$and = [
@@ -1001,6 +1013,9 @@ admin.get(
     } else if (kind === 'all') {
       query = { ...base };
     }
+    // Last active between these dates (the kind already limits lastSeenAt, so both must hold).
+    const seenIn = dateMatch(req.query, 'lastSeenAt');
+    if (seenIn.lastSeenAt) query.$and = [...(query.$and || []), seenIn];
 
     if (req.query.q) {
       const pattern = new RegExp(escapeRegex(String(req.query.q).trim()), 'i');
@@ -1026,8 +1041,8 @@ admin.get(
         .skip((page - 1) * limit)
         .limit(limit)
         .lean(),
-      MallCart.countDocuments({ ...base, lastSeenAt: { $gt: abandonCutoff } }),
-      MallCart.countDocuments({ ...base, lastSeenAt: { $lte: abandonCutoff } }),
+      MallCart.countDocuments({ ...base, $and: [{ lastSeenAt: { $gt: abandonCutoff } }, seenIn] }),
+      MallCart.countDocuments({ ...base, $and: [{ lastSeenAt: { $lte: abandonCutoff } }, seenIn] }),
     ]);
 
     res.json({
@@ -1066,6 +1081,7 @@ admin.get(
     const activeOnly = String(req.query.active || '1') !== '0';
     const query = activeOnly ? { active: true } : {};
     if (req.query.kind) query.kind = String(req.query.kind);
+    Object.assign(query, dateMatch(req.query));
     if (req.query.q) {
       const pattern = new RegExp(escapeRegex(String(req.query.q).trim()), 'i');
       query.$or = [{ value: pattern }, { label: pattern }, { reason: pattern }, { visitorId: pattern }];
@@ -1359,14 +1375,15 @@ admin.get(
     const limit = Math.min(50, Math.max(1, Number(req.query.limit) || 20));
     const query = {};
     if (req.query.role) query.role = String(req.query.role);
+    // Joined between these dates.
+    Object.assign(query, dateMatch(req.query));
     if (req.query.q) {
       const pattern = new RegExp(escapeRegex(String(req.query.q).trim()), 'i');
       query.$or = [{ name: pattern }, { email: pattern }, { phone: pattern }];
     }
 
     const todayKey = karachiDayKey();
-    const todayStart = new Date();
-    todayStart.setHours(0, 0, 0, 0);
+    const todayStart = karachiTodayStart();
 
     const [total, items, customerCount, adminCount, newToday, visitsToday, signedInVisitsToday] =
       await Promise.all([
@@ -1944,6 +1961,8 @@ admin.get(
     const limit = Math.min(50, Math.max(1, Number(req.query.limit) || 20));
     const query = {};
     if (req.query.status === 'open' || req.query.status === 'closed') query.status = req.query.status;
+    // Chats with a message between these dates.
+    Object.assign(query, dateMatch(req.query, 'lastMessageAt'));
     if (req.query.q) {
       const pattern = new RegExp(escapeRegex(String(req.query.q).trim()), 'i');
       query.$or = [{ name: pattern }, { phone: pattern }, { lastPreview: pattern }];

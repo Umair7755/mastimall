@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { ChevronDown, MessageCircle, Phone } from "lucide-react";
+import { Suspense, useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { CalendarClock, ChevronDown, MessageCircle, Phone, X } from "lucide-react";
 import {
   AdminButton,
   AdminSelect,
@@ -13,6 +14,7 @@ import {
   StatCard,
 } from "@/components/admin/ui";
 import { adminFetch, formatMoney } from "@/lib/admin";
+import { ALL_TIME, DateRangeFilter, applyRange, pkToday, rangeFromSearch, rangeLabel } from "@/components/admin/DateRangeFilter";
 import { OrderCourier } from "@/components/admin/OrderCourier";
 import { refreshAdminBadges } from "@/lib/adminEvents";
 import { cn } from "@/lib/cn";
@@ -25,6 +27,7 @@ const ADVANCE_FILTERS = [
   { value: "25", label: "Advance 25%" },
   { value: "50", label: "Advance 50%" },
   { value: "100", label: "Advance 100%" },
+  { value: "any", label: "Any advance" },
 ];
 
 function tone(status) {
@@ -79,10 +82,49 @@ function advanceStatusLabel(status) {
   return "";
 }
 
+/** "Today, 3:12 pm" / "Yesterday, 9:05 am" / "Mon 21 Dec, 4:40 pm" in Pakistan time. */
+function placedAt(value) {
+  if (!value) return "";
+  const date = new Date(value);
+  const day = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Karachi" }).format(date);
+  const time = date.toLocaleTimeString("en-PK", { timeZone: "Asia/Karachi", hour: "numeric", minute: "2-digit" });
+  const today = pkToday();
+  const yesterday = new Date(`${today}T12:00:00Z`);
+  yesterday.setUTCDate(yesterday.getUTCDate() - 1);
+  if (day === today) return `Today, ${time}`;
+  if (day === yesterday.toISOString().slice(0, 10)) return `Yesterday, ${time}`;
+  const sameYear = day.slice(0, 4) === today.slice(0, 4);
+  const dateText = date.toLocaleDateString("en-PK", {
+    timeZone: "Asia/Karachi",
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    ...(sameYear ? {} : { year: "numeric" }),
+  });
+  return `${dateText}, ${time}`;
+}
+
+const STATUS_VALUES = new Set(STATUSES);
+const PLAN_VALUES = new Set(["none", "25", "50", "100", "any"]);
+
 export default function AdminOrdersPage() {
-  const [q, setQ] = useState("");
-  const [status, setStatus] = useState("");
-  const [advancePlan, setAdvancePlan] = useState("");
+  return (
+    <Suspense fallback={<p className="text-sm text-slate-500">Loading orders…</p>}>
+      <AdminOrdersPageInner />
+    </Suspense>
+  );
+}
+
+function AdminOrdersPageInner() {
+  // Links from the dashboard: ?status=new, ?range=today, ?from=…&to=…, ?q=MM-1234, ?advanceStatus=pending
+  const searchParams = useSearchParams();
+  const [q, setQ] = useState(() => searchParams.get("q") || "");
+  const [status, setStatus] = useState(() => (STATUS_VALUES.has(searchParams.get("status")) ? searchParams.get("status") : ""));
+  const [advancePlan, setAdvancePlan] = useState(() =>
+    PLAN_VALUES.has(searchParams.get("advancePlan")) ? searchParams.get("advancePlan") : ""
+  );
+  const [advanceStatus, setAdvanceStatus] = useState(() => (searchParams.get("advanceStatus") === "pending" ? "pending" : ""));
+  const [range, setRange] = useState(() => rangeFromSearch(searchParams, ALL_TIME));
   const [courierFilter, setCourierFilter] = useState("");
   const [couriers, setCouriers] = useState([]);
   const [page, setPage] = useState(1);
@@ -97,6 +139,8 @@ export default function AdminOrdersPage() {
     nextStatus = status,
     nextAdvance = advancePlan,
     nextCourier = courierFilter,
+    nextAdvanceStatus = advanceStatus,
+    nextRange = range,
     nextPage = page,
     nextLimit = limit,
   } = {}) {
@@ -110,6 +154,8 @@ export default function AdminOrdersPage() {
     if (nextStatus) params.set("status", nextStatus);
     if (nextAdvance) params.set("advancePlan", nextAdvance);
     if (nextCourier) params.set("courier", nextCourier);
+    if (nextAdvanceStatus) params.set("advanceStatus", nextAdvanceStatus);
+    applyRange(params, nextRange);
     try {
       setData(await adminFetch(`/admin/orders?${params}`));
       setError("");
@@ -177,40 +223,100 @@ export default function AdminOrdersPage() {
     load({ nextAdvance, nextPage: 1 });
   }
 
+  /** A card is a quick filter: tap again to switch it off. */
+  function toggleStatus(nextStatus) {
+    filterByStatus(status === nextStatus ? "" : nextStatus);
+  }
+
+  function toggleAdvance(nextAdvance) {
+    filterByAdvance(advancePlan === nextAdvance ? "" : nextAdvance);
+  }
+
+  function toggleAdvancePending() {
+    const next = advanceStatus === "pending" ? "" : "pending";
+    setAdvanceStatus(next);
+    setPage(1);
+    load({ nextAdvanceStatus: next, nextPage: 1 });
+  }
+
+  function changeRange(nextRange) {
+    setRange(nextRange);
+    setPage(1);
+    load({ nextRange, nextPage: 1 });
+  }
+
+  function showToday() {
+    const today = pkToday();
+    changeRange(range.preset === "today" ? ALL_TIME : { preset: "today", from: today, to: today });
+  }
+
+  function clearAll() {
+    setQ("");
+    setStatus("");
+    setAdvancePlan("");
+    setAdvanceStatus("");
+    setCourierFilter("");
+    setRange(ALL_TIME);
+    setPage(1);
+    load({ nextQ: "", nextStatus: "", nextAdvance: "", nextAdvanceStatus: "", nextCourier: "", nextRange: ALL_TIME, nextPage: 1 });
+  }
+
   const stats = data?.stats || {};
+  const dated = Boolean(range.from);
+  const period = rangeLabel(range);
+  const filtered = Boolean(q || status || advancePlan || advanceStatus || courierFilter || dated);
 
   return (
     <div>
-      <PageHeader title="Orders" description="Track fulfillment, advance payments, and receipts." />
+      <PageHeader
+        title="Orders"
+        description={
+          dated
+            ? `Showing orders placed: ${period} (Pakistan time). The cards count the same dates.`
+            : "Track fulfillment, advance payments, and receipts. Tap a card to filter."
+        }
+        actions={<DateRangeFilter value={range} onChange={changeRange} className="w-full min-[420px]:w-60" />}
+      />
 
       <div className="mb-2 grid grid-cols-2 gap-2 sm:mb-4 sm:gap-3 xl:grid-cols-4">
-        <button type="button" className="cursor-pointer text-left" onClick={() => filterByStatus("")}>
-          <StatCard
-            label="All orders"
-            value={stats.all ?? 0}
-            hint={`${stats.today ?? 0} placed today`}
-            tone={!status ? "indigo" : "slate"}
-          />
-        </button>
-        <button type="button" className="cursor-pointer text-left" onClick={() => filterByStatus("new")}>
-          <StatCard
-            label="New"
-            value={stats.new ?? 0}
-            hint="Waiting for confirmation"
-            tone={status === "new" ? "amber" : "slate"}
-          />
-        </button>
+        <StatCard
+          label={dated ? `Orders · ${period}` : "All orders"}
+          value={stats.all ?? 0}
+          hint={`${stats.today ?? 0} placed today`}
+          tone="indigo"
+          active={!status && !advancePlan && !advanceStatus}
+          onClick={() => {
+            setAdvanceStatus("");
+            setAdvancePlan("");
+            setStatus("");
+            setPage(1);
+            load({ nextStatus: "", nextAdvance: "", nextAdvanceStatus: "", nextPage: 1 });
+          }}
+        />
+        <StatCard
+          label="New"
+          value={stats.new ?? 0}
+          hint="Waiting for confirmation"
+          tone="amber"
+          active={status === "new"}
+          onClick={() => toggleStatus("new")}
+        />
         <StatCard
           label="Advance pending"
           value={stats.advancePending ?? 0}
           hint="Receipts to verify"
           tone="amber"
+          active={advanceStatus === "pending"}
+          onClick={toggleAdvancePending}
         />
         <StatCard
           label="Today sales"
           value={formatMoney(stats.todaySales ?? 0)}
-          hint="Excludes cancelled"
+          hint={`${stats.today ?? 0} orders today · excludes cancelled`}
           tone="emerald"
+          active={range.preset === "today"}
+          onClick={showToday}
+          title="Show today's orders"
         />
       </div>
 
@@ -232,19 +338,21 @@ export default function AdminOrdersPage() {
           value={formatMoney(stats.advanceCollected ?? 0)}
           hint="From 25/50/100% plans"
           tone="emerald"
+          active={advancePlan === "any"}
+          onClick={() => toggleAdvance("any")}
+          title="Show orders with an advance plan"
         />
         <StatCard
           label="Discounts given"
           value={formatMoney(stats.discountGiven ?? 0)}
           hint="Product discounts only"
           tone="indigo"
+          active={advancePlan === "any"}
+          onClick={() => toggleAdvance("any")}
+          title="Show orders with an advance discount"
         />
-        <button type="button" className="cursor-pointer text-left" onClick={() => filterByAdvance("25")}>
-          <StatCard label="Plan 25%" value={stats.byAdvance?.["25"] ?? 0} hint="5% off" tone={advancePlan === "25" ? "amber" : "slate"} />
-        </button>
-        <button type="button" className="cursor-pointer text-left" onClick={() => filterByAdvance("100")}>
-          <StatCard label="Plan 100%" value={stats.byAdvance?.["100"] ?? 0} hint="15% off" tone={advancePlan === "100" ? "emerald" : "slate"} />
-        </button>
+        <StatCard label="Plan 25%" value={stats.byAdvance?.["25"] ?? 0} hint="5% off" tone="amber" active={advancePlan === "25"} onClick={() => toggleAdvance("25")} />
+        <StatCard label="Plan 100%" value={stats.byAdvance?.["100"] ?? 0} hint="15% off" tone="emerald" active={advancePlan === "100"} onClick={() => toggleAdvance("100")} />
       </div>
 
       <div className="mb-4 grid grid-cols-2 gap-2 sm:gap-3 xl:grid-cols-5">
@@ -255,14 +363,15 @@ export default function AdminOrdersPage() {
           { key: "cancelled", tone: "rose", hint: "Not fulfilled" },
           { key: "returned", tone: "rose", hint: "Sent back" },
         ].map((item) => (
-          <button key={item.key} type="button" className="cursor-pointer text-left" onClick={() => filterByStatus(item.key)}>
-            <StatCard
-              label={statusLabel(item.key)}
-              value={stats[item.key] ?? 0}
-              hint={item.hint}
-              tone={status === item.key ? item.tone : "slate"}
-            />
-          </button>
+          <StatCard
+            key={item.key}
+            label={statusLabel(item.key)}
+            value={stats[item.key] ?? 0}
+            hint={item.hint}
+            tone={item.tone}
+            active={status === item.key}
+            onClick={() => toggleStatus(item.key)}
+          />
         ))}
       </div>
       </div>
@@ -304,6 +413,23 @@ export default function AdminOrdersPage() {
         </FilterBar>
       </Card>
 
+      {filtered && data ? (
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-indigo-50/70 px-3 py-2 text-sm text-indigo-900">
+          <span>
+            <b className="tabular-nums">{data.total}</b> order{data.total === 1 ? "" : "s"}
+            {dated ? <> · {period}</> : null}
+            {status ? <> · {statusLabel(status)}</> : null}
+            {advanceStatus ? <> · advance pending</> : null}
+            {advancePlan ? <> · {ADVANCE_FILTERS.find((item) => item.value === advancePlan)?.label}</> : null}
+            {courierFilter ? <> · {courierFilter}</> : null}
+            {q ? <> · “{q}”</> : null}
+          </span>
+          <button type="button" onClick={clearAll} className="inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-lg px-2 font-semibold text-indigo-700 hover:bg-indigo-100">
+            <X size={14} aria-hidden="true" /> Clear filters
+          </button>
+        </div>
+      ) : null}
+
       {error ? <p className="mb-3 text-sm text-rose-600">{error}</p> : null}
 
       <div data-list-top className="grid scroll-mt-16 grid-cols-1 gap-3">
@@ -326,6 +452,10 @@ export default function AdminOrdersPage() {
                       </Badge>
                     ) : null}
                   </div>
+                  <p className="mt-1 inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500">
+                    <CalendarClock size={13} aria-hidden="true" className="text-indigo-500" />
+                    <time dateTime={order.createdAt}>{placedAt(order.createdAt)}</time>
+                  </p>
                   <p className="mt-1 text-sm text-slate-500">
                     {order.customer?.name} · {order.customer?.phone} · {order.customer?.city}
                   </p>
@@ -508,7 +638,16 @@ export default function AdminOrdersPage() {
             </Card>
           );
         })}
-        {data && !data.items.length ? <p className="text-sm text-slate-500">No orders found.</p> : null}
+        {data && !data.items.length ? (
+          <Card className="p-6 text-center text-sm text-slate-500">
+            No orders {dated ? `for ${period.toLowerCase()}` : "found"}.
+            {filtered ? (
+              <button type="button" onClick={clearAll} className="ml-1 cursor-pointer font-semibold text-indigo-600 hover:underline">
+                Clear filters
+              </button>
+            ) : null}
+          </Card>
+        ) : null}
       </div>
 
       {data ? (

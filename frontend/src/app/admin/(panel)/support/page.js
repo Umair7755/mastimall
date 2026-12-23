@@ -13,6 +13,7 @@ import {
   Send,
 } from "lucide-react";
 import { adminFetch } from "@/lib/admin";
+import { ALL_TIME, DateRangeFilter, applyRange } from "@/components/admin/DateRangeFilter";
 import { refreshAdminBadges } from "@/lib/adminEvents";
 import { cn } from "@/lib/cn";
 import { whatsappChatUrl } from "@/lib/phone";
@@ -41,6 +42,7 @@ export default function AdminSupportPage() {
   const [detail, setDetail] = useState(null);
   const [status, setStatus] = useState("open");
   const [q, setQ] = useState("");
+  const [range, setRange] = useState(ALL_TIME);
   const [reply, setReply] = useState("");
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
@@ -61,6 +63,7 @@ export default function AdminSupportPage() {
     const nextQ = next.q ?? q;
     if (nextStatus) params.set("status", nextStatus);
     if (nextQ.trim()) params.set("q", nextQ.trim());
+    applyRange(params, next.range ?? range);
     const data = await adminFetch(`/admin/support/threads?${params}`);
     setThreads(data.items || []);
     setUnreadTotal(data.unreadTotal || 0);
@@ -90,7 +93,7 @@ export default function AdminSupportPage() {
       setLoadingList(false);
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [status]);
+  }, [status, range]);
 
   useEffect(() => {
     let cancelled = false;
@@ -109,7 +112,7 @@ export default function AdminSupportPage() {
       window.clearInterval(timer);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [status, q]);
+  }, [status, q, range]);
 
   useEffect(() => {
     if (!listRef.current) return;
@@ -273,6 +276,7 @@ export default function AdminSupportPage() {
                 </button>
               ))}
             </div>
+            <DateRangeFilter value={range} onChange={setRange} label="Last message" align="left" className="w-full" />
           </div>
 
           <div className="min-h-0 flex-1 lg:overflow-y-auto">

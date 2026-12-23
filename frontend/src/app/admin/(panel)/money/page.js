@@ -181,7 +181,14 @@ export default function AdminMoneyPage() {
       {!summary ? (
         <p className="text-sm text-slate-500">Loading…</p>
       ) : tab === "overview" ? (
-        <Overview summary={summary} />
+        <Overview
+          summary={summary}
+          onOpen={(nextTab, nextFilter) => {
+            setTab(nextTab);
+            if (nextFilter !== undefined) setBookFilter(nextFilter);
+            window.scrollTo({ top: 0, behavior: "smooth" });
+          }}
+        />
       ) : tab === "expenses" || tab === "capital" ? (
         <EntryTab
           key={tab}
@@ -220,16 +227,16 @@ export default function AdminMoneyPage() {
 
 /* ---------------- overview ---------------- */
 
-function Overview({ summary }) {
+function Overview({ summary, onOpen }) {
   const s = summary;
   const maxExpense = Math.max(1, ...s.expensesByType.map((e) => e.amount));
   return (
     <div className="grid gap-4">
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatCard label="Money in" value={formatMoney(s.cashIn.total)} hint="Couriers + online + other" tone="emerald" />
-        <StatCard label="Money out" value={formatMoney(s.cashOut.total)} hint="Expenses + withdrawals" tone="rose" />
-        <StatCard label="Net cash flow" value={`${s.net < 0 ? "−" : ""}${formatMoney(Math.abs(s.net))}`} hint="Money in − money out (capital not counted)" tone={s.net < 0 ? "rose" : "indigo"} />
-        <StatCard label="Pending from couriers" value={formatMoney(s.pending.totalOwed)} hint={`${formatMoney(s.pending.totalOnTheWay)} more on the way`} tone="amber" />
+        <StatCard label="Money in" value={formatMoney(s.cashIn.total)} hint="Couriers + online + other" tone="emerald" onClick={() => onOpen("book", "in")} />
+        <StatCard label="Money out" value={formatMoney(s.cashOut.total)} hint="Expenses + withdrawals" tone="rose" onClick={() => onOpen("book", "out")} />
+        <StatCard label="Net cash flow" value={`${s.net < 0 ? "−" : ""}${formatMoney(Math.abs(s.net))}`} hint="Money in − money out (capital not counted)" tone={s.net < 0 ? "rose" : "indigo"} onClick={() => onOpen("book", "")} />
+        <StatCard label="Pending from couriers" value={formatMoney(s.pending.totalOwed)} hint={`${formatMoney(s.pending.totalOnTheWay)} more on the way`} tone="amber" onClick={() => onOpen("couriers")} />
       </div>
 
       {/* accounts */}

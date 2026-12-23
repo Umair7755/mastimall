@@ -12,6 +12,7 @@ import {
   Pagination,
 } from "@/components/admin/ui";
 import { adminFetch } from "@/lib/admin";
+import { ALL_TIME, DateRangeFilter, applyRange } from "@/components/admin/DateRangeFilter";
 
 function formatWhen(value) {
   if (!value) return "—";
@@ -38,6 +39,7 @@ function kindTone(kind) {
 export default function AdminBlocklistPage() {
   const [q, setQ] = useState("");
   const [kind, setKind] = useState("");
+  const [range, setRange] = useState(ALL_TIME);
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(20);
   const [data, setData] = useState(null);
@@ -45,7 +47,7 @@ export default function AdminBlocklistPage() {
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState("");
 
-  async function load({ nextQ = q, nextKind = kind, nextPage = page, nextLimit = limit } = {}) {
+  async function load({ nextQ = q, nextKind = kind, nextRange = range, nextPage = page, nextLimit = limit } = {}) {
     setLoading(true);
     const params = new URLSearchParams({
       page: String(nextPage),
@@ -54,6 +56,7 @@ export default function AdminBlocklistPage() {
     });
     if (nextQ) params.set("q", nextQ);
     if (nextKind) params.set("kind", nextKind);
+    applyRange(params, nextRange);
     try {
       setData(await adminFetch(`/admin/blocklist?${params}`));
       setError("");
@@ -67,7 +70,7 @@ export default function AdminBlocklistPage() {
   useEffect(() => {
     load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page, limit, kind]);
+  }, [page, limit, kind, range]);
 
   function search(event) {
     event.preventDefault();
@@ -93,7 +96,22 @@ export default function AdminBlocklistPage() {
     <div>
       <PageHeader
         title="Blocklist"
-        description="One row per blocked account. Phone/email are still enforced from that account — no duplicate rows."
+        description={
+          range.from
+            ? "Blocks added in these dates."
+            : "One row per blocked account. Phone/email are still enforced from that account — no duplicate rows."
+        }
+        actions={
+          <DateRangeFilter
+            value={range}
+            label="Blocked on"
+            onChange={(next) => {
+              setRange(next);
+              setPage(1);
+            }}
+            className="w-full min-[420px]:w-56"
+          />
+        }
       />
 
       <Card className="mb-4 p-3">

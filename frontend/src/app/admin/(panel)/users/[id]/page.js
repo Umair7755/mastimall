@@ -111,6 +111,14 @@ export default function AdminUserDetailPage() {
   }
 
   const customer = data.customer;
+  // Their orders on the Orders page, found by phone (or email).
+  const who = customer.phone || customer.email || "";
+  const ordersHref = (status) => {
+    if (!who) return undefined;
+    const params = new URLSearchParams({ q: who });
+    if (status) params.set("status", status);
+    return `/admin/orders?${params}`;
+  };
   const summary = data.summary || {};
 
   return (
@@ -146,19 +154,27 @@ export default function AdminUserDetailPage() {
       />
 
       <div className="grid grid-cols-2 gap-2 sm:gap-3 xl:grid-cols-4">
-        <StatCard label="Total orders" value={summary.orderCount || 0} hint="All statuses" tone="indigo" />
+        <StatCard label="Total orders" value={summary.orderCount || 0} hint="All statuses" tone="indigo" href={ordersHref("")} />
         <StatCard
           label="Cancelled"
           value={summary.cancelledCount || 0}
           hint="Track repeat cancellations"
           tone="rose"
+          href={ordersHref("cancelled")}
         />
-        <StatCard label="Delivered" value={summary.deliveredCount || 0} hint={`${summary.returnedCount || 0} returned`} tone="emerald" />
+        <StatCard
+          label="Delivered"
+          value={summary.deliveredCount || 0}
+          hint={`${summary.returnedCount || 0} returned`}
+          tone="emerald"
+          href={ordersHref("delivered")}
+        />
         <StatCard
           label="Revenue"
           value={formatMoney(summary.revenue)}
           hint={`Delivered only · avg ${formatMoney(summary.avgOrderValue)}`}
           tone="amber"
+          href={ordersHref("delivered")}
         />
       </div>
 

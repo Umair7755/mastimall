@@ -1,14 +1,19 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { ChevronRight, MessageCircle, Phone, RefreshCw, ShoppingCart } from "lucide-react";
 import { Badge, Card, CardHeader, PageHeader, StatCard } from "@/components/admin/ui";
 import { adminFetch } from "@/lib/admin";
 import { cn } from "@/lib/cn";
 import { whatsappChatUrl } from "@/lib/phone";
 import { Avatar } from "@/components/admin/visitors/Avatar";
-import { DEVICE_LABEL, RANGES, pageName, pkTime, timeAgo } from "@/components/admin/visitors/bits";
+import { DEVICE_LABEL, pageName, pkTime, timeAgo } from "@/components/admin/visitors/bits";
+import { DateRangeFilter, presetRange, rangeFromSearch } from "@/components/admin/DateRangeFilter";
+
+/** Visitor history is big, so there is no "All time" here. */
+const VISITOR_PRESETS = ["today", "yesterday", "7d", "30d", "month", "lastMonth"];
 
 const TABS = [
   { id: "overview", label: "Overview" },
@@ -22,6 +27,7 @@ const FILTERS = [
   { id: "cart", label: "Added to cart, no order" },
   { id: "ordered", label: "Ordered" },
   { id: "returning", label: "Came back" },
+  { id: "blocked", label: "Blacklisted" },
 ];
 
 async function fetchTab(tab, range, filter) {
@@ -36,14 +42,36 @@ async function fetchTab(tab, range, filter) {
 }
 
 export default function AdminVisitorsPage() {
-  const [tab, setTab] = useState("overview");
-  const [rangeId, setRangeId] = useState("today");
-  const [filter, setFilter] = useState("");
+  return (
+    <Suspense fallback={<p className="text-sm text-slate-500">Loading…</p>}>
+      <AdminVisitorsPageInner />
+    </Suspense>
+  );
+}
+
+function AdminVisitorsPageInner() {
+  // Links: ?range=today|7d|30d, ?from=…&to=…, ?filter=known|cart|ordered|returning|blocked, ?tab=people|leads
+  const searchParams = useSearchParams();
+  const urlFilter = FILTERS.some((f) => f.id && f.id === searchParams.get("filter")) ? searchParams.get("filter") : "";
+  const [tab, setTab] = useState(() => {
+    const wanted = searchParams.get("tab");
+    if (TABS.some((t) => t.id === wanted)) return wanted;
+    return urlFilter ? "people" : "overview";
+  });
+  const [range, setRange] = useState(() => {
+    const picked = rangeFromSearch(searchParams, presetRange("today"));
+    return picked.from ? picked : presetRange("today");
+  });
+  const [filter, setFilter] = useState(urlFilter);
   const [data, setData] = useState({});
   const [error, setError] = useState("");
   const [tick, setTick] = useState(0);
-  const range = RANGES.find((r) => r.id === rangeId).range();
   const key = `${tab}|${range.from}|${range.to}|${filter}|${tick}`;
+
+  function openPeople(nextFilter) {
+    setFilter(nextFilter);
+    setTab("people");
+  }
 
   const apply = useCallback((next) => {
     if (next.error) return setError(next.error);
@@ -105,24 +133,39 @@ export default function AdminVisitorsPage() {
       </div>
 
       {tab !== "leads" ? (
-        <div className="mb-3 flex flex-wrap gap-1.5">
-          {RANGES.map((r) => (
-            <button
-              key={r.id}
-              type="button"
-              onClick={() => setRangeId(r.id)}
-              className={cn("h-9 rounded-full px-3 text-sm font-semibold transition", rangeId === r.id ? "bg-indigo-600 text-white" : "bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50")}
-            >
-              {r.label}
-            </button>
-          ))}
+        <div className="mb-3 flex flex-wrap items-center gap-2">
+          <DateRangeFilter
+            value={range}
+            onChange={(next) => setRange(next.from ? next : presetRange("today"))}
+            presets={VISITOR_PRESETS}
+            align="left"
+            className="w-full min-[420px]:w-64"
+          />
+          {/* One-tap shortcuts for the ranges used most. */}
+          <div className="flex gap-1.5">
+            {["today", "7d", "30d"].map((id) => {
+              const chip = presetRange(id);
+              const on = range.preset === id;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => setRange(chip)}
+                  aria-pressed={on}
+                  className={cn("h-9 rounded-full px-3 text-sm font-semibold transition", on ? "bg-indigo-600 text-white" : "bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50")}
+                >
+                  {id === "today" ? "Today" : id === "7d" ? "7 days" : "30 days"}
+                </button>
+              );
+            })}
+          </div>
         </div>
       ) : null}
 
       {error ? <p className="mb-3 text-sm text-rose-600">{error}</p> : null}
 
       {tab === "overview" ? (
-        data.overview ? <Overview o={data.overview} onOpenList={() => setTab("people")} /> : <Loading />
+        data.overview ? <Overview o={data.overview} onOpenList={openPeople} /> : <Loading />
       ) : tab === "people" ? (
         <People list={data.people} filter={filter} onFilter={setFilter} />
       ) : data.leads ? (
@@ -140,19 +183,29 @@ function Loading() {
 
 /* ---------------- overview ---------------- */
 
+/** Funnel steps that have a matching filter in the visitor list. */
+const FUNNEL_FILTER = { visit: "", cart: "cart", order: "ordered" };
+
 function Overview({ o, onOpenList }) {
   const top = Math.max(1, o.funnel[0]?.count || 0);
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatCard label="Visitors" value={o.totals.visitors} hint={`${o.totals.pages} pages opened`} tone="indigo" />
-        <StatCard label="Live now" value={o.totals.live} hint="On the store in the last 5 min" tone="emerald" />
-        <StatCard label="Known people" value={o.totals.known} hint="Signed in or gave their phone" tone="sky" />
-        <StatCard label="Came back" value={o.totals.returning} hint="Had visited before" tone="amber" />
+        <StatCard label="Visitors" value={o.totals.visitors} hint={`${o.totals.pages} pages opened`} tone="indigo" onClick={() => onOpenList("")} />
+        <StatCard
+          label="Live now"
+          value={o.totals.live}
+          hint="On the store in the last 5 min"
+          tone="emerald"
+          onClick={() => document.getElementById("live-now")?.scrollIntoView({ behavior: "smooth", block: "start" })}
+        />
+        <StatCard label="Known people" value={o.totals.known} hint="Signed in or gave their phone" tone="sky" onClick={() => onOpenList("known")} />
+        <StatCard label="Came back" value={o.totals.returning} hint="Had visited before" tone="amber" onClick={() => onOpenList("returning")} />
       </div>
 
       {o.live.length ? (
-        <Card>
+        <Card className="scroll-mt-20">
+          <span id="live-now" className="block scroll-mt-20" />
           <CardHeader title="On the store right now" />
           <ul className="divide-y divide-slate-100">
             {o.live.map((v) => (
@@ -187,7 +240,17 @@ function Overview({ o, onOpenList }) {
             return (
               <li key={step.key}>
                 <div className="flex items-baseline justify-between gap-3 text-sm">
-                  <span className="font-semibold text-slate-800">{step.label}</span>
+                  {FUNNEL_FILTER[step.key] !== undefined ? (
+                    <button
+                      type="button"
+                      onClick={() => onOpenList(FUNNEL_FILTER[step.key])}
+                      className="cursor-pointer font-semibold text-slate-800 underline-offset-2 hover:text-indigo-700 hover:underline"
+                    >
+                      {step.label}
+                    </button>
+                  ) : (
+                    <span className="font-semibold text-slate-800">{step.label}</span>
+                  )}
                   <span className="tabular-nums text-slate-700">
                     <b>{step.count}</b>
                     {i && prev ? <span className={cn("ml-2 text-xs", drop >= 70 ? "font-semibold text-rose-600" : "text-slate-400")}>−{drop}%</span> : null}
@@ -238,7 +301,7 @@ function Overview({ o, onOpenList }) {
         )}
       </Card>
 
-      <button type="button" onClick={onOpenList} className="inline-flex items-center justify-center gap-1 py-2 text-sm font-semibold text-indigo-600">
+      <button type="button" onClick={() => onOpenList("")} className="inline-flex items-center justify-center gap-1 py-2 text-sm font-semibold text-indigo-600">
         See every visitor and their path <ChevronRight size={16} aria-hidden="true" />
       </button>
     </div>
@@ -316,6 +379,7 @@ function People({ list, filter, onFilter }) {
                     </span>
                     <span className="mt-1 flex flex-wrap gap-1">
                       {v.ordered ? <Badge tone="green">Ordered</Badge> : v.reachedCheckout ? <Badge tone="amber">Reached checkout</Badge> : v.addedToCart ? <Badge tone="amber">Added to cart</Badge> : null}
+                      {v.blocked ? <Badge tone="rose">Blacklisted</Badge> : null}
                       {v.totalDays > 1 ? <Badge tone="indigo">Visit #{v.totalDays}</Badge> : null}
                       {v.phone ? <Badge tone="slate">{v.phone}</Badge> : null}
                     </span>

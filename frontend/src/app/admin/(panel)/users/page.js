@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { Phone, RefreshCw } from "lucide-react";
 import {
   AdminButton,
@@ -15,11 +16,23 @@ import {
   StatCard,
 } from "@/components/admin/ui";
 import { adminFetch } from "@/lib/admin";
+import { ALL_TIME, DateRangeFilter, applyRange, pkToday, rangeFromSearch } from "@/components/admin/DateRangeFilter";
 import { cn } from "@/lib/cn";
 
 export default function AdminUsersPage() {
+  return (
+    <Suspense fallback={<p className="text-sm text-slate-500">Loading users…</p>}>
+      <AdminUsersPageInner />
+    </Suspense>
+  );
+}
+
+function AdminUsersPageInner() {
+  // Dashboard links: ?role=customer, ?range=today
+  const searchParams = useSearchParams();
   const [q, setQ] = useState("");
-  const [role, setRole] = useState("");
+  const [role, setRole] = useState(() => (["customer", "admin"].includes(searchParams.get("role")) ? searchParams.get("role") : ""));
+  const [range, setRange] = useState(() => rangeFromSearch(searchParams, ALL_TIME));
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(10);
   const [data, setData] = useState(null);
@@ -27,7 +40,7 @@ export default function AdminUsersPage() {
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState("");
 
-  async function load({ nextQ = q, nextRole = role, nextPage = page, nextLimit = limit } = {}) {
+  async function load({ nextQ = q, nextRole = role, nextRange = range, nextPage = page, nextLimit = limit } = {}) {
     setLoading(true);
     const params = new URLSearchParams({
       page: String(nextPage),
@@ -36,6 +49,7 @@ export default function AdminUsersPage() {
     });
     if (nextQ) params.set("q", nextQ);
     if (nextRole) params.set("role", nextRole);
+    applyRange(params, nextRange);
     try {
       setData(await adminFetch(`/admin/customers?${params}`));
       setError("");
@@ -212,16 +226,31 @@ export default function AdminUsersPage() {
     );
   }
 
+  function changeRange(next) {
+    setRange(next);
+    setPage(1);
+    load({ nextRange: next, nextPage: 1 });
+  }
+
+  function changeRole(next) {
+    setRole(next);
+    setPage(1);
+    load({ nextRole: next, nextPage: 1 });
+  }
+
   return (
     <div>
       <PageHeader
         title="Users"
-        description="Live from the database — admins first, then newest signups."
+        description={range.from ? "Accounts created in these dates (Pakistan time)." : "Live from the database — admins first, then newest signups."}
         actions={
-          <AdminButton type="button" variant="secondary" onClick={() => load()} disabled={loading}>
-            <RefreshCw size={14} className={loading ? "animate-spin" : undefined} />
-            Refresh
-          </AdminButton>
+          <>
+            <DateRangeFilter value={range} onChange={changeRange} label="Joined" className="min-w-0 flex-1 min-[420px]:w-52 min-[420px]:flex-none" />
+            <AdminButton type="button" variant="secondary" onClick={() => load()} disabled={loading}>
+              <RefreshCw size={14} className={loading ? "animate-spin" : undefined} />
+              Refresh
+            </AdminButton>
+          </>
         }
       />
 
@@ -232,24 +261,30 @@ export default function AdminUsersPage() {
             value={data.stats.customerCount ?? 0}
             hint={`${data.stats.adminCount ?? 0} admins`}
             tone="indigo"
+            active={role === "customer"}
+            onClick={() => changeRole(role === "customer" ? "" : "customer")}
           />
           <StatCard
             label="New today"
             value={data.stats.newToday ?? 0}
             hint="Accounts created today"
             tone="emerald"
+            active={range.preset === "today"}
+            onClick={() => changeRange(range.preset === "today" ? ALL_TIME : { preset: "today", from: pkToday(), to: pkToday() })}
           />
           <StatCard
             label="Store visits today"
             value={data.stats.visitsToday ?? 0}
             hint="Unique shoppers who opened the store"
             tone="sky"
+            href="/admin/visitors?range=today"
           />
           <StatCard
             label="Signed-in visits today"
             value={data.stats.signedInVisitsToday ?? 0}
             hint="Logged-in users who visited today"
             tone="amber"
+            href="/admin/visitors?range=today&filter=known"
           />
         </div>
       ) : null}
@@ -260,11 +295,7 @@ export default function AdminUsersPage() {
             className="lg:w-44"
             aria-label="Role"
             value={role}
-            onChange={(e) => {
-              setRole(e.target.value);
-              setPage(1);
-              load({ nextRole: e.target.value, nextPage: 1 });
-            }}
+            onChange={(e) => changeRole(e.target.value)}
           >
             <option value="">All roles</option>
             <option value="customer">Customers</option>

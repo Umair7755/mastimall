@@ -1,6 +1,8 @@
 "use client";
 
+import Link from "next/link";
 import {
+  ArrowUpRight,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -42,22 +44,68 @@ export function CardHeader({ title, description, action }) {
   );
 }
 
-export function StatCard({ label, value, hint, tone = "slate" }) {
-  const tones = {
-    slate: "from-slate-50 to-white",
-    indigo: "from-indigo-50 to-white",
-    emerald: "from-emerald-50 to-white",
-    amber: "from-amber-50 to-white",
-    rose: "from-rose-50 to-white",
-    sky: "from-sky-50 to-white",
-  };
-  return (
-    <Card className={cn("h-full bg-gradient-to-br p-3 sm:p-4", tones[tone] || tones.slate)}>
-      <p className="text-xs font-semibold leading-tight text-slate-500 sm:text-[11px] sm:uppercase sm:tracking-wide">{label}</p>
-      <p className="mt-1 break-words text-lg font-semibold tabular-nums text-slate-900 sm:mt-2 sm:text-2xl">{value}</p>
-      {hint ? <p className="mt-0.5 text-xs leading-snug text-slate-500 sm:mt-1">{hint}</p> : null}
-    </Card>
+const STAT_TONES = {
+  slate: "from-slate-50 to-white",
+  indigo: "from-indigo-50 to-white",
+  emerald: "from-emerald-50 to-white",
+  amber: "from-amber-50 to-white",
+  rose: "from-rose-50 to-white",
+  sky: "from-sky-50 to-white",
+};
+
+const STAT_RINGS = {
+  slate: "ring-slate-400",
+  indigo: "ring-indigo-500",
+  emerald: "ring-emerald-500",
+  amber: "ring-amber-500",
+  rose: "ring-rose-500",
+  sky: "ring-sky-500",
+};
+
+/**
+ * A number with its label. Give `href` (opens that page) or `onClick` (e.g. filters the list) to make the
+ * whole card a button; `active` rings it when it is the filter in use.
+ */
+export function StatCard({ label, value, hint, tone = "slate", href, onClick, active = false, title }) {
+  const clickable = Boolean(href || onClick);
+  const body = (
+    <>
+      <span className="flex items-start justify-between gap-2">
+        <span className="text-xs font-semibold leading-tight text-slate-500 sm:text-[11px] sm:uppercase sm:tracking-wide">{label}</span>
+        {clickable ? (
+          <ArrowUpRight
+            size={15}
+            aria-hidden="true"
+            className="-mr-0.5 -mt-0.5 shrink-0 text-slate-300 transition group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-indigo-500"
+          />
+        ) : null}
+      </span>
+      <span className="mt-1 block break-words text-lg font-semibold tabular-nums text-slate-900 sm:mt-2 sm:text-2xl">{value}</span>
+      {hint ? <span className="mt-0.5 block text-xs leading-snug text-slate-500 sm:mt-1">{hint}</span> : null}
+    </>
   );
+  const shell = cn(
+    "block h-full rounded-xl border border-slate-200/80 bg-white bg-gradient-to-br p-3 text-left shadow-sm sm:p-4",
+    STAT_TONES[tone] || STAT_TONES.slate,
+    clickable &&
+      "group w-full cursor-pointer transition hover:-translate-y-0.5 hover:border-indigo-200 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 active:translate-y-0",
+    active && cn("ring-2 ring-offset-1", STAT_RINGS[tone] || STAT_RINGS.indigo)
+  );
+  if (href) {
+    return (
+      <Link href={href} className={shell} title={title}>
+        {body}
+      </Link>
+    );
+  }
+  if (onClick) {
+    return (
+      <button type="button" onClick={onClick} className={shell} aria-pressed={active} title={title}>
+        {body}
+      </button>
+    );
+  }
+  return <div className={shell}>{body}</div>;
 }
 
 export function AdminField({ label, children, className }) {
