@@ -32,6 +32,7 @@ import { adminFetch } from "@/lib/admin";
 import { ADMIN_BADGES_REFRESH } from "@/lib/adminEvents";
 import { cn } from "@/lib/cn";
 import { KeyboardWatcher } from "@/components/layout/KeyboardWatcher";
+import { AdminDialogs } from "@/components/admin/dialogs";
 
 const NAV = [
   { href: "/admin", label: "Dashboard", icon: LayoutDashboard, exact: true },
@@ -568,6 +569,7 @@ export function AdminShell({ children }) {
         />
       ) : null}
       <KeyboardWatcher />
+      <AdminDialogs />
     </div>
   );
 }

@@ -18,6 +18,7 @@ import {
 import { adminFetch } from "@/lib/admin";
 import { ALL_TIME, DateRangeFilter, applyRange, pkToday, rangeFromSearch } from "@/components/admin/DateRangeFilter";
 import { cn } from "@/lib/cn";
+import { confirmAction, notify } from "@/components/admin/dialogs";
 
 export default function AdminUsersPage() {
   return (
@@ -68,10 +69,11 @@ function AdminUsersPageInner() {
   async function toggleBlock(row) {
     if (row.role === "admin") return;
     const nextBlocked = !row.blocked;
-    const ok = window.confirm(
+    const who = row.name || row.email || "this user";
+    const ok = await confirmAction(
       nextBlocked
-        ? `Block ${row.name || row.email || "this user"}?\n\nThey will see a blacklist popup and cannot shop.`
-        : `Unblock ${row.name || row.email || "this user"}?`
+        ? { title: "Block this user?", detail: who, content: "They will see the blacklist popup and cannot shop.", okText: "Block" }
+        : { title: "Unblock this user?", detail: who, content: "They will be able to shop again.", okText: "Unblock", tone: "warning" }
     );
     if (!ok) return;
     setBusyId(row.id);
@@ -81,6 +83,7 @@ function AdminUsersPageInner() {
         nextBlocked ? `/admin/customers/${row.id}/block` : `/admin/customers/${row.id}/unblock`,
         { method: "POST", body: JSON.stringify({}) }
       );
+      notify.success(nextBlocked ? `${who} blocked` : `${who} unblocked`);
       await load();
     } catch (err) {
       setError(err.message || "Could not update block status");

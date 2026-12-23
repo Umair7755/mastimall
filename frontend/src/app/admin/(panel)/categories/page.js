@@ -15,6 +15,7 @@ import {
   Card,
   PageHeader,
 } from "@/components/admin/ui";
+import { confirmAction, notify } from "@/components/admin/dialogs";
 
 const EmojiPicker = dynamic(() => import("emoji-picker-react"), { ssr: false });
 
@@ -191,11 +192,18 @@ export default function AdminCategoriesPage() {
   }
 
   async function onDelete(item) {
-    if (!window.confirm(`Delete “${item.name}”?`)) return;
+    const ok = await confirmAction({
+      title: "Delete this category?",
+      detail: item.name,
+      content: "This cannot be undone.",
+      okText: "Delete",
+    });
+    if (!ok) return;
     setError("");
     try {
       await adminMutate(`/admin/categories/${item.id}`, { method: "DELETE" }, ["departments", "products", "home"]);
       if (editingId === item.id) resetForm();
+      notify.success(`“${item.name}” deleted`);
       await load();
     } catch (err) {
       setError(err.message || "Could not delete category.");

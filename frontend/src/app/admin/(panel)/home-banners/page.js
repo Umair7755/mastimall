@@ -8,6 +8,7 @@ import { AdminButton, Badge, Card, PageHeader } from "@/components/admin/ui";
 import { HERO_TONES } from "@/components/home/HeroSlide";
 import { adminFetch, adminMutate } from "@/lib/admin";
 import { cn } from "@/lib/cn";
+import { confirmAction } from "@/components/admin/dialogs";
 
 const MAX_SLIDES = 10;
 
@@ -89,8 +90,14 @@ export default function AdminHomeBannersPage() {
     }
   }
 
-  function remove(slide) {
-    if (!window.confirm(`Delete the banner “${slide.title || "Photo banner"}”? This cannot be undone.`)) return;
+  async function remove(slide) {
+    const ok = await confirmAction({
+      title: "Delete this banner?",
+      detail: slide.title || "Photo banner",
+      content: "It will be removed from the home page. This cannot be undone.",
+      okText: "Delete",
+    });
+    if (!ok) return;
     save(slides.filter((item) => item.id !== slide.id), "Banner deleted.");
   }
 

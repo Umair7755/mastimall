@@ -17,6 +17,7 @@ import {
 import { adminFetch, adminMutate, formatMoney } from "@/lib/admin";
 import { ALL_TIME, DateRangeFilter, applyRange, rangeFromSearch } from "@/components/admin/DateRangeFilter";
 import { cn } from "@/lib/cn";
+import { confirmAction, notify } from "@/components/admin/dialogs";
 
 function ActionBtn({ href, onClick, disabled, tone = "slate", children, title, label }) {
   const tones = {
@@ -143,10 +144,16 @@ function AdminProductsPageInner() {
 
   async function setVisibility(row, nextStatus) {
     const hide = nextStatus === "draft";
-    const ok = window.confirm(
+    const ok = await confirmAction(
       hide
-        ? `Hide “${row.title}” from the store? Shoppers will not see it until you show it again.`
-        : `Show “${row.title}” on the store again?`
+        ? {
+            title: "Hide this product from the store?",
+            detail: row.title,
+            content: "Shoppers will not see it until you show it again.",
+            okText: "Hide",
+            tone: "warning",
+          }
+        : { title: "Show this product on the store again?", detail: row.title, okText: "Show", tone: "info" }
     );
     if (!ok) return;
     setBusyId(row.id);
@@ -156,6 +163,7 @@ function AdminProductsPageInner() {
         { method: "PATCH", body: JSON.stringify({ status: nextStatus }) },
         ["products", "home", "departments", `product:${row.slug}`]
       );
+      notify.success(hide ? "Product hidden" : "Product is live again");
       await load();
     } catch (err) {
       setError(err.message);
@@ -165,9 +173,12 @@ function AdminProductsPageInner() {
   }
 
   async function removeProduct(row) {
-    const ok = window.confirm(
-      `Permanently remove “${row.title}”?\n\nThis deletes it from the store and admin. This cannot be undone.`
-    );
+    const ok = await confirmAction({
+      title: "Permanently delete this product?",
+      detail: row.title,
+      content: "This deletes it from the store and admin. This cannot be undone.",
+      okText: "Delete",
+    });
     if (!ok) return;
     setBusyId(row.id);
     try {
@@ -177,6 +188,7 @@ function AdminProductsPageInner() {
         "departments",
         `product:${row.slug}`,
       ]);
+      notify.success("Product deleted");
       await load();
     } catch (err) {
       setError(err.message);

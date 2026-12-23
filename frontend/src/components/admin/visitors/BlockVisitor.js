@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Ban, ShieldCheck } from "lucide-react";
 import { adminFetch } from "@/lib/admin";
 import { cn } from "@/lib/cn";
+import { confirmAction } from "@/components/admin/dialogs";
 
 /**
  * Blacklist / unblock one visitor. Blocking covers their browser, cart, account (if signed in)
@@ -44,8 +45,15 @@ export function BlockVisitor({ visitorId, blocked, isAdmin = false, name = "this
         <p className="mt-0.5 text-xs text-rose-700">They see the blacklist popup and cannot order or sign in.</p>
         <button
           type="button"
-          onClick={() => {
-            if (window.confirm(`Unblock ${name}? They will be able to shop again.`)) run("DELETE");
+          onClick={async () => {
+            const ok = await confirmAction({
+              title: "Unblock this visitor?",
+              detail: name,
+              content: "They will be able to shop again.",
+              okText: "Unblock",
+              tone: "warning",
+            });
+            if (ok) run("DELETE");
           }}
           disabled={busy}
           className="mt-2 inline-flex h-10 w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-rose-200 bg-white text-sm font-semibold text-rose-700 hover:bg-rose-100 disabled:opacity-60"

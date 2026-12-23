@@ -13,6 +13,7 @@ import {
 } from "@/components/admin/ui";
 import { adminFetch } from "@/lib/admin";
 import { ALL_TIME, DateRangeFilter, applyRange } from "@/components/admin/DateRangeFilter";
+import { confirmAction, notify } from "@/components/admin/dialogs";
 
 function formatWhen(value) {
   if (!value) return "—";
@@ -79,11 +80,18 @@ export default function AdminBlocklistPage() {
   }
 
   async function unblock(row) {
-    const ok = window.confirm(`Unblock this ${row.kind} entry?\n\n${row.label || row.value}`);
+    const ok = await confirmAction({
+      title: `Unblock this ${row.kind} entry?`,
+      detail: row.label || row.value,
+      content: "They will be able to use the store again.",
+      okText: "Unblock",
+      tone: "warning",
+    });
     if (!ok) return;
     setBusyId(row.id);
     try {
       await adminFetch(`/admin/blocklist/${row.id}`, { method: "DELETE" });
+      notify.success("Unblocked");
       await load();
     } catch (err) {
       setError(err.message);

@@ -33,6 +33,7 @@ import { adminFetch, formatMoney } from "@/lib/admin";
 import { uploadVendorCard } from "@/lib/adminUpload";
 import { cn } from "@/lib/cn";
 import { whatsappChatUrl } from "@/lib/phone";
+import { confirmAction } from "@/components/admin/dialogs";
 
 const EMPTY = { name: "", phone: "", address: "", cards: [] };
 const MAX_CARDS = 6;
@@ -97,9 +98,15 @@ export default function AdminVendorsPage() {
 
   async function remove(vendor) {
     const onProducts = vendor.productCount
-      ? `\n\nThis vendor is on ${vendor.productCount} product${vendor.productCount === 1 ? "" : "s"}. It will be removed from ${vendor.productCount === 1 ? "it" : "them"} too. The products stay.`
+      ? `This vendor is on ${vendor.productCount} product${vendor.productCount === 1 ? "" : "s"}. It will be removed from ${vendor.productCount === 1 ? "it" : "them"} too. The products stay.\n\n`
       : "";
-    if (!window.confirm(`Delete ${vendor.name}?${onProducts}\n\nThis cannot be undone.`)) return;
+    const ok = await confirmAction({
+      title: "Delete this vendor?",
+      detail: vendor.name,
+      content: `${onProducts}This cannot be undone.`,
+      okText: "Delete",
+    });
+    if (!ok) return;
     setBusyId(vendor.id);
     try {
       await adminFetch(`/admin/vendors/${vendor.id}`, { method: "DELETE" });

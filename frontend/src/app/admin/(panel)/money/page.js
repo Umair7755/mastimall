@@ -8,6 +8,7 @@ import { cn } from "@/lib/cn";
 import { MoneyEntryForm } from "@/components/admin/money/MoneyEntryForm";
 import { CourierPayments } from "@/components/admin/money/CourierPayments";
 import { ACCOUNTS, ACCOUNT_LABEL, KIND_LABEL, PRESETS, niceDate, presetRange } from "@/components/admin/money/moneyBits";
+import { confirmAction, notify, showAlert } from "@/components/admin/dialogs";
 
 const TABS = [
   { id: "overview", label: "Overview" },
@@ -80,12 +81,19 @@ export default function AdminMoneyPage() {
   }
 
   async function removeEntry(row) {
-    if (!window.confirm(`Delete "${row.label}" of ${formatMoney(row.amount)} on ${niceDate(row.date)}?`)) return;
+    const ok = await confirmAction({
+      title: "Delete this entry?",
+      detail: `${row.label} · ${formatMoney(row.amount)} · ${niceDate(row.date)}`,
+      content: "Your totals will update. This cannot be undone.",
+      okText: "Delete",
+    });
+    if (!ok) return;
     try {
       await adminFetch(`/admin/money/entries/${row.id}`, { method: "DELETE" });
+      notify.success("Entry deleted");
       load();
     } catch (err) {
-      window.alert(err.message);
+      showAlert({ title: "Could not delete the entry", content: err.message });
     }
   }
 

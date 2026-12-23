@@ -8,6 +8,7 @@ import { Card } from "@/components/admin/ui";
 import { adminFetch, formatMoney } from "@/lib/admin";
 import { cn } from "@/lib/cn";
 import { whatsappChatUrl } from "@/lib/phone";
+import { confirmAction, notify } from "@/components/admin/dialogs";
 
 function StockBadge({ stock }) {
   const [text, tone] =
@@ -155,13 +156,20 @@ export function ProductVendors({ productId }) {
   }
 
   async function remove(link) {
-    if (!window.confirm(`Remove ${link.vendor.name} from this product?`)) return;
+    const ok = await confirmAction({
+      title: "Remove this vendor from the product?",
+      detail: link.vendor.name,
+      content: "The vendor itself stays saved in Vendors.",
+      okText: "Remove",
+    });
+    if (!ok) return;
     setBusyId(link.id);
     setError("");
     setNotice("");
     try {
       await adminFetch(`/admin/product-vendors/${link.id}`, { method: "DELETE" });
       setLinks((prev) => prev.filter((item) => item.id !== link.id));
+      notify.success(`${link.vendor.name} removed`);
     } catch (err) {
       setError(err.message);
     } finally {

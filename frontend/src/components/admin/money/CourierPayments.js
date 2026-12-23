@@ -6,6 +6,7 @@ import { AdminButton, AdminField, AdminInput, AdminSelect, Badge, Card, CardHead
 import { adminFetch, formatMoney } from "@/lib/admin";
 import { cn } from "@/lib/cn";
 import { ACCOUNTS, ACCOUNT_LABEL, niceDate, pkToday } from "@/components/admin/money/moneyBits";
+import { confirmAction, notify, showAlert } from "@/components/admin/dialogs";
 
 /**
  * Courier payments: tick the delivered parcels a courier just paid for, enter what reached the account,
@@ -82,13 +83,21 @@ export function CourierPayments({ pending, startCourier, onChanged }) {
   }
 
   async function undo(item) {
-    if (!window.confirm(`Undo ${item.courier} payment of ${formatMoney(item.received)} on ${niceDate(item.date)}? Its parcels will show as unpaid again.`)) return;
+    const ok = await confirmAction({
+      title: "Undo this courier payment?",
+      detail: `${item.courier} · ${formatMoney(item.received)} · ${niceDate(item.date)}`,
+      content: "Its parcels will show as unpaid again.",
+      okText: "Undo payment",
+      tone: "warning",
+    });
+    if (!ok) return;
     try {
       await adminFetch(`/admin/money/settlements/${item.id}`, { method: "DELETE" });
+      notify.success("Payment undone");
       onChanged?.();
       loadHistory();
     } catch (error) {
-      window.alert(error.message);
+      showAlert({ title: "Could not undo the payment", content: error.message });
     }
   }
 

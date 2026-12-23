@@ -17,6 +17,7 @@ import {
 } from "@/components/admin/ui";
 import { adminFetch, formatMoney } from "@/lib/admin";
 import { cn } from "@/lib/cn";
+import { confirmAction, notify } from "@/components/admin/dialogs";
 
 const STATUSES = ["new", "confirmed", "packed", "shipped", "delivered", "cancelled", "returned"];
 
@@ -74,10 +75,11 @@ export default function AdminUserDetailPage() {
     const customer = data?.customer;
     if (!customer || customer.role === "admin") return;
     const nextBlocked = !customer.blocked;
-    const ok = window.confirm(
+    const who = customer.name || customer.email || "this user";
+    const ok = await confirmAction(
       nextBlocked
-        ? `Block ${customer.name || customer.email || "this user"}?\n\nThey will see a blacklist popup and cannot shop.`
-        : `Unblock ${customer.name || customer.email || "this user"}?`
+        ? { title: "Block this user?", detail: who, content: "They will see the blacklist popup and cannot shop.", okText: "Block" }
+        : { title: "Unblock this user?", detail: who, content: "They will be able to shop again.", okText: "Unblock", tone: "warning" }
     );
     if (!ok) return;
     setBlockBusy(true);
@@ -88,6 +90,7 @@ export default function AdminUserDetailPage() {
         : `/admin/customers/${customer.id}/unblock`;
       const result = await adminFetch(path, { method: "POST", body: JSON.stringify({}) });
       setData((prev) => (prev ? { ...prev, customer: result.customer || { ...customer, blocked: nextBlocked } } : prev));
+      notify.success(nextBlocked ? `${who} blocked` : `${who} unblocked`);
     } catch (err) {
       setError(err.message);
     } finally {

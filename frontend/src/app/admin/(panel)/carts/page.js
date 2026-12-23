@@ -18,6 +18,7 @@ import { adminFetch } from "@/lib/admin";
 import { ALL_TIME, DateRangeFilter, applyRange, rangeFromSearch } from "@/components/admin/DateRangeFilter";
 import { refreshAdminBadges } from "@/lib/adminEvents";
 import { cn } from "@/lib/cn";
+import { confirmAction, notify } from "@/components/admin/dialogs";
 
 function formatWhen(value) {
   if (!value) return "—";
@@ -152,9 +153,12 @@ function AdminCartsPageInner() {
 
   async function removeCart(cart) {
     const who = cart.contact?.name || cart.contact?.phone || (cart.registered ? "registered shopper" : "guest shopper");
-    const ok = window.confirm(
-      `Remove this cart from admin?\n\n${who} · ${cart.itemCount || 0} item(s)\n\nThis only clears the saved cart entry. It cannot be undone.`
-    );
+    const ok = await confirmAction({
+      title: "Remove this cart?",
+      detail: `${who} · ${cart.itemCount || 0} item(s)`,
+      content: "This only clears the saved cart entry from admin. It cannot be undone.",
+      okText: "Remove",
+    });
     if (!ok) return;
     setBusyId(cart.id);
     setError("");
@@ -166,6 +170,7 @@ function AdminCartsPageInner() {
         return { ...prev, items, total: Math.max(0, (prev.total || 1) - 1) };
       });
       refreshAdminBadges();
+      notify.success("Cart removed");
       await load({ silent: true });
     } catch (err) {
       setError(err.message || "Could not remove cart");
@@ -176,14 +181,18 @@ function AdminCartsPageInner() {
 
   async function blockShopper(cart) {
     const who = cart.contact?.name || cart.contact?.phone || (cart.registered ? "registered shopper" : "guest shopper");
-    const ok = window.confirm(
-      `Block this shopper from the store?\n\n${who}\n\nThey will see a blacklist popup and cannot shop. Guest tracking uses their browser cart id (+ phone/email if known).`
-    );
+    const ok = await confirmAction({
+      title: "Block this shopper from the store?",
+      detail: who,
+      content: "They will see the blacklist popup and cannot shop. Guests are matched by their browser cart id, plus phone and email when known.",
+      okText: "Block shopper",
+    });
     if (!ok) return;
     setBusyId(`block-${cart.id}`);
     setError("");
     try {
       await adminFetch(`/admin/carts/${cart.id}/block`, { method: "POST", body: JSON.stringify({}) });
+      notify.success(`${who} blocked`);
       await load({ silent: true });
     } catch (err) {
       setError(err.message || "Could not block shopper");

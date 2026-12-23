@@ -5,6 +5,7 @@ import { Pencil, Plus, Star, Trash2, X } from "lucide-react";
 import { AdminButton, AdminField, AdminInput, AdminSelect, AdminTextarea, Badge, Card, CardHeader } from "@/components/admin/ui";
 import { adminFetch, adminMutate } from "@/lib/admin";
 import { cn } from "@/lib/cn";
+import { confirmAction, notify } from "@/components/admin/dialogs";
 
 const EMPTY = {
   name: "",
@@ -136,13 +137,19 @@ export function ProductReviewsManager({ productId }) {
   }
 
   async function removeReview(review) {
-    const ok = window.confirm(`Delete review by “${review.name}”? Product rating will update automatically.`);
+    const ok = await confirmAction({
+      title: "Delete this review?",
+      detail: `By ${review.name}`,
+      content: "The product rating will update automatically.",
+      okText: "Delete",
+    });
     if (!ok) return;
     setPending(true);
     const tags = ["products", meta?.slug ? `product:${meta.slug}` : null].filter(Boolean);
     try {
       const data = await adminMutate(`/admin/reviews/${review.id}`, { method: "DELETE" }, tags);
       setReviews((current) => current.filter((item) => item.id !== review.id));
+      notify.success("Review deleted");
       if (data.rating) {
         setMeta((current) =>
           current

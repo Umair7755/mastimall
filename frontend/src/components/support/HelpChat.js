@@ -189,12 +189,16 @@ export function HelpChat() {
   const helpSteps = useMemo(() => buildHelpSteps(delivery), [delivery]);
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState("help");
+  // Opened from the blacklist screen: sit above that overlay so a blocked shopper can still reach us.
+  const [raised, setRaised] = useState(false);
   // Phones: while the footer's last row is on screen, the floating button steps aside (that row has its own link).
   const [footerEnd, setFooterEnd] = useState(false);
 
   useEffect(() => {
-    function openHelp() {
-      setTab("help");
+    function openHelp(event) {
+      const detail = event?.detail || {};
+      setTab(["help", "chat", "whatsapp"].includes(detail.tab) ? detail.tab : "help");
+      setRaised(Boolean(detail.raised));
       setOpen(true);
     }
     window.addEventListener(OPEN_HELP_EVENT, openHelp);
@@ -367,7 +371,11 @@ export function HelpChat() {
           : "help-chat-dock mobile-chrome-bottom right-3 transition-opacity duration-200 sm:right-5",
         !open && footerEnd && "invisible opacity-0"
       )}
-      style={!open ? undefined : keyboardOffset ? { bottom: 0 } : undefined}
+      style={
+        !open
+          ? undefined
+          : { ...(keyboardOffset ? { bottom: 0 } : null), ...(raised ? { zIndex: 210 } : null) }
+      }
     >
       <AnimatePresence>
         {open ? (
