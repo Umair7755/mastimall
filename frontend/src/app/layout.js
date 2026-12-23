@@ -127,7 +127,9 @@ export default function RootLayout({ children }) {
     <html lang="en" className={`${fredoka.variable} ${nunito.variable} h-full`} suppressHydrationWarning>
       <body className="flex min-h-full flex-col overflow-x-hidden" suppressHydrationWarning>
         <Providers>
-          <Suspense fallback={children}>
+          {/* A plain placeholder, not {children}: using the page as the fallback put every page in the HTML twice
+              (two H1s, two Product schemas), which search engines read as duplicate content. */}
+          <Suspense fallback={<div className="min-h-dvh flex-1" aria-busy="true" />}>
             <StorefrontChrome>{children}</StorefrontChrome>
           </Suspense>
         </Providers>
