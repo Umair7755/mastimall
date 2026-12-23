@@ -1,10 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useCallback, useEffect, useState } from "react";
 import {
   Ban,
+  ChevronDown,
+  LayoutTemplate,
   Image as ImageIcon,
   FolderTree,
   GalleryHorizontalEnd,
@@ -50,6 +52,172 @@ const NAV = [
   { href: "/admin/home-banners", label: "Home banners", icon: GalleryHorizontalEnd },
   { href: "/admin/banner", label: "Sale banner", icon: ImageIcon },
 ];
+
+const byHref = Object.fromEntries(NAV.map((item) => [item.href, item]));
+
+/**
+ * The sidebar, grouped: related screens sit together under one dropdown.
+ * Every screen in NAV appears exactly once. `quick` links open a screen already filtered.
+ */
+const SECTIONS = [
+  { id: "home", items: ["/admin"] },
+  {
+    id: "orders",
+    label: "Orders",
+    icon: ShoppingBag,
+    items: [{ href: "/admin/orders", label: "All orders" }, "/admin/carts"],
+    quick: [
+      { href: "/admin/orders?status=new", label: "New orders", badgeKey: "newOrders" },
+      { href: "/admin/orders?range=today", label: "Today’s orders" },
+      { href: "/admin/orders?advanceStatus=pending", label: "Advance pending" },
+    ],
+  },
+  { id: "catalog", label: "Catalog", icon: Package, items: ["/admin/products", "/admin/categories", "/admin/vendors", "/admin/pricing"] },
+  {
+    id: "customers",
+    label: "Customers",
+    icon: Users,
+    items: ["/admin/users", "/admin/visitors", "/admin/contacts", "/admin/rewards", "/admin/blocklist"],
+  },
+  { id: "money", items: ["/admin/money"] },
+  { id: "support", items: ["/admin/support"] },
+  { id: "store", label: "Storefront", icon: LayoutTemplate, items: ["/admin/home-banners", "/admin/banner", "/admin/shipping"] },
+].map((section) => ({
+  ...section,
+  items: section.items.map((entry) => (typeof entry === "string" ? byHref[entry] : { ...byHref[entry.href], ...entry })),
+}));
+
+/** A quick link is on when the page matches and every filter in its link is in the address bar. */
+function quickActive(link, pathname, searchParams) {
+  const [path, query = ""] = link.href.split("?");
+  if (pathname !== path) return false;
+  const wanted = new URLSearchParams(query);
+  return [...wanted.entries()].every(([key, value]) => searchParams?.get(key) === value);
+}
+
+function sectionActive(section, pathname) {
+  return section.items.some((item) => isActive(item, pathname));
+}
+
+const OPEN_KEY = "mm-admin-nav-open";
+
+function readOpenChoices() {
+  try {
+    return JSON.parse(window.localStorage.getItem(OPEN_KEY) || "{}") || {};
+  } catch {
+    return {};
+  }
+}
+
+/** Desktop sidebar links. Groups open on their own when you are on one of their screens. */
+function SidebarNav({ pathname, badges }) {
+  const searchParams = useSearchParams();
+  // Only what the admin chose by tapping a group; otherwise a group is open when it holds the current screen.
+  const [choices, setChoices] = useState(readOpenChoices);
+
+  function toggle(id, open) {
+    setChoices((prev) => {
+      const next = { ...prev, [id]: !open };
+      try {
+        window.localStorage.setItem(OPEN_KEY, JSON.stringify(next));
+      } catch {
+        /* storage is optional */
+      }
+      return next;
+    });
+  }
+
+  const link = (active) =>
+    cn(
+      "flex h-9 items-center gap-2 rounded-lg px-3 text-sm font-medium transition",
+      active ? "bg-indigo-500 text-white shadow-sm" : "text-slate-300 hover:bg-white/10 hover:text-white"
+    );
+
+  return (
+    <nav aria-label="Admin" className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto p-2 [&>*]:shrink-0">
+      {SECTIONS.map((section) => {
+        if (!section.label) {
+          const item = section.items[0];
+          const Icon = item.icon;
+          const active = isActive(item, pathname);
+          return (
+            <Link key={section.id} href={item.href} aria-current={active ? "page" : undefined} className={cn(link(active), "h-10")}>
+              <Icon size={16} aria-hidden="true" />
+              <span className="flex-1">{item.label}</span>
+              <NavBadge count={item.badgeKey ? badges[item.badgeKey] : 0} dark />
+            </Link>
+          );
+        }
+
+        const here = sectionActive(section, pathname);
+        const open = choices[section.id] ?? here;
+        const GroupIcon = section.icon;
+        const quickOn = (section.quick || []).find((q) => quickActive(q, pathname, searchParams));
+        // Closed group still shows what is waiting inside it.
+        const waiting = section.items.reduce((sum, item) => sum + (item.badgeKey ? badges[item.badgeKey] : 0), 0);
+        const panelId = `nav-${section.id}`;
+        return (
+          <div key={section.id} className="mt-1 first:mt-0">
+            <button
+              type="button"
+              onClick={() => toggle(section.id, open)}
+              aria-expanded={open}
+              aria-controls={panelId}
+              className={cn(
+                "flex h-10 w-full cursor-pointer items-center gap-2 rounded-lg px-3 text-sm font-semibold transition",
+                here && !open ? "bg-white/10 text-white" : here ? "text-white" : "text-slate-300 hover:bg-white/10 hover:text-white"
+              )}
+            >
+              <GroupIcon size={16} aria-hidden="true" className={here ? "text-indigo-300" : undefined} />
+              <span className="flex-1 text-left">{section.label}</span>
+              {!open ? <NavBadge count={waiting} dark /> : null}
+              <ChevronDown size={15} aria-hidden="true" className={cn("shrink-0 text-slate-500 transition-transform", open && "rotate-180")} />
+            </button>
+            {open ? (
+              <div id={panelId} className="ml-[1.15rem] mt-0.5 grid gap-0.5 border-l border-white/10 pl-2">
+                {section.items.map((item) => {
+                  const Icon = item.icon;
+                  // "All orders" is not lit while one of the order shortcuts below is.
+                  const active = isActive(item, pathname) && !(quickOn && item.href === quickOn.href.split("?")[0]);
+                  return (
+                    <Link key={item.href} href={item.href} aria-current={active ? "page" : undefined} className={link(active)}>
+                      <Icon size={15} aria-hidden="true" />
+                      <span className="flex-1 truncate">{item.label}</span>
+                      <NavBadge count={item.badgeKey ? badges[item.badgeKey] : 0} dark />
+                    </Link>
+                  );
+                })}
+                {section.quick?.length ? (
+                  <div className="mb-1 mt-1 grid gap-0.5 rounded-lg bg-white/[0.04] p-1">
+                    <p className="px-2 pb-0.5 pt-1 text-[10px] font-semibold uppercase tracking-wider text-slate-500">Quick view</p>
+                    {section.quick.map((q) => {
+                      const on = quickOn === q;
+                      return (
+                        <Link
+                          key={q.href}
+                          href={q.href}
+                          aria-current={on ? "page" : undefined}
+                          className={cn(
+                            "flex h-8 items-center gap-2 rounded-md px-2 text-[13px] transition",
+                            on ? "bg-indigo-500/90 font-semibold text-white" : "text-slate-400 hover:bg-white/10 hover:text-white"
+                          )}
+                        >
+                          <span className={cn("h-1.5 w-1.5 shrink-0 rounded-full", on ? "bg-white" : "bg-slate-500")} aria-hidden="true" />
+                          <span className="flex-1 truncate">{q.label}</span>
+                          <NavBadge count={q.badgeKey ? badges[q.badgeKey] : 0} dark />
+                        </Link>
+                      );
+                    })}
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
+          </div>
+        );
+      })}
+    </nav>
+  );
+}
 
 /** Phone tab bar: the four screens used most. Everything else is under "More". */
 const TABS = [
@@ -147,6 +315,16 @@ function MobileTabBar({ pathname, badges, menuOpen, onMenu }) {
   );
 }
 
+/** Phone menu groups: the sidebar sections, with Dashboard, Money and Support together as "Main". */
+const MOBILE_GROUPS = [
+  { label: "Main", items: SECTIONS.filter((s) => !s.label).flatMap((s) => s.items) },
+  ...SECTIONS.filter((s) => s.label).map((s) => ({
+    label: s.label,
+    quick: s.quick,
+    items: s.items.map((item) => ({ ...item, label: byHref[item.href].label })),
+  })),
+];
+
 /** Phone menu: every screen as a big tile, plus store link and log out. */
 function MobileMenu({ pathname, badges, account, onClose, onLogout }) {
   useEffect(() => {
@@ -186,30 +364,52 @@ function MobileMenu({ pathname, badges, account, onClose, onLogout }) {
             <X size={20} aria-hidden="true" />
           </button>
         </div>
-        <div className="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-4">
-          {NAV.map((item) => {
-            const active = isActive(item, pathname);
-            const Icon = item.icon;
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                onClick={onClose}
-                aria-current={active ? "page" : undefined}
-                className={cn(
-                  "flex h-[4.75rem] min-w-0 flex-col items-center justify-center gap-2 rounded-xl px-1 text-center text-xs font-semibold leading-tight",
-                  active ? "bg-indigo-600 text-white" : "bg-slate-100 text-slate-700"
-                )}
-              >
-                <span className="relative">
-                  <Icon size={22} aria-hidden="true" />
-                  <IconBadge count={item.badgeKey ? badges[item.badgeKey] : 0} />
-                </span>
-                {item.label}
-              </Link>
-            );
-          })}
-        </div>
+        {MOBILE_GROUPS.map((group) => (
+          <section key={group.label} className="mt-3">
+            <h2 className="mb-1.5 pl-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400">{group.label}</h2>
+            <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+              {group.items.map((item) => {
+                const active = isActive(item, pathname);
+                const Icon = item.icon;
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    onClick={onClose}
+                    aria-current={active ? "page" : undefined}
+                    className={cn(
+                      "flex h-[4.75rem] min-w-0 flex-col items-center justify-center gap-2 rounded-xl px-1 text-center text-xs font-semibold leading-tight",
+                      active ? "bg-indigo-600 text-white" : "bg-slate-100 text-slate-700"
+                    )}
+                  >
+                    <span className="relative">
+                      <Icon size={22} aria-hidden="true" />
+                      <IconBadge count={item.badgeKey ? badges[item.badgeKey] : 0} />
+                    </span>
+                    {item.label}
+                  </Link>
+                );
+              })}
+            </div>
+            {group.quick?.length ? (
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {group.quick.map((q) => (
+                  <Link
+                    key={q.href}
+                    href={q.href}
+                    onClick={onClose}
+                    className="inline-flex h-9 items-center gap-1.5 rounded-full border border-indigo-100 bg-indigo-50 px-3 text-xs font-semibold text-indigo-700"
+                  >
+                    {q.label}
+                    {q.badgeKey && badges[q.badgeKey] ? (
+                      <span className="rounded-full bg-rose-600 px-1.5 text-[10px] font-bold text-white">{badges[q.badgeKey]}</span>
+                    ) : null}
+                  </Link>
+                ))}
+              </div>
+            ) : null}
+          </section>
+        ))}
         <div className="mt-3 grid grid-cols-2 gap-2">
           <Link
             href="/"
@@ -317,27 +517,9 @@ export function AdminShell({ children }) {
           <p className="text-base font-semibold tracking-tight">Masti Admin</p>
           <p className="mt-0.5 truncate text-xs text-slate-400">{admin.email || admin.name}</p>
         </div>
-        <nav className="flex flex-1 flex-col gap-0.5 p-2">
-          {NAV.map((item) => {
-            const active = isActive(item, pathname);
-            const Icon = item.icon;
-            const count = item.badgeKey ? badges[item.badgeKey] : 0;
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                className={cn(
-                  "inline-flex h-10 items-center gap-2 rounded-lg px-3 text-sm font-medium transition",
-                  active ? "bg-indigo-500 text-white" : "text-slate-300 hover:bg-white/10 hover:text-white"
-                )}
-              >
-                <Icon size={16} aria-hidden="true" />
-                <span className="flex-1">{item.label}</span>
-                <NavBadge count={count} dark />
-              </Link>
-            );
-          })}
-        </nav>
+        <Suspense fallback={<div className="flex-1" />}>
+          <SidebarNav pathname={pathname} badges={badges} />
+        </Suspense>
         <div className="border-t border-white/10 p-2">
           <Link
             href="/"

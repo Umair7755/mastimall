@@ -110,9 +110,15 @@ const PLAN_VALUES = new Set(["none", "25", "50", "100", "any"]);
 export default function AdminOrdersPage() {
   return (
     <Suspense fallback={<p className="text-sm text-slate-500">Loading orders…</p>}>
-      <AdminOrdersPageInner />
+      <OrdersForAddress />
     </Suspense>
   );
+}
+
+/** Sidebar shortcuts (New, Today, Advance pending) change only the address: start fresh with those filters. */
+function OrdersForAddress() {
+  const searchParams = useSearchParams();
+  return <AdminOrdersPageInner key={searchParams.toString()} />;
 }
 
 function AdminOrdersPageInner() {
