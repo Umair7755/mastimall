@@ -16,6 +16,7 @@ import { ProductMediaFields } from "@/components/admin/ProductMediaFields";
 import { ProductCreateVendor, vendorPayload, vendorTouched } from "@/components/admin/ProductCreateVendor";
 import { writeVendorDraft } from "@/components/admin/VendorForm";
 import { PricingCalculator, pricingFormFields, pricingPayload } from "@/components/admin/PricingCalculator";
+import { useAdminCrumb } from "@/lib/adminCrumbs";
 
 function emptyForm() {
   return {
@@ -79,6 +80,9 @@ export function ProductForm({ productId = null }) {
   /** Optional vendor, only on "Add product" (null = box closed). Saved right after the product. */
   const [vendor, setVendor] = useState(null);
   const [vendorUploading, setVendorUploading] = useState(false);
+  /** Saved name, for the breadcrumb (not the text being typed). */
+  const [loadedTitle, setLoadedTitle] = useState("");
+  useAdminCrumb(productId ? loadedTitle : "");
 
   useEffect(() => {
     let alive = true;
@@ -112,6 +116,7 @@ export function ProductForm({ productId = null }) {
     adminFetch(`/admin/products/${productId}`)
       .then(({ product }) => {
         if (!alive) return;
+        setLoadedTitle(product.title || "");
         setForm({
           title: product.title || "",
           slug: product.slug || "",

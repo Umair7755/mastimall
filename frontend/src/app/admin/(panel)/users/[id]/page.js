@@ -46,6 +46,7 @@ import { CustomerAvatar } from "@/components/admin/CustomerAvatar";
 import { cn } from "@/lib/cn";
 import { whatsappChatUrl } from "@/lib/phone";
 import { confirmAction, notify } from "@/components/admin/dialogs";
+import { useAdminCrumb } from "@/lib/adminCrumbs";
 
 const STATUSES = ["new", "confirmed", "packed", "shipped", "delivered", "cancelled", "returned"];
 
@@ -191,6 +192,7 @@ export default function AdminUserDetailPage() {
   const [blockBusy, setBlockBusy] = useState(false);
   const [tab, setTab] = useState("orders");
   const [photoOpen, setPhotoOpen] = useState(false);
+  useAdminCrumb(data?.customer?.name || "");
 
   async function load({ nextStatus = status, nextPage = page, nextLimit = limit } = {}) {
     if (!id) return;

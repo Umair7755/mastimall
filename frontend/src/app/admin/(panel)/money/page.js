@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowDownLeft, ArrowRightLeft, ArrowUpRight, Download, Pencil, Plus, Trash2 } from "@/components/icons";
 import { AdminButton, AdminField, AdminInput, Badge, Card, CardHeader, PageHeader, StatCard } from "@/components/admin/ui";
 import { adminFetch, formatMoney } from "@/lib/admin";
@@ -9,25 +10,21 @@ import { MoneyEntryForm } from "@/components/admin/money/MoneyEntryForm";
 import { CourierPayments } from "@/components/admin/money/CourierPayments";
 import { ACCOUNTS, ACCOUNT_LABEL, KIND_LABEL, PRESETS, niceDate, presetRange } from "@/components/admin/money/moneyBits";
 import { confirmAction, notify, showAlert } from "@/components/admin/dialogs";
+import { FINANCE_TABS, financeHref, financeTabFrom } from "@/components/admin/money/financeTabs";
 
-const TABS = [
-  { id: "overview", label: "Overview" },
-  { id: "expenses", label: "Expenses" },
-  { id: "capital", label: "Capital & cash" },
-  { id: "couriers", label: "Courier payments" },
-  { id: "book", label: "Cash book" },
-  { id: "settings", label: "Settings" },
-];
+const TABS = FINANCE_TABS;
 
 /** Everything the Money page shows for these dates. */
 async function fetchMoney(range) {
-  const q = `from=${range.from}&to=${range.to}`;
+  const fresh = `_t=${Date.now()}`;
+  const q = `from=${range.from}&to=${range.to}&${fresh}`;
+  const get = (path) => adminFetch(path, { cache: "no-store" });
   try {
     const [s, p, b, st] = await Promise.all([
-      adminFetch(`/admin/money/summary?${q}`),
-      adminFetch("/admin/money/pending"),
-      adminFetch(`/admin/money/book?${q}`),
-      adminFetch("/admin/money/settings"),
+      get(`/admin/money/summary?${q}`),
+      get(`/admin/money/pending?${fresh}`),
+      get(`/admin/money/book?${q}`),
+      get(`/admin/money/settings?${fresh}`),
     ]);
     return { summary: s.summary, pending: p, book: b.rows, settings: st.settings };
   } catch (err) {
@@ -36,7 +33,25 @@ async function fetchMoney(range) {
 }
 
 export default function AdminMoneyPage() {
-  const [tab, setTab] = useState("overview");
+  return (
+    <Suspense fallback={<p className="text-sm text-slate-500">Loading…</p>}>
+      <MoneyScreen />
+    </Suspense>
+  );
+}
+
+function MoneyScreen() {
+  // The tab lives in the address (?tab=couriers): sidebar links, breadcrumbs and Back all work.
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const tab = financeTabFrom(searchParams);
+  const setTab = useCallback(
+    (id) => {
+      if (id === tab) return;
+      router.push(financeHref(id), { scroll: false });
+    },
+    [router, tab]
+  );
   const [preset, setPreset] = useState("month");
   const [range, setRange] = useState(() => presetRange("month"));
   const [summary, setSummary] = useState(null);
@@ -56,7 +71,43 @@ export default function AdminMoneyPage() {
     setError("");
   }, []);
 
-  const load = useCallback(() => fetchMoney(range).then(apply), [range, apply]);
+  const load = useCallback(
+    () =>
+      fetchMoney(range).then((data) => {
+        if (data.error) notify.error(`Saved, but the list could not refresh: ${data.error}`);
+        apply(data);
+      }),
+    [range, apply]
+  );
+
+  /** Put a just-saved entry in the list straight away (same shape and order as the server's cash book). */
+  const showSaved = useCallback(
+    (entry) => {
+      if (!entry?.id) return;
+      const row = {
+        source: "entry",
+        id: entry.id,
+        date: entry.date,
+        kind: entry.kind,
+        label: entry.kind === "transfer" ? `Transfer ${entry.account} → ${entry.toAccount}` : entry.category || entry.kind,
+        note: entry.note || "",
+        account: entry.account,
+        toAccount: entry.toAccount || "",
+        in: entry.kind === "capital" || entry.kind === "income" ? entry.amount : 0,
+        out: entry.kind === "expense" || entry.kind === "withdrawal" ? entry.amount : 0,
+        amount: entry.amount,
+        createdAt: entry.createdAt || new Date().toISOString(),
+      };
+      const inRange = row.date >= range.from && row.date <= range.to;
+      setBook((rows) => {
+        const rest = (rows || []).filter((r) => !(r.source === "entry" && r.id === row.id));
+        const next = inRange ? [row, ...rest] : rest;
+        return next.sort((a, b) => (a.date === b.date ? String(b.createdAt || "").localeCompare(String(a.createdAt || "")) : b.date.localeCompare(a.date)));
+      });
+      if (!inRange) notify.info(`Saved for ${niceDate(row.date)}, outside the dates on show (${niceDate(range.from)} – ${niceDate(range.to)}).`);
+    },
+    [range]
+  );
 
   useEffect(() => {
     let alive = true;
@@ -77,8 +128,19 @@ export default function AdminMoneyPage() {
   function editEntry(row) {
     setEditing({ id: row.id, date: row.date, kind: row.kind, amount: row.amount, account: row.account, toAccount: row.toAccount, category: row.kind === "transfer" ? "" : row.label === row.kind ? "" : row.label, note: row.note });
     setTab(row.kind === "expense" ? "expenses" : "capital");
-    window.requestAnimationFrame(() => document.getElementById("money-form")?.scrollIntoView({ behavior: "smooth", block: "start" }));
+    setScrollToForm(true);
   }
+
+  // After the tab has changed (it is a navigation now), bring the edit form into view.
+  const [scrollToForm, setScrollToForm] = useState(false);
+  useEffect(() => {
+    if (!scrollToForm || (tab !== "expenses" && tab !== "capital")) return undefined;
+    const id = window.requestAnimationFrame(() => {
+      document.getElementById("money-form")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      setScrollToForm(false);
+    });
+    return () => window.cancelAnimationFrame(id);
+  }, [scrollToForm, tab]);
 
   async function removeEntry(row) {
     const ok = await confirmAction({
@@ -124,6 +186,7 @@ export default function AdminMoneyPage() {
             type="button"
             role="tab"
             aria-selected={tab === t.id}
+            data-finance-tab={t.id}
             onClick={() => setTab(t.id)}
             className={cn(
               "h-10 shrink-0 rounded-lg px-3.5 text-sm font-semibold transition",
@@ -208,8 +271,9 @@ export default function AdminMoneyPage() {
           editing={editing && (editing.kind === "expense") === (tab === "expenses") ? editing : null}
           onStopEdit={() => setEditing(null)}
           expenseTypes={settings?.expenseTypes || []}
-          onSaved={() => {
+          onSaved={(entry) => {
             setEditing(null);
+            showSaved(entry);
             load();
           }}
           onEdit={editEntry}
@@ -387,9 +451,9 @@ function EntryTab({ kinds, title, listTitle, rows, range, editing, onStopEdit, e
           title={title}
           expenseTypes={expenseTypes}
           onCancel={onStopEdit}
-          onDone={() => {
+          onDone={(entry) => {
             setRound((n) => n + 1);
-            onSaved();
+            onSaved(entry);
           }}
         />
       </div>

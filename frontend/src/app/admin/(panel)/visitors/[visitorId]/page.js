@@ -29,6 +29,7 @@ import { whatsappChatUrl } from "@/lib/phone";
 import { Avatar } from "@/components/admin/visitors/Avatar";
 import { BlockVisitor } from "@/components/admin/visitors/BlockVisitor";
 import { DEVICE_LABEL, duration, pageName, pkDate, pkTime, timeAgo } from "@/components/admin/visitors/bits";
+import { useAdminCrumb } from "@/lib/adminCrumbs";
 
 const LOOK = {
   page: { icon: MousePointerClick, dot: "bg-slate-100 text-slate-500" },
@@ -106,6 +107,7 @@ export default function VisitorPage({ params }) {
   const [busy, setBusy] = useState(false);
   const [updatedAt, setUpdatedAt] = useState(null);
   const [tick, setTick] = useState(0);
+  useAdminCrumb(data?.visitor?.name || "");
 
   const refresh = useCallback(() => setTick((n) => n + 1), []);
 

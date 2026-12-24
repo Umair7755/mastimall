@@ -33,6 +33,8 @@ import { ADMIN_BADGES_REFRESH } from "@/lib/adminEvents";
 import { cn } from "@/lib/cn";
 import { KeyboardWatcher } from "@/components/layout/KeyboardWatcher";
 import { AdminDialogs } from "@/components/admin/dialogs";
+import { AdminBreadcrumbs } from "@/components/admin/AdminBreadcrumbs";
+import { FINANCE_PATH, FINANCE_TABS, financeHref, financeTabFrom } from "@/components/admin/money/financeTabs";
 
 const NAV = [
   { href: "/admin", label: "Dashboard", icon: LayoutDashboard, exact: true },
@@ -80,11 +82,17 @@ const SECTIONS = [
     icon: Users,
     items: ["/admin/users", "/admin/visitors", "/admin/contacts", "/admin/rewards", "/admin/blocklist"],
   },
-  { id: "money", items: ["/admin/money"] },
+  {
+    id: "money",
+    label: "Finance",
+    icon: Wallet,
+    items: FINANCE_TABS.map((tab) => ({ href: financeHref(tab.id), label: tab.label, icon: tab.icon, tab: tab.id })),
+  },
   { id: "support", items: ["/admin/support"] },
   { id: "store", label: "Storefront", icon: LayoutTemplate, items: ["/admin/home-banners", "/admin/banner", "/admin/shipping"] },
 ].map((section) => ({
   ...section,
+  // Entries are hrefs from NAV, or objects that override a NAV entry (or stand alone, like Finance tabs).
   items: section.items.map((entry) => (typeof entry === "string" ? byHref[entry] : { ...byHref[entry.href], ...entry })),
 }));
 
@@ -96,8 +104,8 @@ function quickActive(link, pathname, searchParams) {
   return [...wanted.entries()].every(([key, value]) => searchParams?.get(key) === value);
 }
 
-function sectionActive(section, pathname) {
-  return section.items.some((item) => isActive(item, pathname));
+function sectionActive(section, pathname, searchParams) {
+  return section.items.some((item) => isActive(item, pathname, searchParams));
 }
 
 const OPEN_KEY = "mm-admin-nav-open";
@@ -150,7 +158,7 @@ function SidebarNav({ pathname, badges }) {
           );
         }
 
-        const here = sectionActive(section, pathname);
+        const here = sectionActive(section, pathname, searchParams);
         const open = choices[section.id] ?? here;
         const GroupIcon = section.icon;
         const quickOn = (section.quick || []).find((q) => quickActive(q, pathname, searchParams));
@@ -179,7 +187,7 @@ function SidebarNav({ pathname, badges }) {
                 {section.items.map((item) => {
                   const Icon = item.icon;
                   // "All orders" is not lit while one of the order shortcuts below is.
-                  const active = isActive(item, pathname) && !(quickOn && item.href === quickOn.href.split("?")[0]);
+                  const active = isActive(item, pathname, searchParams) && !(quickOn && item.href === quickOn.href.split("?")[0]);
                   return (
                     <Link key={item.href} href={item.href} aria-current={active ? "page" : undefined} className={link(active)}>
                       <Icon size={15} aria-hidden="true" />
@@ -229,7 +237,9 @@ const TABS = [
 ].map((tab) => ({ ...NAV.find((item) => item.href === tab.href), label: tab.label }));
 const TAB_HREFS = new Set(TABS.map((item) => item.href));
 
-function isActive(item, pathname) {
+/** Is this link the screen on show? Finance tabs also look at ?tab=. */
+function isActive(item, pathname, searchParams) {
+  if (item.tab) return pathname === FINANCE_PATH && financeTabFrom(searchParams) === item.tab;
   return item.exact ? pathname === item.href : pathname.startsWith(item.href);
 }
 
@@ -322,12 +332,14 @@ const MOBILE_GROUPS = [
   ...SECTIONS.filter((s) => s.label).map((s) => ({
     label: s.label,
     quick: s.quick,
-    items: s.items.map((item) => ({ ...item, label: byHref[item.href].label })),
+    // Phone tiles use the full screen name ("Orders", not "All orders"); Finance tiles keep their tab names.
+    items: s.items.map((item) => ({ ...item, label: item.tab ? item.label : byHref[item.href]?.label || item.label })),
   })),
 ];
 
 /** Phone menu: every screen as a big tile, plus store link and log out. */
 function MobileMenu({ pathname, badges, account, onClose, onLogout }) {
+  const searchParams = useSearchParams();
   useEffect(() => {
     const onKey = (event) => {
       if (event.key === "Escape") onClose();
@@ -370,7 +382,7 @@ function MobileMenu({ pathname, badges, account, onClose, onLogout }) {
             <h2 className="mb-1.5 pl-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400">{group.label}</h2>
             <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
               {group.items.map((item) => {
-                const active = isActive(item, pathname);
+                const active = isActive(item, pathname, searchParams);
                 const Icon = item.icon;
                 return (
                   <Link
@@ -544,7 +556,9 @@ export function AdminShell({ children }) {
         <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/95 px-3 py-1 backdrop-blur sm:px-4 lg:px-5 lg:py-3">
           <div className="flex min-h-11 items-center justify-between gap-3 lg:min-h-0">
             <p className="text-base font-semibold lg:hidden">Masti Admin</p>
-            <p className="hidden text-xs text-slate-500 lg:block">Store control panel</p>
+            <Suspense fallback={<div className="hidden h-8 lg:block" />}>
+              <AdminBreadcrumbs pathname={pathname} sections={SECTIONS} className="hidden min-w-0 flex-1 lg:flex" />
+            </Suspense>
             <Link
               href="/"
               className="inline-flex min-h-11 items-center gap-1.5 px-1 text-sm font-semibold text-indigo-600 lg:hidden"
@@ -553,6 +567,9 @@ export function AdminShell({ children }) {
               View store
             </Link>
           </div>
+          <Suspense fallback={null}>
+            <AdminBreadcrumbs pathname={pathname} sections={SECTIONS} phone className="flex pb-1.5 lg:hidden" />
+          </Suspense>
         </header>
         {/* Bottom padding on phones keeps the last card clear of the tab bar. */}
         <main className="min-w-0 flex-1 px-3 pb-28 pt-4 sm:px-4 lg:p-5">{children}</main>
@@ -560,13 +577,15 @@ export function AdminShell({ children }) {
 
       <MobileTabBar pathname={pathname} badges={badges} menuOpen={menuOpen} onMenu={() => setMenuOpen((open) => !open)} />
       {menuOpen ? (
-        <MobileMenu
-          pathname={pathname}
-          badges={badges}
-          account={admin.email || admin.name}
-          onClose={closeMenu}
-          onLogout={logout}
-        />
+        <Suspense fallback={null}>
+          <MobileMenu
+            pathname={pathname}
+            badges={badges}
+            account={admin.email || admin.name}
+            onClose={closeMenu}
+            onLogout={logout}
+          />
+        </Suspense>
       ) : null}
       <KeyboardWatcher />
       <AdminDialogs />

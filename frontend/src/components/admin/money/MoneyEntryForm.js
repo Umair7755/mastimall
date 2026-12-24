@@ -46,8 +46,8 @@ export function MoneyEntryForm({ entry, initialKind = "expense", kinds, title, e
     setBusy(true);
     try {
       const body = JSON.stringify({ ...form, amount: Number(form.amount), toAccount: form.kind === "transfer" ? form.toAccount : "" });
-      await adminFetch(entry ? `/admin/money/entries/${entry.id}` : "/admin/money/entries", { method: entry ? "PUT" : "POST", body });
-      onDone?.();
+      const res = await adminFetch(entry ? `/admin/money/entries/${entry.id}` : "/admin/money/entries", { method: entry ? "PUT" : "POST", body });
+      onDone?.(res?.entry || null);
     } catch (error) {
       setProblem(error.message);
     } finally {

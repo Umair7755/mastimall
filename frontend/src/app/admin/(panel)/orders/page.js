@@ -1,17 +1,14 @@
 "use client";
 
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import {
   BadgeCheck,
   Banknote,
-  CalendarClock,
   CheckCircle2,
   Inbox,
-  MessageCircle,
   Package,
   PackageCheck,
-  Phone,
   RotateCcw,
   Truck,
   Wallet,
@@ -19,9 +16,7 @@ import {
   XCircle,
 } from "@/components/icons";
 import {
-  AdminButton,
   AdminSelect,
-  Badge,
   Card,
   FilterBar,
   PageHeader,
@@ -30,13 +25,12 @@ import {
 } from "@/components/admin/ui";
 import { adminFetch, formatMoney } from "@/lib/admin";
 import { ALL_TIME, DateRangeFilter, applyRange, pkToday, rangeFromSearch, rangeLabel } from "@/components/admin/DateRangeFilter";
-import { OrderCourier } from "@/components/admin/OrderCourier";
-import { CustomerAvatar, CustomerLink } from "@/components/admin/CustomerAvatar";
+import { OrderPanel } from "@/components/admin/orders/OrderPanel";
+import { OrdersTable } from "@/components/admin/orders/OrdersTable";
+import { STATUSES, statusLabel } from "@/components/admin/orders/format";
 import { refreshAdminBadges } from "@/lib/adminEvents";
 import { cn } from "@/lib/cn";
-import { whatsappChatUrl } from "@/lib/phone";
 
-const STATUSES = ["new", "confirmed", "packed", "shipped", "delivered", "cancelled", "returned"];
 const STATUS_ICONS = {
   "": Package,
   new: Inbox,
@@ -64,80 +58,6 @@ const ADVANCE_FILTERS = [
   { value: "100", label: "Advance 100%" },
   { value: "any", label: "Any advance" },
 ];
-
-function tone(status) {
-  if (status === "delivered") return "green";
-  if (status === "cancelled" || status === "returned") return "rose";
-  if (status === "shipped" || status === "packed") return "indigo";
-  if (status === "confirmed") return "amber";
-  return "slate";
-}
-
-function paymentLabel(method) {
-  if (method === "jazzcash") return "JazzCash";
-  if (method === "easypaisa") return "EasyPaisa";
-  if (method === "cod") return "Cash on delivery";
-  if (method === "bank") return "Bank transfer";
-  return method || "—";
-}
-
-function paymentTone(method) {
-  if (method === "jazzcash") return "rose";
-  if (method === "easypaisa") return "green";
-  return "slate";
-}
-
-function statusLabel(status) {
-  if (status === "new") return "New";
-  if (status === "confirmed") return "Confirmed";
-  if (status === "packed") return "Packed";
-  if (status === "shipped") return "Shipped";
-  if (status === "delivered") return "Delivered";
-  if (status === "cancelled") return "Cancelled";
-  if (status === "returned") return "Returned";
-  return status;
-}
-
-function advanceLabel(plan) {
-  if (!plan || plan === "none") return "COD";
-  return `Advance ${plan}%`;
-}
-
-function advanceTone(plan) {
-  if (plan === "100") return "emerald";
-  if (plan === "50") return "indigo";
-  if (plan === "25") return "amber";
-  return "slate";
-}
-
-function advanceStatusLabel(status) {
-  if (status === "verified") return "Advance verified";
-  if (status === "rejected") return "Advance rejected";
-  if (status === "pending") return "Advance pending";
-  return "";
-}
-
-/** "Today, 3:12 pm" / "Yesterday, 9:05 am" / "Mon 21 Dec, 4:40 pm" in Pakistan time. */
-function placedAt(value) {
-  if (!value) return "";
-  const date = new Date(value);
-  const day = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Karachi" }).format(date);
-  const time = date.toLocaleTimeString("en-PK", { timeZone: "Asia/Karachi", hour: "numeric", minute: "2-digit" });
-  const today = pkToday();
-  const yesterday = new Date(`${today}T12:00:00Z`);
-  yesterday.setUTCDate(yesterday.getUTCDate() - 1);
-  if (day === today) return `Today, ${time}`;
-  if (day === yesterday.toISOString().slice(0, 10)) return `Yesterday, ${time}`;
-  const sameYear = day.slice(0, 4) === today.slice(0, 4);
-  const dateText = date.toLocaleDateString("en-PK", {
-    timeZone: "Asia/Karachi",
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-    ...(sameYear ? {} : { year: "numeric" }),
-  });
-  return `${dateText}, ${time}`;
-}
 
 const STATUS_VALUES = new Set(STATUSES);
 const PLAN_VALUES = new Set(["none", "25", "50", "100", "any"]);
@@ -173,6 +93,9 @@ function AdminOrdersPageInner() {
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
+  const [busyId, setBusyId] = useState("");
+  const [selectedId, setSelectedId] = useState("");
+  const [snapshot, setSnapshot] = useState(null);
 
   async function load({
     nextQ = q,
@@ -218,32 +141,36 @@ function AdminOrdersPageInner() {
       .catch(() => setCouriers([{ name: "TCS" }, { name: "PostEx" }, { name: "Own rider" }]));
   }, []);
 
-  async function updateStatus(id, nextStatus) {
-    await adminFetch(`/admin/orders/${id}`, {
-      method: "PATCH",
-      body: JSON.stringify({ status: nextStatus }),
-    });
-    refreshAdminBadges();
-    load();
+  /** One change to one order (status, advance or paid), then fresh numbers and list. */
+  async function patchOrder(order, body) {
+    setBusyId(order.id);
+    try {
+      const res = await adminFetch(`/admin/orders/${order.id}`, { method: "PATCH", body: JSON.stringify(body) });
+      if (res?.order) setSnapshot((prev) => (prev?.id === res.order.id ? res.order : prev));
+      refreshAdminBadges();
+      await load();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusyId("");
+    }
   }
 
-  async function updateAdvance(id, nextAdvanceStatus) {
-    await adminFetch(`/admin/orders/${id}`, {
-      method: "PATCH",
-      body: JSON.stringify({ advanceStatus: nextAdvanceStatus }),
-    });
-    refreshAdminBadges();
-    load();
-  }
+  const actions = {
+    status: (order, nextStatus) => patchOrder(order, { status: nextStatus }),
+    advance: (order, nextAdvanceStatus) => patchOrder(order, { advanceStatus: nextAdvanceStatus }),
+    paid: (order) => patchOrder(order, { paymentStatus: "paid" }),
+    reload: () => load(),
+  };
 
-  async function updatePayment(id, nextPaymentStatus) {
-    await adminFetch(`/admin/orders/${id}`, {
-      method: "PATCH",
-      body: JSON.stringify({ paymentStatus: nextPaymentStatus }),
-    });
-    refreshAdminBadges();
-    load();
-  }
+  // The open order is read from the list, so it shows each change as soon as the list reloads. If a change
+  // moves it out of the current filter (say "New" → "Confirmed"), the panel keeps the saved copy.
+  const selected = selectedId ? (data?.items || []).find((order) => order.id === selectedId) || snapshot : null;
+  const openOrder = useCallback((order) => {
+    setSnapshot(order);
+    setSelectedId(order.id);
+  }, []);
+  const closePanel = useCallback(() => setSelectedId(""), []);
 
   function search(event) {
     event.preventDefault();
@@ -313,7 +240,7 @@ function AdminOrdersPageInner() {
         description={
           dated
             ? `Showing orders placed: ${period} (Pakistan time). The cards count the same dates.`
-            : "Track fulfillment, advance payments, and receipts. Tap a card to filter."
+            : "Track fulfillment, advance payments, and receipts. Click an order to see everything about it."
         }
         actions={<DateRangeFilter value={range} onChange={changeRange} className="w-full min-[420px]:w-60" />}
       />
@@ -495,221 +422,11 @@ function AdminOrdersPageInner() {
 
       {error ? <p className="mb-3 text-sm text-rose-600">{error}</p> : null}
 
-      <div data-list-top className="grid scroll-mt-16 grid-cols-1 gap-3">
+      <div data-list-top className="scroll-mt-16">
         {loading && !data ? <p className="text-sm text-slate-500">Loading…</p> : null}
-        {(data?.items || []).map((order) => {
-          const plan = order.payment?.advancePlan || "none";
-          const hasAdvance = plan !== "none";
-          return (
-            <Card key={order.id} className="p-3 sm:p-4">
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                <div className="min-w-0 break-words">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <p className="text-base font-semibold text-slate-900">{order.orderNumber}</p>
-                    <Badge tone={tone(order.status)}>{statusLabel(order.status)}</Badge>
-                    <Badge tone={advanceTone(plan)}>{advanceLabel(plan)}</Badge>
-                    {order.source === "app" ? <Badge tone="indigo">📱 App</Badge> : null}
-                    {hasAdvance && order.payment?.advanceStatus ? (
-                      <Badge tone={order.payment.advanceStatus === "verified" ? "green" : order.payment.advanceStatus === "rejected" ? "rose" : "amber"}>
-                        {advanceStatusLabel(order.payment.advanceStatus)}
-                      </Badge>
-                    ) : null}
-                  </div>
-                  <p className="mt-1 inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500">
-                    <CalendarClock size={13} aria-hidden="true" className="text-indigo-500" />
-                    <time dateTime={order.createdAt}>{placedAt(order.createdAt)}</time>
-                  </p>
-                  <div className="mt-2 flex items-center gap-2.5">
-                    <CustomerLink id={order.accountId} className="shrink-0 rounded-full">
-                      <CustomerAvatar src={order.avatarUrl} name={order.customer?.name} size={36} />
-                    </CustomerLink>
-                    <p className="min-w-0 text-sm text-slate-500">
-                      <CustomerLink id={order.accountId} className={cn("font-semibold text-slate-800", order.accountId && "hover:underline")}>
-                        {order.customer?.name}
-                      </CustomerLink>{" "}
-                      · {order.customer?.phone} ·{" "}
-                      {order.customer?.city}
-                    </p>
-                  </div>
-                  <p className="mt-1 text-sm text-slate-600">{order.customer?.address}</p>
-                  {(order.customer?.whatsapp || order.customer?.email) && (
-                    <p className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-slate-600">
-                      {order.customer?.whatsapp ? (
-                        <span>
-                          WhatsApp{" "}
-                          <a
-                            href={whatsappChatUrl(order.customer.whatsapp) || undefined}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="font-semibold text-emerald-700 hover:underline"
-                          >
-                            {order.customer.whatsapp}
-                          </a>
-                        </span>
-                      ) : null}
-                      {order.customer?.email ? (
-                        <span>
-                          Email{" "}
-                          <a
-                            href={`mailto:${order.customer.email}`}
-                            className="font-semibold text-indigo-600 hover:underline"
-                          >
-                            {order.customer.email}
-                          </a>
-                        </span>
-                      ) : null}
-                    </p>
-                  )}
-                </div>
-                {/* Phone: shaded strip with the total on the left. Wider: right-aligned column. */}
-                <div className="rounded-lg bg-slate-50 p-3 sm:shrink-0 sm:bg-transparent sm:p-0 sm:text-right">
-                  <p className="text-lg font-semibold tabular-nums sm:text-base">{formatMoney(order.total)}</p>
-                  {hasAdvance ? (
-                    <div className="mt-1 space-y-0.5 text-xs text-slate-600">
-                      <p>
-                        Discount −{formatMoney(order.payment?.discountAmount || 0)} (
-                        {order.payment?.loyaltyAmount > 0 ? "welcome-back 10%" : `${order.payment?.discountPercent || 0}%`})
-                      </p>
-                      <p className="font-semibold text-emerald-700">
-                        Advance {formatMoney(order.payment?.advanceAmount || 0)}
-                      </p>
-                      <p>Balance {formatMoney(order.payment?.balanceAmount || 0)}</p>
-                    </div>
-                  ) : null}
-                  {!hasAdvance && order.payment?.loyaltyAmount > 0 ? (
-                    <p className="mt-1 text-xs font-semibold text-emerald-700">
-                      Welcome-back 10% −{formatMoney(order.payment.loyaltyAmount)}
-                    </p>
-                  ) : null}
-                  {order.payment?.creditsUsed > 0 ? (
-                    <p className="mt-1 text-xs font-semibold text-amber-700">
-                      Game credits −{formatMoney(order.payment.creditsUsed)}
-                      {order.payment.creditsRefunded ? " (returned)" : ""}
-                    </p>
-                  ) : null}
-                  <div className="mt-1 flex sm:justify-end">
-                    <Badge tone={paymentTone(order.payment?.method)}>{paymentLabel(order.payment?.method)}</Badge>
-                  </div>
-                  <p className="mt-1 text-xs uppercase tracking-wide text-slate-500">
-                    {order.payment?.status || "pending"}
-                  </p>
-                </div>
-              </div>
-              {order.customer?.phone ? (
-                <div className="mt-3 grid auto-cols-fr grid-flow-col gap-2 lg:hidden">
-                  <a
-                    href={`tel:${order.customer.phone.replace(/[^\d+]/g, "")}`}
-                    className="inline-flex h-11 items-center justify-center gap-2 rounded-lg border border-indigo-200 bg-indigo-50 text-sm font-semibold text-indigo-700"
-                  >
-                    <Phone size={16} aria-hidden="true" />
-                    Call
-                  </a>
-                  {whatsappChatUrl(order.customer.whatsapp || order.customer.phone) ? (
-                    <a
-                      href={whatsappChatUrl(order.customer.whatsapp || order.customer.phone)}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex h-11 items-center justify-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 text-sm font-semibold text-emerald-700"
-                    >
-                      <MessageCircle size={16} aria-hidden="true" />
-                      WhatsApp
-                    </a>
-                  ) : null}
-                </div>
-              ) : null}
-              <ul className="mt-3 grid grid-cols-1 gap-1 border-t border-slate-100 pt-3 text-sm text-slate-600">
-                {(order.items || []).map((item, index) => (
-                  <li key={`${order.id}-${index}`} className="break-words">
-                    {item.qty} × {item.title}
-                  </li>
-                ))}
-              </ul>
-              {order.payment?.receipt?.url ? (
-                <div className="mt-3 overflow-hidden rounded-xl border border-slate-200 bg-slate-50">
-                  <div className="flex items-center justify-between gap-2 border-b border-slate-200 px-3 py-2">
-                    <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                      {hasAdvance ? "Advance payment receipt" : "Payment receipt"}
-                    </p>
-                    <a
-                      href={order.payment.receipt.url}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="-my-2 inline-flex min-h-11 shrink-0 items-center text-xs font-semibold text-indigo-600 hover:underline lg:my-0 lg:min-h-0"
-                    >
-                      Open full size
-                    </a>
-                  </div>
-                  <a href={order.payment.receipt.url} target="_blank" rel="noreferrer" className="block">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={order.payment.receipt.url}
-                      alt={`Receipt for ${order.orderNumber}`}
-                      className="max-h-56 w-full bg-white object-contain"
-                    />
-                  </a>
-                </div>
-              ) : (
-                <p className="mt-3 text-xs text-slate-400">
-                  {hasAdvance ? "Advance receipt missing." : "No payment receipt attached."}
-                </p>
-              )}
-              <div className="mt-3 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
-                <AdminSelect
-                  className="col-span-2 sm:w-52"
-                  aria-label={`Status of ${order.orderNumber}`}
-                  value={order.status}
-                  onChange={(e) => updateStatus(order.id, e.target.value)}
-                >
-                  {STATUSES.map((item) => (
-                    <option key={item} value={item}>
-                      Mark {statusLabel(item)}
-                    </option>
-                  ))}
-                </AdminSelect>
-                {hasAdvance ? (
-                  <>
-                    <AdminButton
-                      type="button"
-                      variant="secondary"
-                      onClick={() => updateAdvance(order.id, "verified")}
-                      disabled={order.payment?.advanceStatus === "verified"}
-                    >
-                      Verify advance
-                    </AdminButton>
-                    <AdminButton
-                      type="button"
-                      variant="secondary"
-                      onClick={() => updateAdvance(order.id, "rejected")}
-                      disabled={order.payment?.advanceStatus === "rejected"}
-                    >
-                      Reject advance
-                    </AdminButton>
-                    {order.payment?.balanceAmount > 0 ? (
-                      <AdminButton
-                        type="button"
-                        variant="secondary"
-                        className="col-span-2"
-                        onClick={() => updatePayment(order.id, "paid")}
-                      >
-                        Mark fully paid
-                      </AdminButton>
-                    ) : null}
-                  </>
-                ) : (
-                  <AdminButton
-                    type="button"
-                    variant="secondary"
-                    className="col-span-2"
-                    onClick={() => updatePayment(order.id, "paid")}
-                  >
-                    Mark paid
-                  </AdminButton>
-                )}
-              </div>
-              <OrderCourier order={order} couriers={couriers} onSaved={() => load()} />
-            </Card>
-          );
-        })}
+        {data?.items?.length ? (
+          <OrdersTable orders={data.items} actions={actions} busyId={busyId} selectedId={selectedId} onOpen={openOrder} />
+        ) : null}
         {data && !data.items.length ? (
           <Card className="p-6 text-center text-sm text-slate-500">
             No orders {dated ? `for ${period.toLowerCase()}` : "found"}.
@@ -721,6 +438,15 @@ function AdminOrdersPageInner() {
           </Card>
         ) : null}
       </div>
+
+      <OrderPanel
+        order={selected}
+        open={Boolean(selected)}
+        onClose={closePanel}
+        couriers={couriers}
+        actions={actions}
+        busy={Boolean(selected) && busyId === selected?.id}
+      />
 
       {data ? (
         <Card className="mt-4">

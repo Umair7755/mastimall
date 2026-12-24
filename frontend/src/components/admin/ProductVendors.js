@@ -9,6 +9,7 @@ import { adminFetch, formatMoney } from "@/lib/admin";
 import { cn } from "@/lib/cn";
 import { whatsappChatUrl } from "@/lib/phone";
 import { confirmAction, notify } from "@/components/admin/dialogs";
+import { useAdminCrumb } from "@/lib/adminCrumbs";
 
 function StockBadge({ stock }) {
   const [text, tone] =
@@ -114,6 +115,7 @@ export function ProductVendors({ productId }) {
   const [busyId, setBusyId] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  useAdminCrumb(product?.title || "");
 
   useEffect(() => {
     let alive = true;
