@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { X } from "@/components/icons";
+import { AlertTriangle, CheckCircle2, X } from "@/components/icons";
 import { adminFetch, adminMutate, slugify } from "@/lib/admin";
 import {
   AdminButton,
@@ -17,6 +17,7 @@ import { ProductCreateVendor, vendorPayload, vendorTouched } from "@/components/
 import { writeVendorDraft } from "@/components/admin/VendorForm";
 import { PricingCalculator, pricingFormFields, pricingPayload } from "@/components/admin/PricingCalculator";
 import { useAdminCrumb } from "@/lib/adminCrumbs";
+import { SEO_RULES, seoHealth, wordCount } from "@/lib/seoHealth";
 
 function emptyForm() {
   return {
@@ -24,6 +25,7 @@ function emptyForm() {
     slug: "",
     sku: "",
     description: "",
+    highlights: "",
     price: "",
     salePrice: "",
     stock: "10",
@@ -46,6 +48,66 @@ function emptyForm() {
     ...pricingFormFields(null),
     hadPricing: false,
   };
+}
+
+/** One selling point per line, at most 8 (the product page lists them under the price). */
+function parseHighlights(text) {
+  return String(text || "")
+    .split("\n")
+    .map((line) => line.replace(/^[\s•*-]+/, "").trim().slice(0, 160))
+    .filter(Boolean)
+    .slice(0, 8);
+}
+
+const READY_LOOK = {
+  good: { box: "border-emerald-200 bg-emerald-50/60", text: "text-emerald-800", bar: "bg-emerald-500", label: "Ready for Google" },
+  improve: { box: "border-amber-200 bg-amber-50/60", text: "text-amber-800", bar: "bg-amber-500", label: "Needs a little work" },
+  weak: { box: "border-rose-200 bg-rose-50/60", text: "text-rose-800", bar: "bg-rose-500", label: "Too thin for Google" },
+};
+
+/** Live "is this page good enough for Google" checklist, from what is typed in the form right now. */
+function GoogleReadinessPanel({ form, copiedFrom }) {
+  const health = seoHealth(
+    { title: form.title, description: form.description, highlights: parseHighlights(form.highlights), images: form.images || [] },
+    { copiedFrom }
+  );
+  const look = READY_LOOK[health.level];
+  return (
+    <div id="google" data-google-panel={health.level} className={`scroll-mt-24 rounded-xl border p-3 sm:p-4 ${look.box}`}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className={`flex items-center gap-1.5 text-sm font-semibold ${look.text}`}>
+          {health.level === "good" ? <CheckCircle2 size={16} aria-hidden="true" /> : <AlertTriangle size={16} aria-hidden="true" />}
+          {look.label}
+        </p>
+        <span className={`text-xs font-semibold tabular-nums ${look.text}`} data-google-score>
+          {health.score}/100
+        </span>
+      </div>
+      <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white">
+        <div className={`h-full rounded-full transition-all ${look.bar}`} style={{ width: `${Math.max(4, health.score)}%` }} />
+      </div>
+      {health.issues.length ? (
+        <ul className="mt-3 grid gap-1.5" data-google-issues>
+          {health.issues.map((issue) => (
+            <li key={issue.key} data-issue={issue.key} className="flex gap-2 text-xs text-slate-700">
+              <span
+                aria-hidden="true"
+                className={`mt-1 h-2 w-2 shrink-0 rounded-full ${issue.level === "weak" ? "bg-rose-500" : "bg-amber-500"}`}
+              />
+              <span>{issue.text}</span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="mt-3 text-xs text-slate-700">
+          Description, photos and highlights are all there, so Google is far more likely to index this page.
+        </p>
+      )}
+      <p className="mt-3 text-[11px] text-slate-500">
+        Google leaves out pages that look thin or copied from another page. Updates as you type.
+      </p>
+    </div>
+  );
 }
 
 /** "Remote Control Truck, gift for kids ,, " → ["remote control truck", "gift for kids"] */
@@ -82,6 +144,9 @@ export function ProductForm({ productId = null }) {
   const [vendorUploading, setVendorUploading] = useState(false);
   /** Saved name, for the breadcrumb (not the text being typed). */
   const [loadedTitle, setLoadedTitle] = useState("");
+  // Title of another product with the same description, as the server found it when the form loaded.
+  const [copiedFrom, setCopiedFrom] = useState("");
+  const [loadedDescription, setLoadedDescription] = useState("");
   useAdminCrumb(productId ? loadedTitle : "");
 
   useEffect(() => {
@@ -114,14 +179,17 @@ export function ProductForm({ productId = null }) {
     setPending(false);
     setError("");
     adminFetch(`/admin/products/${productId}`)
-      .then(({ product }) => {
+      .then(({ product, seoCopiedFrom: copied }) => {
         if (!alive) return;
         setLoadedTitle(product.title || "");
+        setCopiedFrom(copied || "");
+        setLoadedDescription(product.description || "");
         setForm({
           title: product.title || "",
           slug: product.slug || "",
           sku: product.sku || "",
           description: product.description || "",
+          highlights: (product.highlights || []).join("\n"),
           price: String(product.price ?? ""),
           salePrice: product.salePrice != null ? String(product.salePrice) : "",
           stock: String(product.stock ?? 0),
@@ -145,6 +213,10 @@ export function ProductForm({ productId = null }) {
           hadPricing: Number(product.pricing?.buyingPrice) > 0,
         });
         setSlugTouched(true);
+        // The "Google" badge links here with #google; the panel only exists once the product has loaded.
+        if (window.location.hash === "#google") {
+          window.setTimeout(() => document.getElementById("google")?.scrollIntoView({ block: "start" }), 80);
+        }
       })
       .catch((err) => {
         if (alive) setError(err.message);
@@ -223,6 +295,7 @@ export function ProductForm({ productId = null }) {
       slug: form.slug.trim(),
       sku: form.sku.trim() || undefined,
       description: form.description.trim(),
+      highlights: parseHighlights(form.highlights),
       price: Number(form.price),
       salePrice: form.salePrice === "" ? null : Number(form.salePrice),
       stock: Number(form.stock) || 0,
@@ -426,7 +499,22 @@ export function ProductForm({ productId = null }) {
           onChange={({ images, videos }) => setForm((prev) => ({ ...prev, images, videos }))}
         />
         <AdminField label="Description" className="col-span-2">
-          <AdminTextarea value={form.description} onChange={(e) => setField("description", e.target.value)} rows={4} />
+          <AdminTextarea value={form.description} onChange={(e) => setField("description", e.target.value)} rows={6} />
+          <p className="mt-1 text-[11px] text-slate-500" data-word-count>
+            {wordCount(form.description)} words · aim for {SEO_RULES.goodWords}+: what it does, age, size, material, battery,
+            what is in the box.
+          </p>
+        </AdminField>
+        <AdminField label="Highlights (one per line, up to 8)" className="col-span-2">
+          <AdminTextarea
+            value={form.highlights}
+            onChange={(e) => setField("highlights", e.target.value)}
+            rows={4}
+            placeholder={"Rechargeable battery, 30 minutes of play\nWorks on floor, carpet and grass\nFor ages 6 and up"}
+          />
+          <p className="mt-1 text-[11px] text-slate-500" data-highlight-count>
+            Short selling points shown under the price. {parseHighlights(form.highlights).length} / 8
+          </p>
         </AdminField>
       </Card>
 
@@ -438,6 +526,10 @@ export function ProductForm({ productId = null }) {
             &ldquo;Related toys&rdquo;. Leave SEO fields empty to build them from the title and price automatically.
           </p>
         </div>
+        <GoogleReadinessPanel
+          form={form}
+          copiedFrom={form.description === loadedDescription ? copiedFrom : ""}
+        />
         <AdminField label="SEO title">
           <AdminInput
             value={form.seoTitle}

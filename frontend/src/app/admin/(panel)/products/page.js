@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { AlertTriangle, Eye, EyeOff, Package, PackageOpen, Pencil, Plus, Search, Tag, Trash2, TrendingDown, Users } from "@/components/icons";
+import { AlertTriangle, CheckCircle2, Eye, EyeOff, Globe, Package, PackageOpen, Pencil, Plus, Search, Tag, Trash2, TrendingDown, Users } from "@/components/icons";
 import {
   AdminButton,
   AdminInput,
@@ -82,6 +82,85 @@ function ProfitTag({ profit }) {
 }
 
 const STATUS_VALUES = new Set(["active", "draft", "archived"]);
+/** Quick filters kept in one slot: stock, sale, and Google readiness ("google" = needs work, "google-weak", "google-improve"). */
+const QUICK_VALUES = ["low", "out", "sale", "google", "google-weak", "google-improve"];
+
+const GOOGLE_LOOK = {
+  good: { label: "Ready", className: "bg-emerald-50 text-emerald-700 ring-emerald-200" },
+  improve: { label: "Needs work", className: "bg-amber-50 text-amber-800 ring-amber-200" },
+  weak: { label: "Weak", className: "bg-rose-50 text-rose-700 ring-rose-200" },
+};
+
+/** How ready the product page is for Google. Hover lists what to fix; the edit screen shows the checklist. */
+function GoogleBadge({ health, href, compact = false }) {
+  if (!health) return null;
+  const look = GOOGLE_LOOK[health.level] || GOOGLE_LOOK.improve;
+  const tip = health.issues.length ? health.issues.map((issue) => `• ${issue.text}`).join("\n") : "Description, photos and highlights look good.";
+  return (
+    <Link
+      href={href}
+      title={tip}
+      data-google={health.level}
+      className={cn("inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1 transition hover:brightness-95", look.className)}
+    >
+      {health.level === "good" ? <CheckCircle2 size={12} aria-hidden="true" /> : <AlertTriangle size={12} aria-hidden="true" />}
+      {look.label}
+      {!compact && health.issues.length ? <span className="font-medium opacity-80">· {health.issues.length} to fix</span> : null}
+    </Link>
+  );
+}
+
+/** One line for the whole catalogue: how many live product pages Google may skip. */
+function GoogleReadiness({ stats, active, onPick }) {
+  const weak = stats.seoWeak ?? 0;
+  const improve = stats.seoImprove ?? 0;
+  const good = stats.seoGood ?? 0;
+  const total = weak + improve + good;
+  if (!total) return null;
+  const part = (n) => `${(n / total) * 100}%`;
+  const chip = (key, n, text, className) => (
+    <button
+      type="button"
+      onClick={() => onPick(active === key ? "" : key)}
+      aria-pressed={active === key}
+      disabled={!n}
+      className={cn(
+        "inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition disabled:cursor-default disabled:opacity-50",
+        active === key ? "border-indigo-600 bg-indigo-600 text-white" : className
+      )}
+    >
+      <b className="tabular-nums">{n}</b> {text}
+    </button>
+  );
+  return (
+    <Card className="mb-4 p-3 sm:p-4">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <span className="inline-flex items-center gap-2 text-sm font-semibold text-slate-900">
+          <span className="grid h-8 w-8 place-items-center rounded-lg bg-sky-100 text-sky-600">
+            <Globe size={17} aria-hidden="true" />
+          </span>
+          Google readiness
+        </span>
+        <div className="flex flex-wrap gap-1.5 sm:ml-auto">
+          {chip("google-weak", weak, "weak · Google may skip", "border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100")}
+          {chip("google-improve", improve, "almost there", "border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100")}
+          <span className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 text-xs font-semibold text-emerald-700">
+            <b className="tabular-nums">{good}</b> ready
+          </span>
+        </div>
+      </div>
+      <div className="mt-3 flex h-2 overflow-hidden rounded-full bg-slate-100" aria-hidden="true">
+        <span className="bg-rose-400" style={{ width: part(weak) }} />
+        <span className="bg-amber-300" style={{ width: part(improve) }} />
+        <span className="bg-emerald-400" style={{ width: part(good) }} />
+      </div>
+      <p className="mt-2 text-xs leading-5 text-slate-500">
+        Google leaves out product pages with short or copied descriptions and no real photos (“Crawled – currently not indexed”). Fix the red ones
+        first: a 150+ word description, 3+ real photos and 3 highlights each. Only products on the store are counted.
+      </p>
+    </Card>
+  );
+}
 
 export default function AdminProductsPage() {
   return (
@@ -96,7 +175,7 @@ function AdminProductsPageInner() {
   const searchParams = useSearchParams();
   const [q, setQ] = useState("");
   const [status, setStatus] = useState(() => (STATUS_VALUES.has(searchParams.get("status")) ? searchParams.get("status") : ""));
-  const [stock, setStock] = useState(() => (["low", "out", "sale"].includes(searchParams.get("stock")) ? searchParams.get("stock") : ""));
+  const [stock, setStock] = useState(() => (QUICK_VALUES.includes(searchParams.get("stock")) ? searchParams.get("stock") : ""));
   const [range, setRange] = useState(() => rangeFromSearch(searchParams, ALL_TIME));
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(10);
@@ -127,6 +206,9 @@ function AdminProductsPageInner() {
     if (nextQ) params.set("q", nextQ);
     if (nextStatus) params.set("status", nextStatus);
     if (nextStock === "sale") params.set("sale", "1");
+    else if (nextStock === "google") params.set("seo", "work");
+    else if (nextStock === "google-weak") params.set("seo", "weak");
+    else if (nextStock === "google-improve") params.set("seo", "improve");
     else if (nextStock) params.set("stock", nextStock);
     applyRange(params, nextRange);
     try {
@@ -295,6 +377,11 @@ function AdminProductsPageInner() {
       render: (row) => <Badge tone={statusTone(row.status)}>{statusLabel(row.status)}</Badge>,
     },
     {
+      key: "google",
+      label: "Google",
+      render: (row) => <GoogleBadge health={row.seoHealth} href={`/admin/products/${row.id}#google`} />,
+    },
+    {
       key: "actions",
       label: "Actions",
       render: (row) => {
@@ -385,6 +472,12 @@ function AdminProductsPageInner() {
             </span>
           </span>
         </Link>
+        {row.seoHealth ? (
+          <div className="mt-2 flex items-center gap-2 text-xs text-slate-500">
+            <span>Google:</span>
+            <GoogleBadge health={row.seoHealth} href={`/admin/products/${row.id}#google`} />
+          </div>
+        ) : null}
         <div className="mt-3 grid grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_auto_auto] gap-2">
           <ActionBtn href={`/admin/products/${row.id}/vendors`} title="Vendors">
             <Users size={15} aria-hidden="true" />
@@ -513,6 +606,8 @@ function AdminProductsPageInner() {
         />
       </div>
 
+      <GoogleReadiness stats={catalog} active={stock.startsWith("google") ? stock : ""} onPick={(next) => quickFilter("", next)} />
+
       <Card className="mb-4 overflow-hidden">
         <form onSubmit={search} className="grid grid-cols-1 gap-3 p-3 sm:p-4">
           <div className="flex items-center gap-2 lg:gap-3">
@@ -569,6 +664,7 @@ function AdminProductsPageInner() {
               { stock: "low", label: "Low stock" },
               { stock: "out", label: "Out of stock" },
               { stock: "sale", label: "On sale" },
+              { stock: "google", label: "Google fix" },
             ].map((chip) => {
               const active = chip.stock ? stock === chip.stock : !stock && status === chip.value;
               return (

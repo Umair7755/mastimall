@@ -69,6 +69,7 @@ import { readSupportRevision } from './lib/catalogRevision.js';
 import { normalizePhone } from './lib/phone.js';
 import { avatarUrlFor, decodeAvatar, withAvatars } from './lib/avatars.js';
 import { customerProfile } from './lib/customerProfile.js';
+import { seoHealthMany } from './lib/seoHealth.js';
 import {
   BLACKLIST_MESSAGE,
   collapseCustomerContactBlocks,
@@ -263,6 +264,12 @@ function customerOrderQuery(customer) {
   const clauses = [{ user: customer._id }];
   if (customer.phone) clauses.push({ 'customer.phone': customer.phone });
   return { $or: clauses };
+}
+
+/** Google readiness of every product (the catalogue is small), so copied descriptions can be spotted. */
+async function catalogSeoHealth() {
+  const all = await Product.find({}).select('title description highlights images status').lean();
+  return { all, health: seoHealthMany(all) };
 }
 
 function presentAdminProduct(product) {
@@ -576,6 +583,15 @@ admin.get(
       const pattern = new RegExp(escapeRegex(String(req.query.q).trim()), 'i');
       query.$or = [{ title: pattern }, { slug: pattern }, { brand: pattern }, { sku: pattern }];
     }
+    // Google readiness: ?seo=weak (pages Google is likely to skip), ?seo=improve (almost there) or ?seo=work (both).
+    // Only products on the store count: drafts are not on Google.
+    const seo = await catalogSeoHealth();
+    const liveSeo = seo.all.filter((p) => p.status === 'active').map((p) => ({ id: p._id, level: seo.health.get(String(p._id))?.level }));
+    const SEO_FILTERS = { weak: ['weak'], improve: ['improve'], work: ['weak', 'improve'] };
+    const wanted = SEO_FILTERS[req.query.seo];
+    if (wanted) {
+      query._id = { $in: liveSeo.filter((p) => wanted.includes(p.level)).map((p) => p.id) };
+    }
     const [total, items, statRows] = await Promise.all([
       Product.countDocuments(query),
       Product.find(query)
@@ -613,6 +629,9 @@ admin.get(
     ]);
     const stats = statRows[0] || { all: 0, live: 0, drafts: 0, archived: 0, lowStock: 0, outOfStock: 0, onSale: 0 };
     delete stats._id;
+    stats.seoWeak = liveSeo.filter((p) => p.level === 'weak').length;
+    stats.seoImprove = liveSeo.filter((p) => p.level === 'improve').length;
+    stats.seoGood = liveSeo.filter((p) => p.level === 'good').length;
     const vendorCounts = await ProductVendor.aggregate([
       { $match: { product: { $in: items.map((item) => item._id) } } },
       { $group: { _id: '$product', count: { $sum: 1 } } },
@@ -622,6 +641,7 @@ admin.get(
     res.json({
       items: items.map((item) => ({
         ...presentAdminProduct(item),
+        seoHealth: seo.health.get(String(item._id)) || null,
         vendorCount: vendorCount.get(String(item._id)) || 0,
         profit: liveProfitOf(item, pricingSettings),
       })),
@@ -642,7 +662,10 @@ admin.get(
       .populate('category', 'name slug emoji parent')
       .populate('categoryParent', 'name slug emoji');
     if (!product) throw new HttpError(404, 'Product not found');
-    res.json({ product: presentAdminProduct(product) });
+    const seo = await catalogSeoHealth();
+    const health = seo.health.get(String(product._id));
+    // The form checks the rest while typing; only "copied from another product" needs the whole catalogue.
+    res.json({ product: presentAdminProduct(product), seoCopiedFrom: health?.copiedFrom || '' });
   })
 );
 
