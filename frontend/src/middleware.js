@@ -3,13 +3,75 @@ import { NextResponse } from "next/server";
 const VISITOR_COOKIE = "mall_vid";
 const TRACKING_COOKIE_SECONDS = 400 * 24 * 60 * 60;
 
+/*
+ * Hidden admin. With ADMIN_GATE_KEY set, /admin and /api/admin answer "not found" to everyone, unless the
+ * browser first opened the secret entrance /enter/<ADMIN_GATE_KEY>. That visit leaves a 30-day cookie which
+ * holds a signature of the key (never the key itself). The admin password is still needed after that.
+ */
+const GATE_COOKIE = "mm_gate";
+const GATE_SECONDS = 30 * 24 * 60 * 60;
+const ENTER_PREFIX = "/enter/";
+
+async function gateSignature(key) {
+  const data = new TextEncoder();
+  const hmac = await crypto.subtle.importKey("raw", data.encode(key), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const signature = await crypto.subtle.sign("HMAC", hmac, data.encode("mastimall-admin-gate-v1"));
+  return [...new Uint8Array(signature)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+/** Same answer time whether the first or the last character differs. */
+function sameText(a, b) {
+  const left = String(a || "");
+  const right = String(b || "");
+  let diff = left.length ^ right.length;
+  for (let i = 0; i < Math.max(left.length, right.length); i += 1) diff |= (left.charCodeAt(i) || 0) ^ (right.charCodeAt(i) || 0);
+  return diff === 0;
+}
+
+/** What a stranger sees: the store's ordinary "page not found" (or a plain 404 for the API). */
+function notFound(request, api) {
+  if (api) return NextResponse.json({ error: "Not found" }, { status: 404, headers: { "cache-control": "no-store" } });
+  return NextResponse.rewrite(new URL("/_not-found", request.url), { status: 404, headers: { "cache-control": "no-store", "x-robots-tag": "noindex" } });
+}
+
+const isAdminPath = (pathname) => pathname === "/admin" || pathname.startsWith("/admin/") || pathname.startsWith("/api/admin/") || pathname === "/api/admin";
+
+/** Returns a response when the admin gate has the last word, otherwise null. */
+async function adminGate(request) {
+  const key = process.env.ADMIN_GATE_KEY || "";
+  const { pathname } = request.nextUrl;
+  if (!key) return null; // gate not set up: admin works as before (password only)
+
+  if (pathname.startsWith(ENTER_PREFIX)) {
+    if (!sameText(decodeURIComponent(pathname.slice(ENTER_PREFIX.length)), key)) return notFound(request, false);
+    const response = NextResponse.redirect(new URL("/admin/login", request.url));
+    response.headers.set("cache-control", "no-store");
+    response.headers.set("referrer-policy", "no-referrer");
+    response.cookies.set(GATE_COOKIE, await gateSignature(key), {
+      httpOnly: true,
+      sameSite: "lax",
+      secure: process.env.NODE_ENV === "production",
+      maxAge: GATE_SECONDS,
+      path: "/",
+    });
+    return response;
+  }
+
+  if (!isAdminPath(pathname)) return null;
+  const passed = sameText(request.cookies.get(GATE_COOKIE)?.value, await gateSignature(key));
+  return passed ? null : notFound(request, pathname.startsWith("/api/"));
+}
+
 /** Same shape as the API's tracking ids (v_<time>_<random>). */
 function newVisitorId() {
   const random = crypto.randomUUID().replace(/-/g, "").slice(0, 10);
   return `v_${Date.now().toString(36)}_${random}`;
 }
 
-export function middleware(request) {
+export async function middleware(request) {
+  const gated = await adminGate(request);
+  if (gated) return gated;
+
   const { pathname } = request.nextUrl;
   const headers = new Headers(request.headers);
   headers.set("x-pathname", pathname);

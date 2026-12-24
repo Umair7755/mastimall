@@ -8,6 +8,8 @@ const customerSchema = new Schema(
     phone: { type: String, index: true },
     email: { type: String, unique: true, sparse: true, lowercase: true, trim: true },
     passwordHash: String,
+    /** Set when the password changes: sessions made before it stop working (admin). */
+    passwordChangedAt: Date,
     addresses: [{ label: String, city: String, address: String }],
     wishlist: [{ type: Schema.Types.ObjectId, ref: 'Product' }],
     role: { type: String, enum: ['customer', 'admin'], default: 'customer' },

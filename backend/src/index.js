@@ -63,9 +63,11 @@ async function connectMongo() {
 
 async function ensureAdminAndBanner() {
   const adminEmail = (process.env.MALL_ADMIN_EMAIL || "admin@mastimall.pk").toLowerCase();
-  const adminPassword = process.env.MALL_ADMIN_PASSWORD || "Admin@12345";
+  const adminPassword = process.env.MALL_ADMIN_PASSWORD || "";
   const existing = await MallCustomer.findOne({ email: adminEmail });
-  if (!existing) {
+  if (!existing && !adminPassword) {
+    console.warn("No admin account yet: set MALL_ADMIN_PASSWORD in .env to create it.");
+  } else if (!existing) {
     await MallCustomer.create({
       name: "Masti Admin",
       email: adminEmail,

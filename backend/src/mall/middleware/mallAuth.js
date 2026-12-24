@@ -1,5 +1,6 @@
 import jwt from 'jsonwebtoken';
 import { env } from '../../config/env.js';
+import { MallCustomer } from '../models/MallCustomer.js';
 
 const COOKIE = 'mall_token';
 
@@ -62,6 +63,7 @@ export function requireMallAuth(req, res, next) {
     const payload = verifyMallToken(token);
     req.mallUserId = payload.sub;
     req.mallRole = payload.role;
+    req.mallTokenIssuedAt = payload.iat ? payload.iat * 1000 : 0;
     next();
   } catch {
     res.status(401).json({ error: 'Session expired. Log in again.' });
@@ -75,6 +77,21 @@ export function requireMallAdmin(req, res, next) {
 
   requireMallAuth(req, res, () => {
     if (req.mallRole !== 'admin') return res.status(403).json({ error: 'Admin only' });
-    next();
+    // The token alone is not enough: the account must still be an admin, and the session must be newer
+    // than the last password change (changing the password logs every old admin session out).
+    MallCustomer.findById(req.mallUserId)
+      .select('role passwordChangedAt')
+      .lean()
+      .then((account) => {
+        if (!account || account.role !== 'admin') return res.status(403).json({ error: 'Admin only' });
+        const changed = account.passwordChangedAt ? new Date(account.passwordChangedAt).getTime() : 0;
+        // JWT times are whole seconds: allow the same second as the change.
+        if (changed && req.mallTokenIssuedAt + 1000 < changed) {
+          clearMallCookie(res);
+          return res.status(401).json({ error: 'Session expired. Log in again.' });
+        }
+        next();
+      })
+      .catch(next);
   });
 }

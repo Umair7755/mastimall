@@ -798,7 +798,8 @@ await MallSetting.create({
 });
 
 const adminEmail = (process.env.MALL_ADMIN_EMAIL || 'admin@mastimall.pk').toLowerCase();
-const adminPassword = process.env.MALL_ADMIN_PASSWORD || 'Admin@12345';
+// No well-known default: without MALL_ADMIN_PASSWORD a random one is made and shown once below.
+const adminPassword = process.env.MALL_ADMIN_PASSWORD || (await import('node:crypto')).randomBytes(12).toString('base64url');
 await MallCustomer.create({
   name: 'Masti Admin',
   email: adminEmail,
@@ -808,7 +809,7 @@ await MallCustomer.create({
 });
 
 console.log(`Seeded Toys with ${categories.length} categories and ${products.length} products.`);
-console.log(`Admin login: ${adminEmail} / (see MALL_ADMIN_PASSWORD or default Admin@12345)`);
+console.log(`Admin login: ${adminEmail} / ${process.env.MALL_ADMIN_PASSWORD ? '(your MALL_ADMIN_PASSWORD)' : adminPassword}`);
 
   const { ensureDecorCatalog } = await import('./lib/ensureDecor.js');
   // Explicit seed only — never auto-create decor samples on API boot.
