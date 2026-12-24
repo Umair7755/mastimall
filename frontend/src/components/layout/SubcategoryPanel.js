@@ -3,7 +3,7 @@
 import { useRef } from "react";
 import Link from "next/link";
 import { motion, useReducedMotion } from "motion/react";
-import { ArrowRight, Puzzle, Sofa } from "lucide-react";
+import { ArrowRight, Puzzle, Sofa } from "@/components/icons";
 import { cn } from "@/lib/cn";
 
 /**

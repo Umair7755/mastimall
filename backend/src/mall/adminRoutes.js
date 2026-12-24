@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import bcrypt from 'bcryptjs';
+import mongoose from 'mongoose';
 import rateLimit from 'express-rate-limit';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { HttpError } from '../utils/httpError.js';
@@ -66,6 +67,8 @@ import { ensureResumeToken } from './lib/cartResume.js';
 import { appendMessage, presentMessage, presentThread } from './lib/support.js';
 import { readSupportRevision } from './lib/catalogRevision.js';
 import { normalizePhone } from './lib/phone.js';
+import { avatarUrlFor, decodeAvatar, withAvatars } from './lib/avatars.js';
+import { customerProfile } from './lib/customerProfile.js';
 import {
   BLACKLIST_MESSAGE,
   collapseCustomerContactBlocks,
@@ -124,13 +127,41 @@ async function presentAdminCarts(carts, abandonCutoff) {
     await ensureResumeToken(cart);
     out.push(presentAdminCart(cart, abandonCutoff));
   }
-  return out;
+  return withAvatars(out, (cart) => ({ id: cart.userId, phone: cart.contact?.phone }));
+}
+
+/** Orders with the shopper's profile photo link (their account, else an account on the same phone). */
+function ordersWithAvatars(orders) {
+  return withAvatars(orders.map(presentAdminOrder), (order) => ({
+    id: order.userId,
+    phone: order.customer?.phone,
+  }));
+}
+
+async function orderWithAvatar(order) {
+  const [one] = await ordersWithAvatars([order]);
+  return one;
+}
+
+/** Support chats are matched to an account by phone. */
+function threadsWithAvatars(threads) {
+  return withAvatars(threads.map(presentThread), (thread) => ({ phone: thread.phone }));
+}
+
+async function threadWithAvatar(thread) {
+  const [one] = await threadsWithAvatars([thread]);
+  return one;
 }
 
 /** @deprecated alias — dashboard still uses this name */
 function presentAbandonedCart(cart) {
   return presentAdminCart(cart);
 }
+
+/** A product is on sale when its sale price is set and below the normal price. */
+const ON_SALE_EXPR = {
+  $and: [{ $gt: [{ $ifNull: ['$salePrice', 0] }, 0] }, { $lt: ['$salePrice', '$price'] }],
+};
 
 const admin = Router();
 const writeLimit = rateLimit({ windowMs: 15 * 60 * 1000, limit: 80 });
@@ -171,6 +202,7 @@ function presentAdminOrder(order) {
       qty: item.qty,
     })),
     customer: doc.customer || {},
+    userId: doc.user ? String(doc.user._id || doc.user) : '',
     payment: {
       method: doc.payment?.method,
       status: doc.payment?.status,
@@ -221,6 +253,8 @@ function presentAdminCustomer(customer) {
     wishlistCount: Array.isArray(doc.wishlist) ? doc.wishlist.length : 0,
     orderCount: Number(doc.orderCount) || 0,
     cancelledCount: Number(doc.cancelledCount) || 0,
+    // A link to the photo, never the photo itself (lists only know whether one exists).
+    avatarUrl: doc.avatar || doc.hasAvatar ? avatarUrlFor(doc._id, doc.updatedAt) : '',
     createdAt: doc.createdAt,
   };
 }
@@ -519,7 +553,7 @@ admin.get(
         qty: row.qty,
         revenue: row.revenue,
       })),
-      recentOrders: recentOrders.map(presentAdminOrder),
+      recentOrders: await ordersWithAvatars(recentOrders),
       abandonedCartList: await presentAdminCarts(abandonedList, abandonCutoff),
     });
   })
@@ -537,11 +571,12 @@ admin.get(
     // Same rules as the dashboard cards: only products on the store count as low / out of stock.
     if (req.query.stock === 'low') Object.assign(query, { status: 'active', stock: { $gt: 0, $lte: 5 } });
     if (req.query.stock === 'out') Object.assign(query, { status: 'active', stock: { $lte: 0 } });
+    if (req.query.sale === '1') Object.assign(query, { status: 'active', $expr: ON_SALE_EXPR });
     if (req.query.q) {
       const pattern = new RegExp(escapeRegex(String(req.query.q).trim()), 'i');
       query.$or = [{ title: pattern }, { slug: pattern }, { brand: pattern }, { sku: pattern }];
     }
-    const [total, items] = await Promise.all([
+    const [total, items, statRows] = await Promise.all([
       Product.countDocuments(query),
       Product.find(query)
         .sort({ updatedAt: -1 })
@@ -550,7 +585,34 @@ admin.get(
         .populate('department', 'name slug')
         .populate('category', 'name slug emoji parent')
         .populate('categoryParent', 'name slug emoji'),
+      // Whole-catalogue numbers for the cards at the top of Admin → Products.
+      Product.aggregate([
+        {
+          $group: {
+            _id: null,
+            all: { $sum: 1 },
+            live: { $sum: { $cond: [{ $eq: ['$status', 'active'] }, 1, 0] } },
+            drafts: { $sum: { $cond: [{ $eq: ['$status', 'draft'] }, 1, 0] } },
+            archived: { $sum: { $cond: [{ $eq: ['$status', 'archived'] }, 1, 0] } },
+            lowStock: {
+              $sum: {
+                $cond: [
+                  { $and: [{ $eq: ['$status', 'active'] }, { $gt: ['$stock', 0] }, { $lte: ['$stock', 5] }] },
+                  1,
+                  0,
+                ],
+              },
+            },
+            outOfStock: {
+              $sum: { $cond: [{ $and: [{ $eq: ['$status', 'active'] }, { $lte: [{ $ifNull: ['$stock', 0] }, 0] }] }, 1, 0] },
+            },
+            onSale: { $sum: { $cond: [{ $and: [{ $eq: ['$status', 'active'] }, ON_SALE_EXPR] }, 1, 0] } },
+          },
+        },
+      ]),
     ]);
+    const stats = statRows[0] || { all: 0, live: 0, drafts: 0, archived: 0, lowStock: 0, outOfStock: 0, onSale: 0 };
+    delete stats._id;
     const vendorCounts = await ProductVendor.aggregate([
       { $match: { product: { $in: items.map((item) => item._id) } } },
       { $group: { _id: '$product', count: { $sum: 1 } } },
@@ -566,6 +628,7 @@ admin.get(
       total,
       page,
       pages: Math.ceil(total / limit),
+      stats,
     });
   })
 );
@@ -873,7 +936,7 @@ admin.get(
     }
 
     res.json({
-      items: items.map(presentAdminOrder),
+      items: await ordersWithAvatars(items),
       total,
       page,
       pages: Math.ceil(total / limit) || 1,
@@ -987,7 +1050,7 @@ admin.get(
     });
 
     res.json({
-      items,
+      items: await withAvatars(items, (item) => ({ phone: item.phone || item.whatsapp })),
       total: items.length,
       withWhatsApp: items.filter((item) => item.canWhatsApp).length,
       withEmail: items.filter((item) => item.email).length,
@@ -1353,7 +1416,7 @@ admin.patch(
     bumpOrdersRevision().catch((error) => {
       console.error('Orders revision bump failed', error.message);
     });
-    res.json({ order: presentAdminOrder(order) });
+    res.json({ order: await orderWithAvatar(order) });
   })
 );
 
@@ -1363,7 +1426,9 @@ admin.get(
   requireMallAdmin,
   asyncHandler(async (_req, res) => {
     res.set('Cache-Control', 'no-store');
-    res.json(await loyaltyReport());
+    const report = await loyaltyReport();
+    report.rewards = await withAvatars(report.rewards, (row) => ({ phone: row.phone }));
+    res.json(report);
   })
 );
 
@@ -1447,8 +1512,10 @@ admin.get(
               blocked: 1,
               wishlist: 1,
               createdAt: 1,
+              updatedAt: 1,
               orderCount: 1,
               cancelledCount: 1,
+              hasAvatar: { $gt: [{ $strLenCP: { $ifNull: ['$avatar', ''] } }, 0] },
             },
           },
         ]),
@@ -1472,6 +1539,37 @@ admin.get(
         signedInVisitsToday,
       },
     });
+  })
+);
+
+/** Admin → Users → one user: visits, activity, game credits, rewards, wishlist, carts and chats (read only). */
+admin.get(
+  '/admin/customers/:id/profile',
+  requireMallAdmin,
+  asyncHandler(async (req, res) => {
+    if (!mongoose.isValidObjectId(req.params.id)) throw new HttpError(404, 'Customer not found');
+    const customer = await MallCustomer.findById(req.params.id).select('-avatar').lean();
+    if (!customer) throw new HttpError(404, 'Customer not found');
+    res.set('Cache-Control', 'no-store');
+    res.json(await customerProfile(customer));
+  })
+);
+
+/** A customer's profile photo, for <img> tags in the admin panel (lists carry only this link). */
+admin.get(
+  '/admin/customers/:id/avatar',
+  requireMallAdmin,
+  asyncHandler(async (req, res) => {
+    if (!mongoose.isValidObjectId(req.params.id)) throw new HttpError(404, 'No photo');
+    const customer = await MallCustomer.findById(req.params.id).select('avatar').lean();
+    const photo = decodeAvatar(customer?.avatar);
+    if (!photo) throw new HttpError(404, 'No photo');
+    res.set('Cache-Control', 'private, max-age=604800');
+    if (photo.redirect) return res.redirect(302, photo.redirect);
+    res.set('Content-Type', photo.type);
+    res.set('X-Content-Type-Options', 'nosniff');
+    res.set('Content-Security-Policy', "default-src 'none'");
+    return res.send(photo.body);
   })
 );
 
@@ -1983,7 +2081,7 @@ admin.get(
       page,
       pages: Math.max(1, Math.ceil(total / limit)),
       unreadTotal: unread[0]?.count || 0,
-      items: items.map(presentThread),
+      items: await threadsWithAvatars(items),
     });
   })
 );
@@ -2000,7 +2098,7 @@ admin.get(
     }
     const messages = await SupportMessage.find({ thread: thread._id }).sort({ createdAt: 1 }).limit(300);
     res.set('Cache-Control', 'no-store');
-    res.json({ thread: presentThread(thread), messages: messages.map(presentMessage) });
+    res.json({ thread: await threadWithAvatar(thread), messages: messages.map(presentMessage) });
   })
 );
 
@@ -2013,7 +2111,7 @@ admin.post(
     const thread = await SupportThread.findById(req.params.id);
     if (!thread) throw new HttpError(404, 'Conversation not found');
     const message = await appendMessage(thread, { from: 'admin', body: req.body.body });
-    res.status(201).json({ thread: presentThread(thread), message: presentMessage(message) });
+    res.status(201).json({ thread: await threadWithAvatar(thread), message: presentMessage(message) });
   })
 );
 
@@ -2027,7 +2125,7 @@ admin.patch(
     if (req.body.status) thread.status = req.body.status;
     if (req.body.markRead) thread.unreadAdmin = 0;
     await thread.save();
-    res.json({ thread: presentThread(thread) });
+    res.json({ thread: await threadWithAvatar(thread) });
   })
 );
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { Loader2 } from "lucide-react";
+import { Loader2 } from "@/components/icons";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { CartLine } from "@/components/cart/CartLine";
 import { FreeDeliveryMeter } from "@/components/cart/FreeDeliveryMeter";

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Check, Copy, ExternalLink, Truck } from "lucide-react";
+import { Check, Copy, ExternalLink, Truck } from "@/components/icons";
 import { AdminButton, AdminInput, AdminSelect } from "@/components/admin/ui";
 import { adminFetch, formatMoney } from "@/lib/admin";
 import { cn } from "@/lib/cn";

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { AlertTriangle, Calculator, CheckCircle2, Megaphone, Package, RotateCcw, Truck } from "lucide-react";
+import { AlertTriangle, Calculator, CheckCircle2, Megaphone, Package, RotateCcw, Truck } from "@/components/icons";
 import { AdminButton, Card, CardHeader, PageHeader } from "@/components/admin/ui";
 import { adminFetch, formatMoney } from "@/lib/admin";
 import { calculatePricing, DEFAULT_PRICING_SETTINGS, pricingSettingsError } from "@/lib/pricingMath";

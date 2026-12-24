@@ -2,7 +2,7 @@ import { FlatList, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Image } from "expo-image";
 import { router } from "expo-router";
-import { Minus, Plus } from "lucide-react-native";
+import { Minus, Plus } from "../../components/glyphs";
 import { I } from "../../components/icons";
 import { useTheme } from "../../theme/ThemeProvider";
 import { useCart, cartSubtotal } from "../../store/cart";

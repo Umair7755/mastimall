@@ -13,7 +13,7 @@ import {
   Truck,
   Wallet,
   X,
-} from "lucide-react";
+} from "@/components/icons";
 import { useCheckoutSettings } from "@/hooks/useCheckoutSettings";
 import { apiFetch } from "@/lib/browser";
 import { cn } from "@/lib/cn";

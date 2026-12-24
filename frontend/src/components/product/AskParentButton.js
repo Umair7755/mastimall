@@ -1,6 +1,6 @@
 "use client";
 
-import { MessageCircleHeart } from "lucide-react";
+import { MessageCircleHeart } from "@/components/icons";
 import { askParentMessage, openWhatsAppShare } from "@/lib/share";
 import { cn } from "@/lib/cn";
 

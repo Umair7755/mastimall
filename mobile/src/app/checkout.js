@@ -15,7 +15,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Image } from "expo-image";
 import { router, useFocusEffect } from "expo-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { ChevronDown, ChevronUp } from "lucide-react-native";
+import { ChevronDown, ChevronUp } from "../components/glyphs";
 import { iconFor } from "../components/icons";
 import { useTheme } from "../theme/ThemeProvider";
 import { type } from "../theme/tokens";

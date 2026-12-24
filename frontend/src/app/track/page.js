@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { PackageSearch } from "lucide-react";
+import { PackageSearch } from "@/components/icons";
 import { TrackForm } from "@/components/order/TrackForm";
 import { OrderStatusTrack } from "@/components/order/OrderStatusTrack";
 

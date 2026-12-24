@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { SlidersHorizontal, X } from "lucide-react";
+import { SlidersHorizontal, X } from "@/components/icons";
 import { FilterLinks } from "@/components/catalog/FilterLinks";
 import { MobileFilters } from "@/components/catalog/MobileFilters";
 import { SortBar } from "@/components/catalog/SortBar";

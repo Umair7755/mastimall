@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { LayoutGrid } from "lucide-react";
+import { LayoutGrid } from "@/components/icons";
 import { CategoryMarquee } from "@/components/home/CategoryMarquee";
 import { SectionHeading } from "@/components/ui/SectionHeading";
 import { CONTAINER } from "@/lib/layout";

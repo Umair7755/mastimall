@@ -8,7 +8,7 @@ import {
   ChevronRight,
   ChevronsLeft,
   ChevronsRight,
-} from "lucide-react";
+} from "@/components/icons";
 import { cn } from "@/lib/cn";
 
 export function PageHeader({ title, description, actions }) {
@@ -53,6 +53,16 @@ const STAT_TONES = {
   sky: "from-sky-50 to-white",
 };
 
+/** Icon tile colours for StatCard's optional icon. */
+const STAT_ICONS = {
+  slate: "bg-slate-100 text-slate-600",
+  indigo: "bg-indigo-100 text-indigo-600",
+  emerald: "bg-emerald-100 text-emerald-600",
+  amber: "bg-amber-100 text-amber-600",
+  rose: "bg-rose-100 text-rose-600",
+  sky: "bg-sky-100 text-sky-600",
+};
+
 const STAT_RINGS = {
   slate: "ring-slate-400",
   indigo: "ring-indigo-500",
@@ -66,12 +76,19 @@ const STAT_RINGS = {
  * A number with its label. Give `href` (opens that page) or `onClick` (e.g. filters the list) to make the
  * whole card a button; `active` rings it when it is the filter in use.
  */
-export function StatCard({ label, value, hint, tone = "slate", href, onClick, active = false, title }) {
+export function StatCard({ label, value, hint, tone = "slate", href, onClick, active = false, title, icon: Icon }) {
   const clickable = Boolean(href || onClick);
   const body = (
     <>
       <span className="flex items-start justify-between gap-2">
-        <span className="text-xs font-semibold leading-tight text-slate-500 sm:text-[11px] sm:uppercase sm:tracking-wide">{label}</span>
+        <span className="flex min-w-0 items-center gap-2">
+          {Icon ? (
+            <span className={cn("grid h-8 w-8 shrink-0 place-items-center rounded-lg sm:h-9 sm:w-9", STAT_ICONS[tone] || STAT_ICONS.slate)}>
+              <Icon size={18} aria-hidden="true" />
+            </span>
+          ) : null}
+          <span className="text-xs font-semibold leading-tight text-slate-500 sm:text-[11px] sm:uppercase sm:tracking-wide">{label}</span>
+        </span>
         {clickable ? (
           <ArrowUpRight
             size={15}

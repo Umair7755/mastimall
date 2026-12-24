@@ -1,7 +1,7 @@
 "use client";
 
 import { forwardRef, useEffect, useId, useRef, useState } from "react";
-import { Check, ChevronDown } from "lucide-react";
+import { Check, ChevronDown } from "@/components/icons";
 import { cn } from "@/lib/cn";
 
 const LIST_MAX_HEIGHT = 288; // px, about 7 rows

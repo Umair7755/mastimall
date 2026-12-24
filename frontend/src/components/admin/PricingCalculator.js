@@ -11,7 +11,7 @@ import {
   Settings2,
   Sparkles,
   TrendingDown,
-} from "lucide-react";
+} from "@/components/icons";
 import { adminFetch, formatMoney } from "@/lib/admin";
 import { calculatePricing, DEFAULT_INBOUND_COST, DEFAULT_PRICING_SETTINGS } from "@/lib/pricingMath";
 

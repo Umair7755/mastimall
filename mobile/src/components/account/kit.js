@@ -4,7 +4,7 @@ import { ActivityIndicator, Modal, Platform, Pressable, StyleSheet, Text, TextIn
 import { Image } from "expo-image";
 import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Check } from "lucide-react-native";
+import { Check } from "../glyphs";
 import { iconFor } from "../icons";
 import { useTheme } from "../../theme/ThemeProvider";
 import { type } from "../../theme/tokens";

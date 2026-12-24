@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { motion, useMotionValue, useReducedMotion, useSpring, useTransform } from "motion/react";
-import { Hand, Sparkles } from "lucide-react";
+import { Hand, Sparkles } from "@/components/icons";
 import { ToyImage } from "@/components/product/ToyImage";
 import { CONTAINER } from "@/lib/layout";
 import { cn } from "@/lib/cn";

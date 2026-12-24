@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Search } from "lucide-react";
+import { Search } from "@/components/icons";
 import { ToyImage } from "@/components/product/ToyImage";
 import { useSearchSuggest } from "@/hooks/useSearchSuggest";
 import { formatPkr } from "@/lib/format";

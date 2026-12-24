@@ -7,7 +7,7 @@ import {
   MapPin,
   MessageCircle,
   ShieldCheck,
-} from "lucide-react";
+} from "@/components/icons";
 import { cn } from "@/lib/cn";
 import { STORE_ADDRESS, STORE_MAP_URL, SUPPORT_PHONE_DISPLAY, SUPPORT_WHATSAPP_URL } from "@/lib/contact";
 

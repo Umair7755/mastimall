@@ -10,6 +10,16 @@ export function useHero() {
   });
 }
 
+/** Admin → Sale banner (null when switched off or not set). */
+export function useSaleBanner() {
+  return useQuery({
+    queryKey: ["sale-banner"],
+    queryFn: () => api("/settings/banner"),
+    select: (data) => data?.banner || null,
+    staleTime: 5 * 60 * 1000,
+  });
+}
+
 export function useDepartments() {
   return useQuery({
     queryKey: ["departments"],

@@ -17,7 +17,7 @@ import {
   Sofa,
   Star,
   UserRound,
-} from "lucide-react";
+} from "@/components/icons";
 import { motion } from "motion/react";
 import { MastiLogo } from "@/components/brand/MastiLogo";
 import { SearchField } from "@/components/layout/SearchField";
@@ -31,6 +31,8 @@ import { useWishlist } from "@/store/wishlist";
 import { useUi } from "@/store/ui";
 import { CONTAINER } from "@/lib/layout";
 import { cn } from "@/lib/cn";
+import { UserAvatar } from "@/components/account/UserAvatar";
+import { ME_UPDATED_EVENT } from "@/lib/meEvents";
 
 const NAV_TONES = {
   home: {
@@ -173,7 +175,11 @@ export function Header({ nav = [], departments = [] }) {
   const wishCount = useWishlist((state) => state.items.length);
   const [openSlug, setOpenSlug] = useState("");
   const [scrolled, setScrolled] = useState(false);
-  const [welcomeName, setWelcomeName] = useState("");
+  /** Signed-in customer for the "Welcome" pill: { name, avatar } or null. */
+  const [me, setMe] = useState(null);
+  const welcomeName = String(me?.name || "")
+    .trim()
+    .split(/\s+/)[0];
   const menuRef = useRef(null);
 
   /** One header filter — swaps by route so Toys/Decor don't double up. */
@@ -224,17 +230,19 @@ export function Header({ nav = [], departments = [] }) {
     let alive = true;
     apiFetch("/auth/me")
       .then((data) => {
-        if (!alive) return;
-        const first = String(data?.customer?.name || "")
-          .trim()
-          .split(/\s+/)[0];
-        setWelcomeName(first || "");
+        if (alive) setMe(data?.customer || null);
       })
       .catch(() => {
-        if (alive) setWelcomeName("");
+        if (alive) setMe(null);
       });
+    // a new photo (or name) shows straight away, no reload
+    function onMe(event) {
+      if (event.detail) setMe((current) => ({ ...(current || {}), ...event.detail }));
+    }
+    window.addEventListener(ME_UPDATED_EVENT, onMe);
     return () => {
       alive = false;
+      window.removeEventListener(ME_UPDATED_EVENT, onMe);
     };
   }, []);
 
@@ -323,10 +331,11 @@ export function Header({ nav = [], departments = [] }) {
             {welcomeName ? (
               <Link
                 href="/account"
-                className="hidden max-w-[11rem] truncate rounded-full border border-brand/15 bg-brand-soft px-3 py-2 text-sm font-semibold text-brand transition hover:bg-brand hover:text-white md:inline-flex"
+                className="hidden max-w-[13rem] items-center gap-2 rounded-full border border-brand/15 bg-brand-soft py-1 pl-1 pr-3 text-sm font-semibold text-brand transition hover:bg-brand hover:text-white md:inline-flex"
                 title="Open your account"
               >
-                Welcome {welcomeName}
+                <UserAvatar customer={me} size={30} className="ring-1 shadow-none" />
+                <span className="truncate">Welcome {welcomeName}</span>
               </Link>
             ) : null}
             <HeaderAction href="/play" icon={Gamepad2} label="Play & Earn" tone="play" compactOnMobile />

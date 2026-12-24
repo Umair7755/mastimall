@@ -11,7 +11,7 @@ const TABS = {
   index: { label: "Home", Icon: I.home },
   shop: { label: "Shop", Icon: I.shop },
   cart: { label: "Cart", Icon: I.cart },
-  account: { label: "Me", Icon: I.user },
+  account: { label: "Account", Icon: I.user },
 };
 
 const BAR = 64;

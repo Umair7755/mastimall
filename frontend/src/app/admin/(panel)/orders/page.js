@@ -2,7 +2,22 @@
 
 import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { CalendarClock, ChevronDown, MessageCircle, Phone, X } from "lucide-react";
+import {
+  BadgeCheck,
+  Banknote,
+  CalendarClock,
+  CheckCircle2,
+  Inbox,
+  MessageCircle,
+  Package,
+  PackageCheck,
+  Phone,
+  RotateCcw,
+  Truck,
+  Wallet,
+  X,
+  XCircle,
+} from "@/components/icons";
 import {
   AdminButton,
   AdminSelect,
@@ -16,11 +31,31 @@ import {
 import { adminFetch, formatMoney } from "@/lib/admin";
 import { ALL_TIME, DateRangeFilter, applyRange, pkToday, rangeFromSearch, rangeLabel } from "@/components/admin/DateRangeFilter";
 import { OrderCourier } from "@/components/admin/OrderCourier";
+import { CustomerAvatar, CustomerLink } from "@/components/admin/CustomerAvatar";
 import { refreshAdminBadges } from "@/lib/adminEvents";
 import { cn } from "@/lib/cn";
 import { whatsappChatUrl } from "@/lib/phone";
 
 const STATUSES = ["new", "confirmed", "packed", "shipped", "delivered", "cancelled", "returned"];
+const STATUS_ICONS = {
+  "": Package,
+  new: Inbox,
+  confirmed: CheckCircle2,
+  packed: PackageCheck,
+  shipped: Truck,
+  delivered: BadgeCheck,
+  cancelled: XCircle,
+  returned: RotateCcw,
+};
+const STATUS_TINT = {
+  new: "text-amber-500",
+  confirmed: "text-sky-500",
+  packed: "text-indigo-500",
+  shipped: "text-sky-500",
+  delivered: "text-emerald-500",
+  cancelled: "text-rose-500",
+  returned: "text-rose-500",
+};
 const ADVANCE_FILTERS = [
   { value: "", label: "All plans" },
   { value: "none", label: "COD only" },
@@ -138,7 +173,6 @@ function AdminOrdersPageInner() {
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
-  const [showStats, setShowStats] = useState(false);
 
   async function load({
     nextQ = q,
@@ -284,8 +318,10 @@ function AdminOrdersPageInner() {
         actions={<DateRangeFilter value={range} onChange={changeRange} className="w-full min-[420px]:w-60" />}
       />
 
-      <div className="mb-2 grid grid-cols-2 gap-2 sm:mb-4 sm:gap-3 xl:grid-cols-4">
+      {/* Four numbers that matter, then one strip to filter by status, then advance payments in one line. */}
+      <div className="mb-3 grid grid-cols-2 gap-2 sm:gap-3 xl:grid-cols-4">
         <StatCard
+          icon={Package}
           label={dated ? `Orders · ${period}` : "All orders"}
           value={stats.all ?? 0}
           hint={`${stats.today ?? 0} placed today`}
@@ -300,6 +336,7 @@ function AdminOrdersPageInner() {
           }}
         />
         <StatCard
+          icon={Inbox}
           label="New"
           value={stats.new ?? 0}
           hint="Waiting for confirmation"
@@ -308,14 +345,17 @@ function AdminOrdersPageInner() {
           onClick={() => toggleStatus("new")}
         />
         <StatCard
-          label="Advance pending"
-          value={stats.advancePending ?? 0}
-          hint="Receipts to verify"
-          tone="amber"
-          active={advanceStatus === "pending"}
-          onClick={toggleAdvancePending}
+          icon={Truck}
+          label="In progress"
+          value={stats.inProgress ?? 0}
+          hint={`${stats.packed ?? 0} packed · ${stats.shipped ?? 0} with courier`}
+          tone="sky"
+          active={status === "shipped"}
+          onClick={() => toggleStatus("shipped")}
+          title="Show orders with the courier"
         />
         <StatCard
+          icon={Banknote}
           label="Today sales"
           value={formatMoney(stats.todaySales ?? 0)}
           hint={`${stats.today ?? 0} orders today · excludes cancelled`}
@@ -326,61 +366,78 @@ function AdminOrdersPageInner() {
         />
       </div>
 
-      {/* On a phone the orders matter most, so the remaining numbers stay folded away. */}
-      <button
-        type="button"
-        onClick={() => setShowStats((open) => !open)}
-        aria-expanded={showStats}
-        className="mb-2 flex min-h-11 w-full items-center justify-center gap-1.5 text-sm font-semibold text-indigo-600 lg:hidden"
-      >
-        {showStats ? "Fewer stats" : "More stats"}
-        <ChevronDown size={16} aria-hidden="true" className={cn("transition", showStats && "rotate-180")} />
-      </button>
+      <Card className="mb-3 p-1.5">
+        <div role="tablist" aria-label="Filter by status" className="flex gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          {[{ key: "", label: "All", count: stats.all ?? 0 }, ...STATUSES.map((key) => ({ key, label: statusLabel(key), count: stats.byStatus?.[key] ?? stats[key] ?? 0 }))].map((item) => {
+            const on = status === item.key;
+            const Icon = STATUS_ICONS[item.key] || Package;
+            return (
+              <button
+                key={item.key || "all"}
+                type="button"
+                role="tab"
+                aria-selected={on}
+                onClick={() => filterByStatus(item.key)}
+                className={cn(
+                  "inline-flex min-h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg px-3 text-sm font-semibold transition",
+                  on ? "bg-indigo-600 text-white shadow-sm" : "text-slate-600 hover:bg-slate-100"
+                )}
+              >
+                <Icon size={16} aria-hidden="true" className={on ? "text-white" : STATUS_TINT[item.key] || "text-indigo-500"} />
+                {item.label}
+                <span
+                  className={cn(
+                    "min-w-6 rounded-full px-1.5 py-0.5 text-center text-[11px] font-bold tabular-nums",
+                    on ? "bg-white/20 text-white" : item.count ? "bg-slate-100 text-slate-700" : "bg-slate-50 text-slate-400"
+                  )}
+                >
+                  {item.count}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </Card>
 
-      <div className={cn(!showStats && "hidden lg:block")}>
-      <div className="mb-2 grid grid-cols-2 gap-2 sm:mb-4 sm:gap-3 xl:grid-cols-4">
-        <StatCard
-          label="Advance collected"
-          value={formatMoney(stats.advanceCollected ?? 0)}
-          hint="From 25/50/100% plans"
-          tone="emerald"
-          active={advancePlan === "any"}
-          onClick={() => toggleAdvance("any")}
-          title="Show orders with an advance plan"
-        />
-        <StatCard
-          label="Discounts given"
-          value={formatMoney(stats.discountGiven ?? 0)}
-          hint="Product discounts only"
-          tone="indigo"
-          active={advancePlan === "any"}
-          onClick={() => toggleAdvance("any")}
-          title="Show orders with an advance discount"
-        />
-        <StatCard label="Plan 25%" value={stats.byAdvance?.["25"] ?? 0} hint="5% off" tone="amber" active={advancePlan === "25"} onClick={() => toggleAdvance("25")} />
-        <StatCard label="Plan 100%" value={stats.byAdvance?.["100"] ?? 0} hint="15% off" tone="emerald" active={advancePlan === "100"} onClick={() => toggleAdvance("100")} />
-      </div>
-
-      <div className="mb-4 grid grid-cols-2 gap-2 sm:gap-3 xl:grid-cols-5">
-        {[
-          { key: "packed", tone: "indigo", hint: "Being prepared" },
-          { key: "shipped", tone: "indigo", hint: "With courier" },
-          { key: "delivered", tone: "emerald", hint: "Completed" },
-          { key: "cancelled", tone: "rose", hint: "Not fulfilled" },
-          { key: "returned", tone: "rose", hint: "Sent back" },
-        ].map((item) => (
-          <StatCard
-            key={item.key}
-            label={statusLabel(item.key)}
-            value={stats[item.key] ?? 0}
-            hint={item.hint}
-            tone={item.tone}
-            active={status === item.key}
-            onClick={() => toggleStatus(item.key)}
-          />
-        ))}
-      </div>
-      </div>
+      <Card className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2 px-3 py-2.5">
+        <span className="inline-flex items-center gap-2 text-sm font-semibold text-slate-800">
+          <span className="grid h-8 w-8 place-items-center rounded-lg bg-emerald-100 text-emerald-600">
+            <Wallet size={17} aria-hidden="true" />
+          </span>
+          Advance payments
+        </span>
+        <span className="text-sm text-slate-500">
+          Collected <b className="tabular-nums text-emerald-700">{formatMoney(stats.advanceCollected ?? 0)}</b>
+          <span className="mx-1.5 text-slate-300">·</span>
+          Discounts <b className="tabular-nums text-slate-800">{formatMoney(stats.discountGiven ?? 0)}</b>
+        </span>
+        <div className="flex flex-wrap gap-1.5 sm:ml-auto">
+          {[
+            { key: "pending", label: "Receipts to verify", count: stats.advancePending ?? 0, on: advanceStatus === "pending", onClick: toggleAdvancePending, warn: true },
+            { key: "25", label: "25% plan", count: stats.byAdvance?.["25"] ?? 0, on: advancePlan === "25", onClick: () => toggleAdvance("25") },
+            { key: "50", label: "50% plan", count: stats.byAdvance?.["50"] ?? 0, on: advancePlan === "50", onClick: () => toggleAdvance("50") },
+            { key: "100", label: "100% plan", count: stats.byAdvance?.["100"] ?? 0, on: advancePlan === "100", onClick: () => toggleAdvance("100") },
+          ].map((chip) => (
+            <button
+              key={chip.key}
+              type="button"
+              aria-pressed={chip.on}
+              onClick={chip.onClick}
+              className={cn(
+                "inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition",
+                chip.on
+                  ? "border-indigo-600 bg-indigo-600 text-white"
+                  : chip.warn && chip.count
+                    ? "border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100"
+                    : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+              )}
+            >
+              {chip.label}
+              <span className={cn("tabular-nums", chip.on ? "text-white/80" : "text-slate-400")}>{chip.count}</span>
+            </button>
+          ))}
+        </div>
+      </Card>
 
       <Card className="mb-4 p-3">
         <FilterBar value={q} onChange={setQ} onSubmit={search} placeholder="Search order #, phone, city…">
@@ -462,9 +519,18 @@ function AdminOrdersPageInner() {
                     <CalendarClock size={13} aria-hidden="true" className="text-indigo-500" />
                     <time dateTime={order.createdAt}>{placedAt(order.createdAt)}</time>
                   </p>
-                  <p className="mt-1 text-sm text-slate-500">
-                    {order.customer?.name} · {order.customer?.phone} · {order.customer?.city}
-                  </p>
+                  <div className="mt-2 flex items-center gap-2.5">
+                    <CustomerLink id={order.accountId} className="shrink-0 rounded-full">
+                      <CustomerAvatar src={order.avatarUrl} name={order.customer?.name} size={36} />
+                    </CustomerLink>
+                    <p className="min-w-0 text-sm text-slate-500">
+                      <CustomerLink id={order.accountId} className={cn("font-semibold text-slate-800", order.accountId && "hover:underline")}>
+                        {order.customer?.name}
+                      </CustomerLink>{" "}
+                      · {order.customer?.phone} ·{" "}
+                      {order.customer?.city}
+                    </p>
+                  </div>
                   <p className="mt-1 text-sm text-slate-600">{order.customer?.address}</p>
                   {(order.customer?.whatsapp || order.customer?.email) && (
                     <p className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-slate-600">

@@ -1,6 +1,6 @@
 "use client";
 
-import { Star } from "lucide-react";
+import { Star } from "@/components/icons";
 import { cn } from "@/lib/cn";
 
 function StarSlot({ fill = 0, size = 16 }) {

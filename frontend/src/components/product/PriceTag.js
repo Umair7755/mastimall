@@ -1,4 +1,4 @@
-import { Sparkles } from "lucide-react";
+import { Sparkles } from "@/components/icons";
 import { formatPkr } from "@/lib/format";
 import { cn } from "@/lib/cn";
 

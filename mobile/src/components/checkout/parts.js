@@ -1,6 +1,6 @@
 import { forwardRef, useState } from "react";
 import { Platform, StyleSheet, Text, TextInput, View } from "react-native";
-import { Check } from "lucide-react-native";
+import { Check } from "../glyphs";
 import { useTheme } from "../../theme/ThemeProvider";
 import { type } from "../../theme/tokens";
 import { T, Tap } from "../ui";

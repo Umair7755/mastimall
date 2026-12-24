@@ -3,7 +3,7 @@ import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 import { Image } from "expo-image";
 import { PayLogo } from "../PayLogo";
 import * as Clipboard from "expo-clipboard";
-import { Check, X } from "lucide-react-native";
+import { Check, X } from "../glyphs";
 import { iconFor } from "../icons";
 import { useTheme } from "../../theme/ThemeProvider";
 import { type } from "../../theme/tokens";

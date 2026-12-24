@@ -1,7 +1,7 @@
 "use client";
 
 import { motion } from "motion/react";
-import { ShoppingCart, Zap } from "lucide-react";
+import { ShoppingCart, Zap } from "@/components/icons";
 import { useAddToCart } from "@/hooks/useAddToCart";
 import { cn } from "@/lib/cn";
 

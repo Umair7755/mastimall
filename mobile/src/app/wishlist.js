@@ -1,7 +1,7 @@
 import { FlatList, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { router } from "expo-router";
-import { ArrowLeft } from "lucide-react-native";
+import { ArrowLeft } from "../components/glyphs";
 import { useTheme } from "../theme/ThemeProvider";
 import { useWishlist } from "../store/wishlist";
 import { ProductCard } from "../components/ProductCard";

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Pencil, Plus, Star, Trash2, X } from "lucide-react";
+import { Pencil, Plus, Star, Trash2, X } from "@/components/icons";
 import { AdminButton, AdminField, AdminInput, AdminSelect, AdminTextarea, Badge, Card, CardHeader } from "@/components/admin/ui";
 import { adminFetch, adminMutate } from "@/lib/admin";
 import { cn } from "@/lib/cn";

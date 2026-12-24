@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight } from "@/components/icons";
 import { ToyImage } from "@/components/product/ToyImage";
 import { SectionHeading } from "@/components/ui/SectionHeading";
 import { AUDIENCES } from "@/lib/constants";

@@ -12,7 +12,7 @@
 
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import { AnimatePresence, motion, useAnimationControls, useReducedMotion } from "motion/react";
-import { CircleAlert, CircleCheck, CircleX, Info, TriangleAlert, X } from "lucide-react";
+import { CircleAlert, CircleCheck, CircleX, Info, TriangleAlert, X } from "@/components/icons";
 import { cn } from "@/lib/cn";
 
 /* ---------------- store ---------------- */

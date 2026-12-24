@@ -36,7 +36,7 @@ export const metadata = {
     locale: "en_PK",
     images: [{ url: "/brand/masti-mall-share.png", width: 1200, height: 630, alt: "Masti Mall: Many Moods, One Mall" }],
   },
-  alternates: { canonical: "/" },
+  // No site-wide canonical: each page names its own (a shared "/" told Google every page was the homepage).
   icons: {
     icon: [
       { url: "/favicon.ico", sizes: "any" },

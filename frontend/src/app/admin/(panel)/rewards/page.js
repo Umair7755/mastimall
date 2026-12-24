@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { MessageCircle, RefreshCw } from "lucide-react";
+import { MessageCircle, RefreshCw } from "@/components/icons";
 import { Badge, Card, CardHeader, PageHeader, StatCard } from "@/components/admin/ui";
 import { adminFetch, formatMoney } from "@/lib/admin";
+import { CustomerAvatar, CustomerLink } from "@/components/admin/CustomerAvatar";
 import { cn } from "@/lib/cn";
 import { whatsappChatUrl } from "@/lib/phone";
 
@@ -133,8 +134,13 @@ export default function RewardsPage() {
               const status = STATUS[row.status] || STATUS.available;
               return (
                 <li key={row.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-3 py-3 sm:px-4">
+                  <CustomerLink id={row.accountId} className="shrink-0 rounded-full">
+                    <CustomerAvatar src={row.avatarUrl} name={row.name} size={36} />
+                  </CustomerLink>
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-semibold text-slate-900">{row.name || "Customer"}</p>
+                    <CustomerLink id={row.accountId} className="block truncate text-sm font-semibold text-slate-900">
+                      {row.name || "Customer"}
+                    </CustomerLink>
                     <p className="text-xs text-slate-500">
                       {row.phone} · earned on {row.earnedFrom}
                       {row.usedOn ? ` · used on ${row.usedOn} (−${formatMoney(row.amount)})` : ""}

@@ -4,6 +4,7 @@ import { STORE_ADDRESS } from "@/lib/contact";
 export const metadata = {
   title: "Shipping & Delivery Policy",
   description: "Nationwide delivery, timelines, shipping charges, and tracking for Masti Mall Pakistan.",
+  alternates: { canonical: "/shipping" },
 };
 
 const SECTIONS = [

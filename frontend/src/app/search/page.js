@@ -6,6 +6,12 @@ import { getDepartments, getProducts } from "@/lib/data";
 import { DEFAULT_FILTERS } from "@/lib/constants";
 import { one, productQuery } from "@/lib/paths";
 
+/** Search results change with every query, so Google should follow their links but not index them. */
+export const metadata = {
+  title: "Search",
+  robots: { index: false, follow: true },
+};
+
 function titleFor(query) {
   if (one(query.q)) return `Results for “${one(query.q)}”`;
   if (one(query.onSale) === "1") return "Deals";

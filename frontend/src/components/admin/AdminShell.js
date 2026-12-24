@@ -27,7 +27,7 @@ import {
   Gift,
   Calculator,
   Factory,
-} from "lucide-react";
+} from "@/components/icons";
 import { adminFetch } from "@/lib/admin";
 import { ADMIN_BADGES_REFRESH } from "@/lib/adminEvents";
 import { cn } from "@/lib/cn";
@@ -40,7 +40,7 @@ const NAV = [
   { href: "/admin/categories", label: "Categories", icon: FolderTree },
   { href: "/admin/vendors", label: "Vendors", icon: Factory },
   { href: "/admin/orders", label: "Orders", icon: ShoppingBag, badgeKey: "newOrders" },
-  { href: "/admin/money", label: "Money", icon: Wallet },
+  { href: "/admin/money", label: "Finance", icon: Wallet },
   { href: "/admin/rewards", label: "Rewards", icon: Gift },
   { href: "/admin/pricing", label: "Pricing", icon: Calculator },
   { href: "/admin/visitors", label: "Visitors", icon: Radar },
@@ -316,7 +316,7 @@ function MobileTabBar({ pathname, badges, menuOpen, onMenu }) {
   );
 }
 
-/** Phone menu groups: the sidebar sections, with Dashboard, Money and Support together as "Main". */
+/** Phone menu groups: the sidebar sections, with Dashboard, Finance and Support together as "Main". */
 const MOBILE_GROUPS = [
   { label: "Main", items: SECTIONS.filter((s) => !s.label).flatMap((s) => s.items) },
   ...SECTIONS.filter((s) => s.label).map((s) => ({

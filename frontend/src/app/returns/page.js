@@ -3,6 +3,7 @@ import { PolicyDocument } from "@/components/policy/PolicyDocument";
 export const metadata = {
   title: "Return, Refund & Exchange Policy",
   description: "How returns, refunds, and exchanges work at Masti Mall Pakistan.",
+  alternates: { canonical: "/returns" },
 };
 
 const SECTIONS = [

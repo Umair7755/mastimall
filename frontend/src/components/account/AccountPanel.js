@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { ChevronLeft, ChevronRight, Coins, Gamepad2, History, LogOut, Package, Save, UserRound } from "lucide-react";
+import { ChevronLeft, ChevronRight, Coins, Gamepad2, History, LogOut, Package, Save, UserRound } from "@/components/icons";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { Field, Input } from "@/components/ui/Input";
 import { OrderStatusTrack } from "@/components/order/OrderStatusTrack";

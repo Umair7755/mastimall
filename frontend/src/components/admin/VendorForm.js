@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Camera, Images, Loader2, Trash2, UserCheck, X } from "lucide-react";
+import { Camera, Images, Loader2, Trash2, UserCheck, X } from "@/components/icons";
 import { AdminButton, AdminField, AdminInput, AdminTextarea, Card } from "@/components/admin/ui";
 import { adminFetch } from "@/lib/admin";
 import { uploadVendorCard } from "@/lib/adminUpload";

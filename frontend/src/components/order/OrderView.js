@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { MapPin, Phone, ShoppingBag } from "lucide-react";
+import { MapPin, Phone, ShoppingBag } from "@/components/icons";
 import { ButtonLink } from "@/components/ui/Button";
 import { OrderCelebration } from "@/components/order/OrderCelebration";
 import { OrderStatusTrack } from "@/components/order/OrderStatusTrack";

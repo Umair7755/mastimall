@@ -11,8 +11,9 @@ import {
   RefreshCw,
   Search,
   Send,
-} from "lucide-react";
+} from "@/components/icons";
 import { adminFetch } from "@/lib/admin";
+import { CustomerAvatar, CustomerLink } from "@/components/admin/CustomerAvatar";
 import { ALL_TIME, DateRangeFilter, applyRange } from "@/components/admin/DateRangeFilter";
 import { refreshAdminBadges } from "@/lib/adminEvents";
 import { cn } from "@/lib/cn";
@@ -140,6 +141,15 @@ export default function AdminSupportPage() {
       viewport.removeEventListener("scroll", sync);
     };
   }, [selectedId]);
+
+  // Opened from a user's page (?thread=…): show that chat straight away.
+  useEffect(() => {
+    const wanted = new URLSearchParams(window.location.search).get("thread");
+    if (!wanted || !/^[a-f0-9]{24}$/i.test(wanted)) return undefined;
+    const timer = window.setTimeout(() => onSelect(wanted), 0);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   function closeChat() {
     setSelectedId("");
@@ -302,14 +312,18 @@ export default function AdminSupportPage() {
                           activeRow ? "bg-[#111827] text-white" : "hover:bg-[#faf8f4]"
                         )}
                       >
-                        <span
-                          className={cn(
-                            "mt-0.5 grid h-10 w-10 shrink-0 place-items-center rounded-full text-sm font-bold",
-                            activeRow ? "bg-white/15 text-white" : "bg-[#fff1e8] text-[#9a3412]"
-                          )}
-                        >
-                          {(item.name || "?").slice(0, 1).toUpperCase()}
-                        </span>
+                        {item.avatarUrl ? (
+                          <CustomerAvatar src={item.avatarUrl} name={item.name} size={40} className="mt-0.5" />
+                        ) : (
+                          <span
+                            className={cn(
+                              "mt-0.5 grid h-10 w-10 shrink-0 place-items-center rounded-full text-sm font-bold",
+                              activeRow ? "bg-white/15 text-white" : "bg-[#fff1e8] text-[#9a3412]"
+                            )}
+                          >
+                            {(item.name || "?").slice(0, 1).toUpperCase()}
+                          </span>
+                        )}
                         <span className="min-w-0 flex-1">
                           <span className="flex items-center justify-between gap-2">
                             <span className="truncate text-sm font-semibold">{item.name}</span>
@@ -371,8 +385,13 @@ export default function AdminSupportPage() {
             <>
               <header className="flex items-center gap-2 border-b border-[#e7e2d9] bg-white px-3 py-2 sm:px-4 lg:gap-3 lg:py-3">
                 {backButton}
+                <CustomerLink id={active.accountId} className="shrink-0 rounded-full">
+                  <CustomerAvatar src={active.avatarUrl} name={active.name} size={38} />
+                </CustomerLink>
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-semibold text-slate-900">{active.name}</p>
+                  <CustomerLink id={active.accountId} className={cn("block truncate text-sm font-semibold text-slate-900", active.accountId && "hover:underline")}>
+                    {active.name}
+                  </CustomerLink>
                   <p className="mt-0.5 truncate text-xs tabular-nums text-slate-500">{active.phone}</p>
                 </div>
                 <div className="flex shrink-0 items-center gap-2">

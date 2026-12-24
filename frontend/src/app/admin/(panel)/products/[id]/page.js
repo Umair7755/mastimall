@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { use } from "react";
-import { Users } from "lucide-react";
+import { Users } from "@/components/icons";
 import { ProductForm } from "@/components/admin/ProductForm";
 import { ProductReviewsManager } from "@/components/admin/ProductReviewsManager";
 import { PageHeader } from "@/components/admin/ui";

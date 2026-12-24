@@ -21,7 +21,7 @@ import {
   ShoppingCart,
   Smartphone,
   Trash2,
-} from "lucide-react";
+} from "@/components/icons";
 import { Badge, Card } from "@/components/admin/ui";
 import { adminFetch, formatMoney } from "@/lib/admin";
 import { cn } from "@/lib/cn";

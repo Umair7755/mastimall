@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { CheckSquare, Square, Undo2 } from "lucide-react";
+import { CheckSquare, Square, Undo2 } from "@/components/icons";
 import { AdminButton, AdminField, AdminInput, AdminSelect, Badge, Card, CardHeader } from "@/components/admin/ui";
 import { adminFetch, formatMoney } from "@/lib/admin";
 import { cn } from "@/lib/cn";

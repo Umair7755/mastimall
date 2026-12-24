@@ -1,4 +1,4 @@
-import { MapPin } from "lucide-react";
+import { MapPin } from "@/components/icons";
 import { CONTAINER } from "@/lib/layout";
 
 const PAYMENTS = [

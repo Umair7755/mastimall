@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
-import { Ban, ChevronRight, Mail, MessageCircle } from "lucide-react";
+import { Ban, ChevronRight, Mail, MessageCircle } from "@/components/icons";
 import { apiFetch, isBlacklistedError } from "@/lib/browser";
 import { SUPPORT_EMAIL, SUPPORT_PHONE_DISPLAY, SUPPORT_WHATSAPP_URL } from "@/lib/contact";
 import { OPEN_HELP_EVENT } from "@/components/support/HelpChat";

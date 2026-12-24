@@ -19,7 +19,7 @@ import {
   Trophy,
   Volume2,
   VolumeX,
-} from "lucide-react";
+} from "@/components/icons";
 import { GAMES } from "@/components/games/rules";
 import { saveCleared } from "@/components/games/rules";
 import { readMuted, setMuted, sfx } from "@/components/games/sound";

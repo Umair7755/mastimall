@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { Phone, RefreshCw } from "lucide-react";
+import { Phone, RefreshCw } from "@/components/icons";
 import {
   AdminButton,
   AdminSelect,
@@ -16,6 +16,7 @@ import {
   StatCard,
 } from "@/components/admin/ui";
 import { adminFetch } from "@/lib/admin";
+import { CustomerAvatar, CustomerLink } from "@/components/admin/CustomerAvatar";
 import { ALL_TIME, DateRangeFilter, applyRange, pkToday, rangeFromSearch } from "@/components/admin/DateRangeFilter";
 import { cn } from "@/lib/cn";
 import { confirmAction, notify } from "@/components/admin/dialogs";
@@ -103,10 +104,13 @@ function AdminUsersPageInner() {
       key: "user",
       label: "User",
       render: (row) => (
-        <div className="min-w-[160px]">
-          <p className="font-semibold text-slate-900">{row.name || "—"}</p>
-          <p className="mt-0.5 truncate text-xs text-slate-500">{row.email || "—"}</p>
-        </div>
+        <CustomerLink id={row.id} className="group flex min-w-[190px] items-center gap-3">
+          <CustomerAvatar src={row.avatarUrl} name={row.name || row.email} size={36} />
+          <span className="min-w-0">
+            <span className="block font-semibold text-slate-900 group-hover:text-indigo-700 group-hover:underline">{row.name || "—"}</span>
+            <span className="mt-0.5 block truncate text-xs text-slate-500">{row.email || "—"}</span>
+          </span>
+        </CustomerLink>
       ),
     },
     {
@@ -178,8 +182,13 @@ function AdminUsersPageInner() {
     return (
       <>
         <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <p className="break-words text-sm font-semibold text-slate-900">{row.name || "—"}</p>
+          <CustomerLink id={row.id} className="shrink-0 rounded-full">
+            <CustomerAvatar src={row.avatarUrl} name={row.name || row.email} size={40} />
+          </CustomerLink>
+          <div className="min-w-0 flex-1">
+            <CustomerLink id={row.id} className="block break-words text-sm font-semibold text-slate-900">
+              {row.name || "—"}
+            </CustomerLink>
             <p className="break-all text-xs text-slate-500">{row.email || "No email"}</p>
             {row.phone ? (
               <a

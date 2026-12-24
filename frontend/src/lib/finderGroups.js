@@ -8,7 +8,7 @@ import {
   Sparkles,
   UtensilsCrossed,
   Wallet,
-} from "lucide-react";
+} from "@/components/icons";
 import { AGE_BANDS, AUDIENCES, BUDGETS } from "@/lib/constants";
 
 /** Decor product types (categories) — not rooms. */

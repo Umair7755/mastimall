@@ -3,6 +3,7 @@ import { PolicyDocument } from "@/components/policy/PolicyDocument";
 export const metadata = {
   title: "Privacy Policy",
   description: "How Masti Mall collects, uses, and protects your personal information.",
+  alternates: { canonical: "/privacy" },
 };
 
 const SECTIONS = [

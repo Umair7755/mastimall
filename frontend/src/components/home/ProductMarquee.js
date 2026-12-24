@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useReducedMotion } from "motion/react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "@/components/icons";
 import { SaleBadge } from "@/components/ui/Badge";
 import { ProductBuyActions } from "@/components/product/ProductBuyActions";
 import { ToyImage } from "@/components/product/ToyImage";

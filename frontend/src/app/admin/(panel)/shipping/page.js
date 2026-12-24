@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { MapPin, Package, Sparkles, Truck } from "lucide-react";
+import { MapPin, Package, Sparkles, Truck } from "@/components/icons";
 import {
   AdminButton,
   AdminField,

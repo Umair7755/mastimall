@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
-import { Pencil, Plus, Trash2 } from "lucide-react";
+import { Pencil, Plus, Trash2 } from "@/components/icons";
 import { adminFetch, adminMutate, slugify } from "@/lib/admin";
 import { cn } from "@/lib/cn";
 import { ImageField } from "@/components/admin/ImageField";

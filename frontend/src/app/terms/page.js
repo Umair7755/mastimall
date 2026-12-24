@@ -4,6 +4,7 @@ import { STORE_ADDRESS } from "@/lib/contact";
 export const metadata = {
   title: "Terms of Service",
   description: "Terms of Service for shopping at Masti Mall Pakistan.",
+  alternates: { canonical: "/terms" },
 };
 
 const SECTIONS = [

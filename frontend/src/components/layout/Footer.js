@@ -26,7 +26,7 @@ import {
   Truck,
   UserRound,
   Wallet,
-} from "lucide-react";
+} from "@/components/icons";
 import { AppComingSoon } from "@/components/brand/AppComingSoon";
 import { MastiLogo } from "@/components/brand/MastiLogo";
 import { SocialLinks } from "@/components/brand/SocialLinks";

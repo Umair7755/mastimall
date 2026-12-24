@@ -4,10 +4,11 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { ArrowRight, Heart } from "lucide-react-native";
-import { I } from "../../components/icons";
+import { ArrowRight, Heart } from "../../components/glyphs";
+import { I, iconFor } from "../../components/icons";
 import { useTheme } from "../../theme/ThemeProvider";
-import { useDepartments, useHero, useProductRow } from "../../lib/queries";
+import { useDepartments, useHero, useProductRow, useSaleBanner } from "../../lib/queries";
+import { SaleBanner } from "../../components/home/SaleBanner";
 import { AGE_BANDS } from "../../lib/format";
 import { HeroCarousel } from "../../components/HeroCarousel";
 import { ProductRow } from "../../components/ProductRow";
@@ -19,6 +20,8 @@ import { TAB_BAR_SPACE } from "../../components/TabBar";
 import { useWishlist } from "../../store/wishlist";
 import { HomeExtras } from "../../components/home/HomeExtras";
 
+const Gamepad = iconFor("game");
+
 export default function HomeScreen() {
   const { c, fonts, isDark } = useTheme();
   const insets = useSafeAreaInsets();
@@ -28,6 +31,7 @@ export default function HomeScreen() {
   const wishCount = useWishlist((state) => state.items.length);
 
   const hero = useHero();
+  const saleBanner = useSaleBanner();
   const departments = useDepartments();
   const deals = useProductRow({ onSale: 1, sort: "popular" });
   const fresh = useProductRow({ sort: "new" });
@@ -45,14 +49,22 @@ export default function HomeScreen() {
   return (
     <ScrollView
       style={{ flex: 1, backgroundColor: c.canvas }}
-      contentContainerStyle={{ paddingTop: insets.top + 6, paddingBottom: TAB_BAR_SPACE + insets.bottom }}
+      contentContainerStyle={{ paddingTop: saleBanner.data ? 0 : insets.top + 6, paddingBottom: TAB_BAR_SPACE + insets.bottom }}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={c.muted} />}
       showsVerticalScrollIndicator={false}
     >
+      {/* Sale banner first, like the top of the website. */}
+      {saleBanner.data ? (
+        <View style={{ marginBottom: 10 }}>
+          <SaleBanner banner={saleBanner.data} topInset={insets.top} />
+        </View>
+      ) : null}
+
       {/* Header */}
       <View style={styles.header}>
         <Logo height={44} />
         <View style={{ flexDirection: "row", gap: 8 }}>
+          <IconButton icon={Gamepad} label="Play games & earn credits" iconColor={c.brand} onPress={() => router.push("/play")} />
           <ThemeQuickToggle />
           <IconButton
             icon={Heart}

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { motion, useReducedMotion } from "motion/react";
-import { ArrowRight, Check, Clock, Coins, Gamepad2, Gift, Play, ShoppingBag, Sparkles, Trophy } from "lucide-react";
+import { ArrowRight, Check, Clock, Coins, Gamepad2, Gift, Play, ShoppingBag, Sparkles, Trophy } from "@/components/icons";
 import { GAME_LIST } from "@/components/games/rules";
 import { GameArt } from "@/components/games/GameArt";
 import { useGameProgress, useRewards } from "@/components/games/useRewards";

@@ -12,7 +12,7 @@ import {
   ShoppingBag,
   Star,
   ThumbsUp,
-} from "lucide-react";
+} from "@/components/icons";
 import { StarRating } from "@/components/product/StarRating";
 import { ToyImage } from "@/components/product/ToyImage";
 import { apiFetch } from "@/lib/browser";

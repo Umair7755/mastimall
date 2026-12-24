@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ChevronRight, Quote, Star } from "lucide-react";
+import { ChevronRight, Quote, Star } from "@/components/icons";
 import { apiFetch } from "@/lib/browser";
 
 function Stars({ value, size = 14 }) {

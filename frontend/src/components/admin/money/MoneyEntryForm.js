@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { X } from "lucide-react";
+import { X } from "@/components/icons";
 import { AdminButton, AdminField, AdminInput, AdminSelect, Card } from "@/components/admin/ui";
 import { adminFetch } from "@/lib/admin";
 import { cn } from "@/lib/cn";

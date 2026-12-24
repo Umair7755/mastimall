@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { router } from "expo-router";
-import { ArrowRight, ChevronDown, ChevronRight, Search } from "lucide-react-native";
+import { ArrowRight, ChevronDown, ChevronRight, Search } from "../../components/glyphs";
 import { useTheme } from "../../theme/ThemeProvider";
 import { RING_COLORS_DARK, bubbleColor, tilePalette, type } from "../../theme/tokens";
 import { useDepartments } from "../../lib/queries";

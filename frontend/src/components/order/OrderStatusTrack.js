@@ -1,4 +1,4 @@
-import { Check, Package, PackageCheck, PartyPopper, Truck, XCircle } from "lucide-react";
+import { Check, Package, PackageCheck, PartyPopper, Truck, XCircle } from "@/components/icons";
 import { cn } from "@/lib/cn";
 
 export const ORDER_STEPS = [

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useReducedMotion } from "motion/react";
-import { ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
+import { ChevronLeft, ChevronRight, Pause, Play } from "@/components/icons";
 import { HeroSlide } from "@/components/home/HeroSlide";
 import { usePageVisible } from "@/hooks/usePageVisible";
 import { cn } from "@/lib/cn";

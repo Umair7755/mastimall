@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, Sparkle } from "lucide-react";
+import { ArrowRight, Sparkle } from "@/components/icons";
 import { cn } from "@/lib/cn";
 import { isPhoto } from "@/lib/paths";
 

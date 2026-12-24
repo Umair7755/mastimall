@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { BadgeCheck } from "lucide-react";
+import { BadgeCheck } from "@/components/icons";
 
 const BUYERS = [
   { name: "Ayesha", city: "Lahore" },

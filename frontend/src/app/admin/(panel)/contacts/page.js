@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Check, ChevronRight, MessageCircle, Phone, RefreshCw, SkipForward, X } from "lucide-react";
+import { Check, ChevronRight, MessageCircle, Phone, RefreshCw, SkipForward, X } from "@/components/icons";
 import {
   AdminButton,
   Badge,
@@ -11,6 +11,7 @@ import {
   StatCard,
 } from "@/components/admin/ui";
 import { adminFetch } from "@/lib/admin";
+import { CustomerAvatar, CustomerLink } from "@/components/admin/CustomerAvatar";
 import { ALL_TIME, DateRangeFilter, applyRange } from "@/components/admin/DateRangeFilter";
 import { cn } from "@/lib/cn";
 import { whatsappChatUrl } from "@/lib/phone";
@@ -298,6 +299,7 @@ export default function AdminContactsPage() {
                     onChange={() => toggle(row.id)}
                     aria-label={`Select ${row.name || row.whatsapp || row.email}`}
                   />
+                  <CustomerAvatar src={row.avatarUrl} name={row.name} size={36} />
                   <span className="min-w-0 flex-1">
                     <span className="flex flex-wrap items-center gap-2 text-sm font-semibold text-slate-900">
                       <span className="min-w-0 break-words">{row.name || "No name"}</span>
@@ -410,7 +412,10 @@ export default function AdminContactsPage() {
                     </td>
                     <td className="px-3 py-2.5 font-medium text-slate-900">
                       <span className="inline-flex flex-wrap items-center gap-2">
-                        {row.name || "—"}
+                        <CustomerLink id={row.accountId} className="inline-flex items-center gap-2">
+                          <CustomerAvatar src={row.avatarUrl} name={row.name} size={30} />
+                          {row.name || "—"}
+                        </CustomerLink>
                         {isCurrent ? <Badge tone="green">Now</Badge> : null}
                       </span>
                     </td>

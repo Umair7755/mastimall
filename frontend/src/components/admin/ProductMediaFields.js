@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useRef, useState } from "react";
-import { ImagePlus, Loader2, Star, Trash2, Video } from "lucide-react";
+import { ImagePlus, Loader2, Star, Trash2, Video } from "@/components/icons";
 import { uploadProductMedia } from "@/lib/adminUpload";
 import { AdminField, AdminInput } from "@/components/admin/ui";
 import { cn } from "@/lib/cn";

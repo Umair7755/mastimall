@@ -3,7 +3,7 @@
 import { Suspense, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { ChevronRight, MessageCircle, Phone, RefreshCw, ShoppingCart } from "lucide-react";
+import { ChevronRight, MessageCircle, Phone, RefreshCw, ShoppingCart } from "@/components/icons";
 import { Badge, Card, CardHeader, PageHeader, StatCard } from "@/components/admin/ui";
 import { adminFetch } from "@/lib/admin";
 import { cn } from "@/lib/cn";

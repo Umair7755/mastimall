@@ -1,6 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowDown, Banknote, MessageCircle, RefreshCcw, ShoppingBag, Truck } from "lucide-react";
+import { ArrowDown, Banknote, MessageCircle, RefreshCcw, ShoppingBag, Truck } from "@/components/icons";
 import { StoreReviews } from "@/components/reviews/StoreReviews";
 import { getStoreReviews } from "@/lib/data";
 import { SUPPORT_WHATSAPP_URL } from "@/lib/contact";

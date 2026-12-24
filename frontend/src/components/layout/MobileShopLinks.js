@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Gift, Sofa, Sparkles } from "lucide-react";
+import { Gift, Sofa, Sparkles } from "@/components/icons";
 import { cn } from "@/lib/cn";
 
 const LINKS = [

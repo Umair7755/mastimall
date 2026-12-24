@@ -3,7 +3,7 @@ import { FlatList, ScrollView, StyleSheet, Text, View, useWindowDimensions } fro
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Image } from "expo-image";
 import { router, useLocalSearchParams } from "expo-router";
-import { ArrowLeft, Check, Heart, Minus, Plus, ShoppingCart, Star, Zap } from "lucide-react-native";
+import { ArrowLeft, Check, Heart, Minus, Plus, ShoppingCart, Star, Zap } from "../../components/glyphs";
 import { I } from "../../components/icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { useTheme } from "../../theme/ThemeProvider";

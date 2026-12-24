@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { MessageCircle } from "lucide-react";
+import { MessageCircle } from "@/components/icons";
 import { StoryVisual } from "@/components/about/StoryVisual";
 import { SUPPORT_WHATSAPP_URL } from "@/lib/contact";
 

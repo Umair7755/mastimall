@@ -3,7 +3,7 @@ import { Animated, Easing, FlatList, Platform, StyleSheet, Text, View, useWindow
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
-import { ArrowRight, Sparkle } from "lucide-react-native";
+import { ArrowRight, Sparkle } from "./glyphs";
 import { useTheme } from "../theme/ThemeProvider";
 import { assetUrl } from "../lib/api";
 import { appHrefFromSite } from "../lib/format";

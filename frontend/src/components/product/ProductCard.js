@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRef } from "react";
-import { Heart } from "lucide-react";
+import { Heart } from "@/components/icons";
 import { motion } from "motion/react";
 import { Badge, PriceRibbon, SaleBadge } from "@/components/ui/Badge";
 import { PriceTag } from "@/components/product/PriceTag";

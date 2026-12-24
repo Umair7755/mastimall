@@ -33,7 +33,7 @@ import {
   UtensilsCrossed,
   X,
   History,
-} from "lucide-react";
+} from "@/components/icons";
 import { SubcategoryPanel } from "@/components/layout/SubcategoryPanel";
 import { SubcategorySheet } from "@/components/layout/SubcategorySheet";
 import { useCartReady, useWishlistReady } from "@/hooks/useStoreReady";

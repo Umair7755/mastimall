@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { AlertTriangle, Eye, EyeOff, Pencil, Plus, Search, Trash2, Users } from "lucide-react";
+import { AlertTriangle, Eye, EyeOff, Package, PackageOpen, Pencil, Plus, Search, Tag, Trash2, TrendingDown, Users } from "@/components/icons";
 import {
   AdminButton,
   AdminInput,
@@ -13,6 +13,7 @@ import {
   DataTable,
   PageHeader,
   Pagination,
+  StatCard,
 } from "@/components/admin/ui";
 import { adminFetch, adminMutate, formatMoney } from "@/lib/admin";
 import { ALL_TIME, DateRangeFilter, applyRange, rangeFromSearch } from "@/components/admin/DateRangeFilter";
@@ -95,7 +96,7 @@ function AdminProductsPageInner() {
   const searchParams = useSearchParams();
   const [q, setQ] = useState("");
   const [status, setStatus] = useState(() => (STATUS_VALUES.has(searchParams.get("status")) ? searchParams.get("status") : ""));
-  const [stock, setStock] = useState(() => (["low", "out"].includes(searchParams.get("stock")) ? searchParams.get("stock") : ""));
+  const [stock, setStock] = useState(() => (["low", "out", "sale"].includes(searchParams.get("stock")) ? searchParams.get("stock") : ""));
   const [range, setRange] = useState(() => rangeFromSearch(searchParams, ALL_TIME));
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(10);
@@ -125,7 +126,8 @@ function AdminProductsPageInner() {
     });
     if (nextQ) params.set("q", nextQ);
     if (nextStatus) params.set("status", nextStatus);
-    if (nextStock) params.set("stock", nextStock);
+    if (nextStock === "sale") params.set("sale", "1");
+    else if (nextStock) params.set("stock", nextStock);
     applyRange(params, nextRange);
     try {
       setData(await adminFetch(`/admin/products?${params}`));
@@ -141,6 +143,13 @@ function AdminProductsPageInner() {
     load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [page, limit]);
+
+  function quickFilter(nextStatus, nextStock) {
+    setStatus(nextStatus);
+    setStock(nextStock);
+    setPage(1);
+    load({ nextStatus, nextStock, nextPage: 1 });
+  }
 
   async function setVisibility(row, nextStatus) {
     const hide = nextStatus === "draft";
@@ -408,6 +417,8 @@ function AdminProductsPageInner() {
     );
   }
 
+  const catalog = data?.stats || {};
+
   return (
     <div>
       <PageHeader
@@ -462,6 +473,46 @@ function AdminProductsPageInner() {
         </Link>
       ) : null}
 
+      {/* Catalogue at a glance: each card filters the list below (tap again to clear). */}
+      <div className="mb-4 grid grid-cols-2 gap-2 sm:gap-3 xl:grid-cols-4">
+        <StatCard
+          icon={Package}
+          label="On the store"
+          value={catalog.live ?? "…"}
+          hint={`${catalog.drafts ?? 0} hidden · ${catalog.archived ?? 0} archived`}
+          tone="indigo"
+          active={status === "active" && !stock}
+          onClick={() => quickFilter(status === "active" && !stock ? "" : "active", "")}
+        />
+        <StatCard
+          icon={TrendingDown}
+          label="Low stock"
+          value={catalog.lowStock ?? "…"}
+          hint="5 or fewer left — restock soon"
+          tone="amber"
+          active={stock === "low"}
+          onClick={() => quickFilter("", stock === "low" ? "" : "low")}
+        />
+        <StatCard
+          icon={PackageOpen}
+          label="Out of stock"
+          value={catalog.outOfStock ?? "…"}
+          hint="Live but can't be bought"
+          tone="rose"
+          active={stock === "out"}
+          onClick={() => quickFilter("", stock === "out" ? "" : "out")}
+        />
+        <StatCard
+          icon={Tag}
+          label="On sale"
+          value={catalog.onSale ?? "…"}
+          hint="Sale price below normal price"
+          tone="emerald"
+          active={stock === "sale"}
+          onClick={() => quickFilter("", stock === "sale" ? "" : "sale")}
+        />
+      </div>
+
       <Card className="mb-4 overflow-hidden">
         <form onSubmit={search} className="grid grid-cols-1 gap-3 p-3 sm:p-4">
           <div className="flex items-center gap-2 lg:gap-3">
@@ -506,7 +557,7 @@ function AdminProductsPageInner() {
             </div>
           </div>
 
-          <div className="grid grid-cols-3 items-center gap-1.5 border-slate-100 lg:flex lg:flex-wrap lg:border-t lg:pt-3">
+          <div className="grid grid-cols-4 items-center gap-1.5 border-slate-100 lg:flex lg:flex-wrap lg:border-t lg:pt-3">
             <span className="mr-1 hidden text-[11px] font-semibold uppercase tracking-wide text-slate-400 lg:inline">
               Quick filter
             </span>
@@ -517,6 +568,7 @@ function AdminProductsPageInner() {
               { value: "archived", label: "Archived" },
               { stock: "low", label: "Low stock" },
               { stock: "out", label: "Out of stock" },
+              { stock: "sale", label: "On sale" },
             ].map((chip) => {
               const active = chip.stock ? stock === chip.stock : !stock && status === chip.value;
               return (

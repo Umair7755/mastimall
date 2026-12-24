@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ImagePlus, Loader2, Trash2 } from "lucide-react";
+import { ImagePlus, Loader2, Trash2 } from "@/components/icons";
 import { uploadStoreImage } from "@/lib/adminUpload";
 import { cn } from "@/lib/cn";
 

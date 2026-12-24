@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight } from "@/components/icons";
 import { StoryVisual } from "@/components/about/StoryVisual";
 
 /** Home page band after the products. The full text lives on /about. */

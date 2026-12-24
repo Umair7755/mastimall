@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, Crown, Medal, Rocket } from "lucide-react";
+import { ArrowRight, Crown, Medal, Rocket } from "@/components/icons";
 import { PriceRibbon } from "@/components/ui/Badge";
 import { SectionHeading } from "@/components/ui/SectionHeading";
 import { BUDGETS } from "@/lib/constants";

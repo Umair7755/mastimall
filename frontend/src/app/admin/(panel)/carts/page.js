@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
-import { Ban, Phone, Trash2 } from "lucide-react";
+import { Ban, Phone, Trash2 } from "@/components/icons";
 import {
   AdminButton,
   AdminSelect,
@@ -15,6 +15,7 @@ import {
   StatCard,
 } from "@/components/admin/ui";
 import { adminFetch } from "@/lib/admin";
+import { CustomerAvatar, CustomerLink } from "@/components/admin/CustomerAvatar";
 import { ALL_TIME, DateRangeFilter, applyRange, rangeFromSearch } from "@/components/admin/DateRangeFilter";
 import { refreshAdminBadges } from "@/lib/adminEvents";
 import { cn } from "@/lib/cn";
@@ -276,11 +277,15 @@ function AdminCartsPageInner() {
             return (
               <Card key={cart.id} className="overflow-hidden">
                 <div className="flex flex-col gap-3 border-b border-slate-100 px-3 py-3 sm:px-4 lg:flex-row lg:items-start lg:justify-between">
+                  <div className="flex min-w-0 items-start gap-3">
+                  <CustomerLink id={cart.accountId} className="shrink-0 rounded-full">
+                    <CustomerAvatar src={cart.avatarUrl} name={cart.contact?.name} size={40} />
+                  </CustomerLink>
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <p className="text-sm font-semibold text-slate-900">
+                      <CustomerLink id={cart.accountId} className={cn("text-sm font-semibold text-slate-900", cart.accountId && "hover:underline")}>
                         {cart.contact?.name || (cart.registered ? "Registered shopper" : "Guest shopper")}
-                      </p>
+                      </CustomerLink>
                       <Badge tone={cart.kind === "abandoned" ? "rose" : "amber"}>
                         {cart.kind === "abandoned" ? "Left without buying" : "Shopping now"}
                       </Badge>
@@ -298,6 +303,7 @@ function AdminCartsPageInner() {
                       Last active {formatWhen(cart.lastSeenAt)} · idle {cart.idleHours}h · {cart.itemCount} item
                       {cart.itemCount === 1 ? "" : "s"}
                     </p>
+                  </div>
                   </div>
                   <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap lg:shrink-0">
                     {tel ? (

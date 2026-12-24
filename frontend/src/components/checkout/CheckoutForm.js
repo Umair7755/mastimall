@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Banknote, Check, Coins, Copy, Gamepad2, ImagePlus, Loader2, Sparkles, X } from "lucide-react";
+import { Banknote, Check, Coins, Copy, Gamepad2, ImagePlus, Loader2, Sparkles, X } from "@/components/icons";
 import { Button } from "@/components/ui/Button";
 import { Field, Input } from "@/components/ui/Input";
 import { useCheckoutSettings } from "@/hooks/useCheckoutSettings";

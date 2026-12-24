@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Ban, ShieldCheck } from "lucide-react";
+import { Ban, ShieldCheck } from "@/components/icons";
 import { adminFetch } from "@/lib/admin";
 import { cn } from "@/lib/cn";
 import { confirmAction } from "@/components/admin/dialogs";

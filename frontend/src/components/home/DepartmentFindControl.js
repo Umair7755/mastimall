@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Hand, SlidersHorizontal, Sparkles } from "lucide-react";
+import { Hand, SlidersHorizontal, Sparkles } from "@/components/icons";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Drawer } from "@/components/ui/Drawer";
 import { Button } from "@/components/ui/Button";

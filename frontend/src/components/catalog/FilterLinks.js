@@ -9,7 +9,7 @@ import {
   UserRound,
   Users,
   Wallet,
-} from "lucide-react";
+} from "@/components/icons";
 import { PriceRangeSlider } from "@/components/catalog/PriceRangeSlider";
 import { AGE_BANDS, DEFAULT_FILTERS, ageLabel, audienceLabel } from "@/lib/constants";
 import { hrefWith, one } from "@/lib/paths";

@@ -5,7 +5,7 @@ import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import * as Clipboard from "expo-clipboard";
 import { router, useLocalSearchParams } from "expo-router";
-import { Check, X } from "lucide-react-native";
+import { Check, X } from "../components/glyphs";
 import { iconFor } from "../components/icons";
 import { useTheme } from "../theme/ThemeProvider";
 import { type } from "../theme/tokens";

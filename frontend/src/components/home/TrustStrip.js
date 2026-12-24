@@ -1,4 +1,4 @@
-import { BadgeCheck, Package, Truck, UserRound } from "lucide-react";
+import { BadgeCheck, Package, Truck, UserRound } from "@/components/icons";
 import { SectionHeading } from "@/components/ui/SectionHeading";
 import { CONTAINER } from "@/lib/layout";
 

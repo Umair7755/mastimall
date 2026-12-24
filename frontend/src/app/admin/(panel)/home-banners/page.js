@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Eye, EyeOff, Pencil, Plus, Trash2 } from "lucide-react";
+import { Eye, EyeOff, Pencil, Plus, Trash2 } from "@/components/icons";
 import { HeroSlideForm, newSlide } from "@/components/admin/HeroSlideForm";
 import { SortableList } from "@/components/admin/SortableList";
 import { AdminButton, Badge, Card, PageHeader } from "@/components/admin/ui";

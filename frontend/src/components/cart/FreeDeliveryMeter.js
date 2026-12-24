@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { Gift, PartyPopper, Truck } from "lucide-react";
+import { Gift, PartyPopper, Truck } from "@/components/icons";
 import { useCartReady } from "@/hooks/useStoreReady";
 import { useQuote } from "@/hooks/useQuote";
 import { cn } from "@/lib/cn";

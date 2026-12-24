@@ -11,6 +11,7 @@ import {
 import { Badge, Card, CardHeader, PageHeader, StatCard } from "@/components/admin/ui";
 import { ALL_TIME, DateRangeFilter, rangeLabel, rangeQuery } from "@/components/admin/DateRangeFilter";
 import { adminFetch, formatMoney } from "@/lib/admin";
+import { CustomerAvatar } from "@/components/admin/CustomerAvatar";
 
 function formatWhen(value) {
   if (!value) return "—";
@@ -187,7 +188,8 @@ export default function AdminDashboardPage() {
                     href={`/admin/carts?kind=abandoned${cart.contact?.phone ? `&q=${encodeURIComponent(cart.contact.phone)}` : ""}`}
                     className="flex items-start justify-between gap-3 px-3 py-3 transition hover:bg-slate-50 sm:px-4"
                   >
-                    <div className="min-w-0">
+                    <CustomerAvatar src={cart.avatarUrl} name={cart.contact?.name} size={32} className="mt-0.5" />
+                    <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-semibold text-slate-900">
                         {cart.itemCount} item{cart.itemCount === 1 ? "" : "s"}
                         {cart.registered ? " · account" : " · guest"}
@@ -231,7 +233,8 @@ export default function AdminDashboardPage() {
                   href={`/admin/orders?q=${encodeURIComponent(order.orderNumber)}`}
                   className="flex items-center justify-between gap-3 px-3 py-3 transition hover:bg-slate-50 sm:px-4"
                 >
-                  <div className="min-w-0">
+                  <CustomerAvatar src={order.avatarUrl} name={order.customer?.name} size={32} />
+                  <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-semibold text-slate-900">{order.orderNumber}</p>
                     <p className="truncate text-xs text-slate-500">
                       {order.customer?.name || "Guest"} · {order.customer?.city || "—"}

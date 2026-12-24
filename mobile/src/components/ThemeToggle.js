@@ -1,5 +1,5 @@
 import { StyleSheet, Text, View } from "react-native";
-import { Moon, Smartphone, Sun } from "lucide-react-native";
+import { Moon, Smartphone, Sun } from "./glyphs";
 import { useTheme, useThemePref } from "../theme/ThemeProvider";
 import { IconButton, Tap } from "./ui";
 

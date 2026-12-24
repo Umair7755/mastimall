@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { ArrowDownLeft, ArrowRightLeft, ArrowUpRight, Download, Pencil, Plus, Trash2 } from "lucide-react";
+import { ArrowDownLeft, ArrowRightLeft, ArrowUpRight, Download, Pencil, Plus, Trash2 } from "@/components/icons";
 import { AdminButton, AdminField, AdminInput, Badge, Card, CardHeader, PageHeader, StatCard } from "@/components/admin/ui";
 import { adminFetch, formatMoney } from "@/lib/admin";
 import { cn } from "@/lib/cn";
@@ -102,7 +102,7 @@ export default function AdminMoneyPage() {
   return (
     <div>
       <PageHeader
-        title="Money"
+        title="Finance"
         description="All your cash in and cash out in one place."
         actions={
           <>

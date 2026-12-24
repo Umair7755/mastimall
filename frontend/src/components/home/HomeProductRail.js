@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Flame, ShoppingBag, Sparkles, Sofa } from "lucide-react";
+import { Flame, ShoppingBag, Sparkles, Sofa } from "@/components/icons";
 import { ProductMarquee } from "@/components/home/ProductMarquee";
 import { ProductGrid } from "@/components/product/ProductGrid";
 import { LazyMount } from "@/components/ui/LazyMount";

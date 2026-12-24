@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { ChevronRight } from "lucide-react-native";
+import { ChevronRight } from "../../components/glyphs";
 import { iconFor } from "../../components/icons";
 import { useTheme } from "../../theme/ThemeProvider";
 import { type } from "../../theme/tokens";
@@ -45,6 +45,8 @@ const ShieldCheck = iconFor("shield");
 const LifeBuoy = iconFor("help");
 const Trash2 = iconFor("trash");
 const UserRoundPen = iconFor("userGear");
+const Truck = iconFor("truck");
+const Star = iconFor("star");
 
 const WHATSAPP = "923234008282";
 
@@ -161,6 +163,30 @@ function SignedInHero({ user, orders, credits }) {
         <Stat value={credits ? formatPkr(credits.balance) : "—"} label="Credits" />
       </View>
     </LinearGradient>
+  );
+}
+
+/** Big, labelled shortcuts so first-time shoppers see what Account holds. */
+function QuickActions({ signedIn, activeCount }) {
+  const { c, fonts, isDark } = useTheme();
+  const tiles = [
+    { key: "orders", Icon: History, label: "My orders", hint: activeCount ? `${activeCount} on the way` : "History", bg: isDark ? "rgba(124,108,255,0.18)" : "#eef2ff", fg: isDark ? "#a5b4fc" : "#4f46e5", href: signedIn ? "/account/orders" : "/sign-in" },
+    { key: "track", Icon: Truck, label: "Track order", hint: "No login", bg: isDark ? "rgba(14,165,233,0.16)" : "#e0f2fe", fg: isDark ? "#7dd3fc" : "#0284c7", href: "/track" },
+    { key: "reviews", Icon: Star, label: "Reviews", hint: "Read & write", bg: isDark ? "rgba(251,191,36,0.16)" : "#fef3c7", fg: isDark ? "#fcd34d" : "#b45309", href: "/reviews" },
+    { key: "play", Icon: Gamepad2, label: "Play & earn", hint: "Win credits", bg: isDark ? "rgba(236,72,153,0.16)" : "#fce7f3", fg: isDark ? "#f9a8d4" : "#db2777", href: "/play" },
+  ];
+  return (
+    <View style={styles.quick}>
+      {tiles.map(({ key, Icon, label, hint, bg, fg, href }) => (
+        <Tap key={key} onPress={() => router.push(href)} scaleTo={0.95} style={[styles.quickTile, { backgroundColor: c.surface, borderColor: c.line }]} accessibilityRole="button" accessibilityLabel={label}>
+          <View style={[styles.quickIcon, { backgroundColor: bg }]}>
+            <Icon size={24} color={fg} />
+          </View>
+          <Text numberOfLines={1} style={{ fontFamily: fonts.bodyHeavy, fontSize: 12.5, color: c.ink, marginTop: 7 }}>{label}</Text>
+          <Text numberOfLines={1} style={{ fontFamily: fonts.bodySemi, fontSize: 10.5, color: c.muted }}>{hint}</Text>
+        </Tap>
+      ))}
+    </View>
   );
 }
 
@@ -306,9 +332,11 @@ export default function AccountScreen() {
         showsVerticalScrollIndicator={false}
         refreshControl={signedIn ? <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={c.brand} colors={[c.brand]} /> : undefined}
       >
-        <Text style={[type.screenTitle, { color: c.ink, paddingHorizontal: 4 }]}>Me</Text>
+        <Text style={[type.screenTitle, { color: c.ink, paddingHorizontal: 4 }]}>Account</Text>
 
         {signedIn ? <SignedInHero user={user} orders={orders} credits={credits} /> : <SignedOutHero />}
+
+        <QuickActions signedIn={signedIn} activeCount={orders ? orders.filter((order) => ACTIVE_STATUSES.has(order.status)).length : 0} />
 
         {signedIn && reward ? <RewardCard reward={reward} /> : null}
         {signedIn && credits ? <CreditsCard credits={credits} /> : null}
@@ -389,5 +417,8 @@ const styles = StyleSheet.create({
   reward: { flexDirection: "row", alignItems: "center", gap: 12, padding: 14, borderRadius: 18, borderWidth: 1 },
   row: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 12 },
   rowIcon: { width: 38, height: 38, borderRadius: 12, alignItems: "center", justifyContent: "center" },
+  quick: { flexDirection: "row", gap: 8 },
+  quickTile: { flex: 1, alignItems: "center", paddingVertical: 12, paddingHorizontal: 4, borderRadius: 18, borderWidth: 1 },
+  quickIcon: { width: 46, height: 46, borderRadius: 15, alignItems: "center", justifyContent: "center" },
   playPill: { flexDirection: "row", alignItems: "center", gap: 5, height: 36, paddingHorizontal: 12, borderRadius: 999 },
 });

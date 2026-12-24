@@ -15,7 +15,7 @@ import {
   Plus,
   Trash2,
   X,
-} from "lucide-react";
+} from "@/components/icons";
 import {
   AdminButton,
   AdminField,

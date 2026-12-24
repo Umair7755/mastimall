@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { motion } from "motion/react";
-import { ShieldCheck, ShoppingCart, Truck, Zap } from "lucide-react";
+import { ShieldCheck, ShoppingCart, Truck, Zap } from "@/components/icons";
 import { Badge } from "@/components/ui/Badge";
 import { AskParentButton } from "@/components/product/AskParentButton";
 import { CartFreeDeliveryMeter } from "@/components/cart/FreeDeliveryMeter";

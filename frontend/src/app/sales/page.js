@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { Percent, Tag } from "lucide-react";
+import { Percent, Tag } from "@/components/icons";
 import { ProductListing } from "@/components/catalog/ProductListing";
 import { ListingSkeleton } from "@/components/ui/Skeleton";
 import { DEFAULT_FILTERS } from "@/lib/constants";

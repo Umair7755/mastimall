@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Flame, ShoppingBag, Sparkles } from "lucide-react";
+import { Flame, ShoppingBag, Sparkles } from "@/components/icons";
 import { getProducts } from "@/lib/data";
 import { ProductMarquee } from "@/components/home/ProductMarquee";
 import { ProductGrid } from "@/components/product/ProductGrid";

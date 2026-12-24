@@ -2,7 +2,7 @@ import { StyleSheet, Text, View } from "react-native";
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
-import { Check, Heart, Percent, ShoppingCart, Sparkles, Zap } from "lucide-react-native";
+import { Check, Heart, Percent, ShoppingCart, Sparkles, Zap } from "./glyphs";
 import { useState } from "react";
 import { useTheme } from "../theme/ThemeProvider";
 import { productImage } from "../lib/api";

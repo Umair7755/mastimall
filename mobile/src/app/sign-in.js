@@ -3,7 +3,7 @@ import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } fr
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
 import { router, useLocalSearchParams } from "expo-router";
-import { X } from "lucide-react-native";
+import { X } from "../components/glyphs";
 import { iconFor } from "../components/icons";
 import { useTheme } from "../theme/ThemeProvider";
 import { type } from "../theme/tokens";

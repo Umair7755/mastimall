@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Animated, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import * as Haptics from "expo-haptics";
-import { ChevronRight } from "lucide-react-native";
+import { ChevronRight } from "./glyphs";
 import { useTheme } from "../theme/ThemeProvider";
 import { AnimatedLogo } from "./AnimatedLogo";
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { Rocket, Sparkles } from "lucide-react";
+import { Rocket, Sparkles } from "@/components/icons";
 import { motion, useReducedMotion } from "motion/react";
 
 function burst(confetti, opts) {

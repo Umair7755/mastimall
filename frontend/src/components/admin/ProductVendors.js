@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { ArrowLeft, MapPin, MessageCircle, Pencil, Phone, Plus, Trash2, Users } from "lucide-react";
+import { ArrowLeft, MapPin, MessageCircle, Pencil, Phone, Plus, Trash2, Users } from "@/components/icons";
 import { readVendorDraft, VendorForm } from "@/components/admin/VendorForm";
 import { Card } from "@/components/admin/ui";
 import { adminFetch, formatMoney } from "@/lib/admin";
