@@ -18,6 +18,7 @@ export function SortBar({ pathname, searchParams = {} }) {
     <div className="no-scrollbar -mx-1 flex items-center gap-2 overflow-x-auto overscroll-x-contain px-1 pb-0.5 sm:flex-wrap sm:overflow-visible">
       {SORTS.map((sort) => (
         <Link
+          rel="nofollow"
           key={sort.id}
           href={hrefWith(pathname, searchParams, { sort: sort.id === "popular" ? null : sort.id })}
           className={sortChip(selected === sort.id)}
@@ -29,6 +30,7 @@ export function SortBar({ pathname, searchParams = {} }) {
         <summary className={sortChip(selected === SORT_MORE.id)}>More</summary>
         <div className="absolute right-0 z-20 mt-2 min-w-44 rounded-xl border border-line bg-white p-1.5 shadow-lift">
           <Link
+            rel="nofollow"
             href={hrefWith(pathname, searchParams, { sort: SORT_MORE.id })}
             className="flex min-h-11 items-center rounded-lg px-3 text-sm hover:bg-brand-soft"
           >

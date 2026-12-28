@@ -158,6 +158,7 @@ export function FilterLinks({
                   else next.add(option);
                   return (
                     <Link
+                      rel="nofollow"
                       key={option}
                       href={hrefWith(pathname, searchParams, { age: sortedAgeParam(next) })}
                       className={filterChip(active)}
@@ -191,6 +192,7 @@ export function FilterLinks({
                   const Icon = queryKey === "audience" ? audienceIcon(option) : Tag;
                   return (
                     <Link
+                      rel="nofollow"
                       key={option}
                       href={hrefWith(pathname, searchParams, {
                         [queryKey]: active ? null : option,
@@ -237,6 +239,7 @@ export function FilterLinks({
                   const count = brandCounts[option];
                   return (
                     <Link
+                      rel="nofollow"
                       key={option}
                       href={hrefWith(pathname, searchParams, {
                         [filter.key]: active ? null : option,
@@ -274,6 +277,7 @@ export function FilterLinks({
               const Icon = queryKey === "onSale" ? BadgePercent : PackageCheck;
               return (
                 <Link
+                  rel="nofollow"
                   key={filter.key}
                   href={hrefWith(pathname, searchParams, { [queryKey]: selected ? null : "1" })}
                   className={cn(

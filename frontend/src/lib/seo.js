@@ -42,6 +42,17 @@ export function brandedTitle(title) {
 }
 
 /** Next.js metadata title: skip the "· Masti Mall" template when the title already names the store. */
+/**
+ * Metadata for a URL that matches no category, product, age or budget. The page body shows "not found",
+ * but it streams after a 200 status, so Google must be told plainly: do not index, do not follow,
+ * and no canonical (without this, old or mistyped URLs times every filter link became
+ * "Duplicate without user-selected canonical").
+ */
+export const MISSING_PAGE_METADATA = {
+  title: "Page not found",
+  robots: { index: false, follow: false },
+};
+
 export function metaTitle(title) {
   const text = String(title || "").trim();
   return BRAND_RE.test(text) ? { absolute: text } : text;

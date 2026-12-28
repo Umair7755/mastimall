@@ -7,7 +7,7 @@ import { AUDIENCES, DEFAULT_FILTERS } from "@/lib/constants";
 import { getDepartments, getProducts } from "@/lib/data";
 import { productQuery } from "@/lib/paths";
 import { catalogCoverage, hasAudience, listingRobots } from "@/lib/coverage";
-import { listingSeoDescription, listingSeoTitle } from "@/lib/seo";
+import { MISSING_PAGE_METADATA, listingSeoDescription, listingSeoTitle } from "@/lib/seo";
 
 export function generateStaticParams() {
   return AUDIENCES.map((item) => ({ audience: item.slug }));
@@ -16,7 +16,7 @@ export function generateStaticParams() {
 export async function generateMetadata({ params }) {
   const { audience } = await params;
   const match = AUDIENCES.find((item) => item.slug === audience);
-  if (!match) return { title: "Shop" };
+  if (!match) return MISSING_PAGE_METADATA;
   const coverage = await catalogCoverage();
   const name = `Toys for ${match.label}`;
   return {

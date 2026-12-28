@@ -73,6 +73,7 @@ function ActiveFilters({ pathname, searchParams }) {
     <div className="mb-4 flex flex-wrap items-center gap-2">
       {chips.map((chip) => (
         <Link
+          rel="nofollow"
           key={chip.key}
           href={chip.href}
           className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-brand/20 bg-brand-soft px-3 text-xs font-semibold text-brand"

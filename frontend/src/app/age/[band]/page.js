@@ -7,7 +7,7 @@ import { AGE_BANDS, DEFAULT_FILTERS } from "@/lib/constants";
 import { getDepartments, getProducts } from "@/lib/data";
 import { productQuery } from "@/lib/paths";
 import { catalogCoverage, hasAge, listingRobots } from "@/lib/coverage";
-import { listingSeoDescription, listingSeoTitle } from "@/lib/seo";
+import { MISSING_PAGE_METADATA, listingSeoDescription, listingSeoTitle } from "@/lib/seo";
 
 export function generateStaticParams() {
   return AGE_BANDS.map((item) => ({ band: item.slug }));
@@ -16,7 +16,7 @@ export function generateStaticParams() {
 export async function generateMetadata({ params }) {
   const { band } = await params;
   const match = AGE_BANDS.find((item) => item.slug === band);
-  if (!match) return { title: "Age" };
+  if (!match) return MISSING_PAGE_METADATA;
   const coverage = await catalogCoverage();
   const name = `Toys for Ages ${match.label}`;
   return {

@@ -19,6 +19,7 @@ import {
   listingSeoDescription,
   listingSeoTitle,
   metaTitle,
+  MISSING_PAGE_METADATA,
   productSeoDescription,
   productSeoTitle,
 } from "@/lib/seo";
@@ -59,7 +60,7 @@ export async function generateMetadata({ params }) {
 
   const data = await getProduct(slug).catch(() => null);
   const product = data?.product;
-  if (!product) return { title: "Toy" };
+  if (!product) return MISSING_PAGE_METADATA;
   const title = productSeoTitle(product);
   const description = productSeoDescription(product);
   const canonical = productPath(product);

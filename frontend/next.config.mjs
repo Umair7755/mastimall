@@ -10,6 +10,12 @@ const storyPhoto = ["jpg", "jpeg", "png", "webp"]
 const nextConfig = {
   env: { OUR_STORY_PHOTO: storyPhoto || "" },
   cacheComponents: true,
+  // Crawlers that get <title>, canonical and robots tags inside <head> instead of streamed into <body>.
+  // Next's default list (copied from next/dist/shared/lib/router/utils/html-bots.js) leaves out Googlebot,
+  // so Google found the canonical in <body>, ignored it, and reported hundreds of filter URLs as
+  // "Duplicate without user-selected canonical". Googlebot is added at the end.
+  htmlLimitedBots:
+    /[\w-]+-Google|Google-[\w-]+|Chrome-Lighthouse|Slurp|DuckDuckBot|baiduspider|yandex|sogou|bitlybot|tumblr|vkShare|quora link preview|redditbot|ia_archiver|Bingbot|BingPreview|applebot|facebookexternalhit|facebookcatalog|Twitterbot|LinkedInBot|Slackbot|Discordbot|WhatsApp|SkypeUriPreview|Yeti|googleweblight|Googlebot/i,
   // No "N" button on localhost: it sat on top of the footer. Errors still show while developing.
   devIndicators: false,
   // Avoid aggressive background refetch loops during local/admin work

@@ -6,7 +6,7 @@ import { BUDGETS, DEFAULT_FILTERS, budgetBySlug, budgetPriceRange } from "@/lib/
 import { getDepartments, getProducts } from "@/lib/data";
 import { one, productQuery } from "@/lib/paths";
 import { catalogCoverage, hasBudget, listingRobots } from "@/lib/coverage";
-import { listingSeoDescription, listingSeoTitle } from "@/lib/seo";
+import { MISSING_PAGE_METADATA, listingSeoDescription, listingSeoTitle } from "@/lib/seo";
 
 export function generateStaticParams() {
   return BUDGETS.map((item) => ({ limit: item.slug }));
@@ -17,7 +17,7 @@ export async function generateMetadata({ params, searchParams }) {
   const query = await searchParams;
   const match = budgetBySlug(limit);
   const department = one(query?.department);
-  if (!match) return { title: "Budget" };
+  if (!match) return MISSING_PAGE_METADATA;
   const scope = department === "decor" ? "Décor" : department === "toys" ? "Toys" : "Shop";
   const coverage = await catalogCoverage();
   const name = scope === "Shop" ? `Toys ${match.label}` : `${scope} ${match.label}`;

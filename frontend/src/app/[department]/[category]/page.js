@@ -6,7 +6,7 @@ import { ListingSkeleton } from "@/components/ui/Skeleton";
 import { getCategory, getDepartments, getProducts } from "@/lib/data";
 import { productQuery } from "@/lib/paths";
 import { catalogCoverage, hasPath, listingRobots } from "@/lib/coverage";
-import { listingSeoDescription, listingSeoTitle, metaTitle } from "@/lib/seo";
+import { MISSING_PAGE_METADATA, listingSeoDescription, listingSeoTitle, metaTitle } from "@/lib/seo";
 
 export async function generateStaticParams(context) {
   try {
@@ -24,7 +24,7 @@ export async function generateStaticParams(context) {
 export async function generateMetadata({ params }) {
   const { department, category } = await params;
   const data = await getCategory(department, category).catch(() => null);
-  if (!data?.category) return { title: "Category" };
+  if (!data?.category) return MISSING_PAGE_METADATA;
   const canonical = data.category.parent?.slug
     ? `/${department}/${data.category.parent.slug}/${category}`
     : `/${department}/${category}`;
