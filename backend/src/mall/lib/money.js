@@ -50,8 +50,16 @@ export function onlinePart(order) {
   return p.status === 'paid' ? round(order.total) : 0;
 }
 
-/** What the rider collects at the door, so what the courier owes us for this parcel. */
+/** What the rider still has to collect at the door. Nothing once the order is paid in full. */
+export function cashToCollect(order) {
+  if (order.payment?.status === 'paid') return 0;
+  return Math.max(0, round(order.total) - onlinePart(order));
+}
+
+/** What the courier owes us for this parcel: the exact cash we told PostEx to collect, when booked from here. */
 export function courierDue(order) {
+  const postex = order.shipping?.postex;
+  if (postex?.booked && postex.codAmount != null && postex.trackingNumber === order.shipping.trackingNumber) return round(postex.codAmount);
   return Math.max(0, round(order.total) - onlinePart(order));
 }
 

@@ -23,6 +23,11 @@ export const env = {
   webOrigins: origins(),
   revalidateUrl: process.env.REVALIDATE_URL || "",
   revalidateSecret: process.env.REVALIDATE_SECRET || "",
+  postex: {
+    // From the PostEx merchant portal. Empty = the integration is switched off.
+    token: (process.env.POSTEX_API_TOKEN || "").trim(),
+    baseUrl: (process.env.POSTEX_API_URL || "https://api.postex.pk/services/integration/api/order").replace(/\/+$/, ""),
+  },
   r2: {
     accountId: process.env.R2_ACCOUNT_ID || "",
     accessKeyId: process.env.R2_ACCESS_KEY_ID || "",

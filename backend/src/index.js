@@ -13,6 +13,7 @@ import { DEFAULT_SALE_BANNER } from "./mall/lib/saleBanner.js";
 import { seedCatalog } from "./mall/seed.js";
 import { Category } from "./mall/models/Category.js";
 import { Product } from "./mall/models/Product.js";
+import { startPostexSync } from "./mall/lib/postex.js";
 
 assertEnv();
 
@@ -38,7 +39,7 @@ async function connectMongo() {
     await mongoose.connect(env.mongoUri, {
       serverSelectionTimeoutMS: process.env.NODE_ENV === "production" ? 20000 : 4000,
     });
-    console.log(`MongoDB connected: ${env.mongoUri}`);
+    console.log("MongoDB connected");
     return { mode: "mongodb", uri: env.mongoUri };
   } catch (error) {
     if (process.env.NODE_ENV === "production") throw error;
@@ -108,4 +109,5 @@ const app = createApp();
 app.listen(env.port, async () => {
   const customers = await MallCustomer.countDocuments({});
   console.log(`Masti Mall API on http://127.0.0.1:${env.port} · db=${db.mode} · users=${customers}`);
+  startPostexSync();
 });

@@ -69,6 +69,7 @@ import { readSupportRevision } from './lib/catalogRevision.js';
 import { normalizePhone } from './lib/phone.js';
 import { avatarUrlFor, decodeAvatar, withAvatars } from './lib/avatars.js';
 import { customerProfile } from './lib/customerProfile.js';
+import { assertCourierEditable, presentParcel } from './lib/postex.js';
 import { seoHealthMany } from './lib/seoHealth.js';
 import {
   BLACKLIST_MESSAGE,
@@ -226,7 +227,8 @@ function presentAdminOrder(order) {
           }
         : null,
     },
-    shipping: doc.shipping || { fee: 0 },
+    shipping: { ...(doc.shipping || { fee: 0 }), postex: undefined },
+    postex: presentParcel(doc),
     settlement: doc.settlement?.batch
       ? { batch: String(doc.settlement.batch), date: doc.settlement.date || "", expected: doc.settlement.expected || 0 }
       : null,
@@ -911,6 +913,7 @@ admin.get(
         { 'customer.email': pattern },
         { 'customer.whatsapp': pattern },
         { 'customer.city': pattern },
+        { 'shipping.trackingNumber': pattern },
       ];
     }
 
@@ -1413,8 +1416,16 @@ admin.patch(
     }
     if (req.body.trackingNumber != null || req.body.courier != null) {
       order.shipping = order.shipping || {};
-      if (req.body.trackingNumber != null) order.shipping.trackingNumber = req.body.trackingNumber;
-      if (req.body.courier != null) order.shipping.courier = req.body.courier;
+      const number = req.body.trackingNumber ?? order.shipping.trackingNumber ?? '';
+      const courier = req.body.courier ?? order.shipping.courier ?? '';
+      if (number !== (order.shipping.trackingNumber || '') || courier !== (order.shipping.courier || '')) {
+        assertCourierEditable(order);
+        order.shipping.trackingNumber = number;
+        order.shipping.courier = courier;
+        // Another parcel now: forget the old one's journey.
+        const previous = order.shipping.postex?.previous || [];
+        order.set('shipping.postex', previous.length ? { previous } : undefined);
+      }
     }
     // Money module: remember when the parcel left, arrived, and when online money was confirmed.
     order.shipping = order.shipping || {};

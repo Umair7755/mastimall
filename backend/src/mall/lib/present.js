@@ -1,3 +1,4 @@
+import { publicTracking } from './postexStatus.js';
 import { effectiveRule } from './categoryRules.js';
 
 function ref(doc, fields) {
@@ -133,7 +134,15 @@ export function presentOrder(order) {
           }
         : null,
     },
-    shipping: doc.shipping || { fee: 0 },
+    // Only what the shopper may see: courier fees, COD notes and booking details stay in the admin.
+    shipping: {
+      fee: doc.shipping?.fee || 0,
+      courier: doc.shipping?.courier || '',
+      trackingNumber: doc.shipping?.trackingNumber || '',
+      shippedAt: doc.shipping?.shippedAt || null,
+      deliveredAt: doc.shipping?.deliveredAt || null,
+      tracking: publicTracking(doc),
+    },
     pricing: doc.pricing || null,
     subtotal: doc.subtotal,
     discountAmount: doc.discountAmount || doc.payment?.discountAmount || 0,

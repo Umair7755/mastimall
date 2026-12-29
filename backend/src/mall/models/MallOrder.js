@@ -2,6 +2,49 @@ import mongoose from 'mongoose';
 
 const { Schema, model } = mongoose;
 
+/** PostEx parcel: what we booked and what PostEx last told us (lib/postex.js). */
+const postexSchema = new Schema(
+  {
+    /** The number this information belongs to. */
+    trackingNumber: String,
+    /** Booked from our admin (false/missing: booked in the PostEx portal and the number typed in). */
+    booked: Boolean,
+    bookedAt: Date,
+    /** Cash the rider was told to collect. */
+    codAmount: Number,
+    city: String,
+    /** Kilograms. */
+    weight: Number,
+    /** PostEx's own status text, and our short name for it. */
+    status: String,
+    phase: String,
+    /** Cash amount PostEx has on the parcel, and its charges. */
+    invoicePayment: Number,
+    fee: Number,
+    tax: Number,
+    events: [{ _id: false, code: String, message: String, at: Date }],
+    /** Last try, last success, and what went wrong on the last try. */
+    checkedAt: Date,
+    syncedAt: Date,
+    error: String,
+    /** A booking is running or its answer was lost: look the order up at PostEx before booking again. */
+    claimedAt: Date,
+    uncertainSince: Date,
+    /** Cancelled bookings of this order. */
+    previous: [String],
+    payment: {
+      settled: Boolean,
+      settlementDate: String,
+      upfrontDate: String,
+      upfrontReceipt: String,
+      reserveDate: String,
+      reserveReceipt: String,
+      checkedAt: Date,
+    },
+  },
+  { _id: false }
+);
+
 const orderSchema = new Schema(
   {
     orderNumber: { type: String, unique: true, index: true },
@@ -71,6 +114,7 @@ const orderSchema = new Schema(
       fee: { type: Number, default: 0 },
       shippedAt: Date,
       deliveredAt: Date,
+      postex: { type: postexSchema, default: undefined },
     },
     /** Courier payment (Admin → Money): set when the courier paid us for this COD parcel. */
     settlement: {

@@ -56,6 +56,7 @@ import { MallCart } from './models/MallCart.js';
 import { GameRun } from './models/GameRun.js';
 import { MallEvent } from './models/MallEvent.js';
 import { karachiDayKey, newTrackingId } from './lib/analyticsDay.js';
+import { refreshForShopper } from './lib/postex.js';
 import { linkVisitor, logServerEvent, looksLikeBot, saveEvents } from './lib/tracking.js';
 import { verifyGoogleCredential } from './lib/googleAuth.js';
 import {
@@ -1304,8 +1305,9 @@ mall.get(
   asyncHandler(async (req, res) => {
     const phone = normalizePhone(req.query.phone);
     if (!isPkMobile(phone)) throw new HttpError(400, 'Phone number should look like 03XX-XXXXXXX.');
-    const order = await MallOrder.findOne({ orderNumber: req.params.orderNumber, 'customer.phone': phone });
-    if (!order) throw new HttpError(404, 'Order not found');
+    const saved = await MallOrder.findOne({ orderNumber: req.params.orderNumber, 'customer.phone': phone });
+    if (!saved) throw new HttpError(404, 'Order not found');
+    const order = await refreshForShopper(saved);
     // Delivered: show the 10% reward this order earned for the next one.
     const reward = order.status === 'delivered' ? await rewardEarnedBy(order._id) : null;
     res.json({ order: presentOrder(order), reward });

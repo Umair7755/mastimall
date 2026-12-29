@@ -7,6 +7,7 @@ import mallRoutes from "./mall/routes.js";
 import adminRoutes from "./mall/adminRoutes.js";
 import vendorRoutes from "./mall/vendorRoutes.js";
 import moneyRoutes from "./mall/moneyRoutes.js";
+import postexRoutes from "./mall/postexRoutes.js";
 import visitorRoutes from "./mall/visitorRoutes.js";
 import { errorHandler } from "./middleware/errorHandler.js";
 import { env } from "./config/env.js";
@@ -40,6 +41,7 @@ export function createApp() {
   app.use("/api", adminRoutes);
   app.use("/api", vendorRoutes);
   app.use("/api", moneyRoutes);
+  app.use("/api", postexRoutes);
   app.use("/api", visitorRoutes);
   app.use("/api", mallRoutes);
 
