@@ -33,6 +33,8 @@ export function OrderCourier({ order, couriers, onSaved }) {
     setTracking(saved.tracking);
   }
 
+  // Booked with PostEx from here: the booking owns the courier and the number until it is cancelled.
+  const locked = Boolean(order.postex?.booked) && !["delivered", "returned", "unassigned", "expired"].includes(order.postex.phase);
   const changed = courier !== saved.courier || tracking.trim() !== saved.tracking;
   const needsCourier = ["shipped", "delivered"].includes(order.status) && !saved.courier;
   const names = couriers.map((item) => item.name);
@@ -79,12 +81,14 @@ export function OrderCourier({ order, couriers, onSaved }) {
         </span>
         {needsCourier ? <span className="font-semibold text-amber-800">Pick the courier so its payment can be tracked.</span> : null}
         <MoneyState order={order} />
+        {locked ? <span className="text-slate-500">Booked with PostEx. Cancel that booking to change the courier.</span> : null}
       </div>
       <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center">
         <AdminSelect
           className="sm:w-40"
           aria-label={`Courier for ${order.orderNumber}`}
           value={courier}
+          disabled={locked}
           onChange={(event) => setCourier(event.target.value)}
         >
           <option value="">No courier yet</option>
@@ -99,6 +103,7 @@ export function OrderCourier({ order, couriers, onSaved }) {
           aria-label={`Tracking number for ${order.orderNumber}`}
           placeholder="Tracking number"
           value={tracking}
+          disabled={locked}
           onChange={(event) => setTracking(event.target.value)}
         />
         <AdminButton type="button" className="col-span-2 sm:col-span-1" onClick={save} disabled={busy || !changed}>

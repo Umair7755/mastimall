@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { MapPin, Phone, ShoppingBag } from "@/components/icons";
 import { ButtonLink } from "@/components/ui/Button";
 import { OrderCelebration } from "@/components/order/OrderCelebration";
+import { CourierJourney } from "@/components/order/CourierJourney";
 import { OrderStatusTrack } from "@/components/order/OrderStatusTrack";
 import { TrackForm } from "@/components/order/TrackForm";
 import { ORDERS_UPDATED_EVENT } from "@/components/layout/LiveStoreRefresh";
@@ -104,6 +105,7 @@ export function OrderView({ orderNumber, order, error, placed }) {
       {saved ? (
         <div className={cn("grid", placed ? "gap-3" : "gap-4")}>
           <OrderStatusTrack status={saved.status} compact={placed} />
+          <CourierJourney shipping={saved.shipping} />
           {saved.reward ? <NextOrderReward reward={saved.reward} /> : null}
 
           <div className="overflow-hidden rounded-2xl border border-line/70 bg-white shadow-soft">
@@ -148,7 +150,7 @@ export function OrderView({ orderNumber, order, error, placed }) {
               </p>
             ) : null}
 
-            <ul className={cn("grid gap-0", placed ? "px-4 py-1" : "px-5 py-2")}>
+            <ul className={cn("grid grid-cols-1 gap-0", placed ? "px-4 py-1" : "px-5 py-2")}>
               {saved.items?.map((item) => (
                 <li
                   key={item.slug + item.title}

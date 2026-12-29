@@ -42,6 +42,7 @@ const NAV = [
   { href: "/admin/categories", label: "Categories", icon: FolderTree },
   { href: "/admin/vendors", label: "Vendors", icon: Factory },
   { href: "/admin/orders", label: "Orders", icon: ShoppingBag, badgeKey: "newOrders" },
+  { href: "/admin/postex", label: "PostEx", icon: Truck },
   { href: "/admin/money", label: "Finance", icon: Wallet },
   { href: "/admin/rewards", label: "Rewards", icon: Gift },
   { href: "/admin/pricing", label: "Pricing", icon: Calculator },
@@ -68,7 +69,7 @@ const SECTIONS = [
     id: "orders",
     label: "Orders",
     icon: ShoppingBag,
-    items: [{ href: "/admin/orders", label: "All orders" }, "/admin/carts"],
+    items: [{ href: "/admin/orders", label: "All orders" }, "/admin/postex", "/admin/carts"],
     quick: [
       { href: "/admin/orders?status=new", label: "New orders", badgeKey: "newOrders" },
       { href: "/admin/orders?range=today", label: "Today’s orders" },

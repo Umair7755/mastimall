@@ -24,6 +24,7 @@ import {
 import { AdminButton, AdminSelect, Badge } from "@/components/admin/ui";
 import { CustomerAvatar, CustomerLink } from "@/components/admin/CustomerAvatar";
 import { OrderCourier } from "@/components/admin/OrderCourier";
+import { PostexParcel } from "@/components/admin/orders/PostexParcel";
 import { confirmAction } from "@/components/admin/dialogs";
 import { formatMoney } from "@/lib/admin";
 import { whatsappChatUrl } from "@/lib/phone";
@@ -397,6 +398,8 @@ export function OrderPanel({ order, open, onClose, couriers, actions, busy }) {
                   <p className="text-sm text-slate-400">{hasAdvance ? "Advance receipt missing." : "No payment receipt attached."}</p>
                 )}
               </Section>
+
+              <PostexParcel key={order.id} order={order} onChanged={actions.reload} />
 
               <div className="rounded-2xl border border-slate-200/80 bg-white p-1">
                 <OrderCourier order={order} couriers={couriers} onSaved={actions.reload} />

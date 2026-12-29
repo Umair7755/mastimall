@@ -17,6 +17,7 @@ import { normalizePhone, orderDate, paymentLabel, prettyPhone } from "../../lib/
 
 // Phosphor icons (duotone) with lucide-style props.
 const Gift = iconFor("gift");
+const Truck = iconFor("truck");
 const MapPin = iconFor("mapPin");
 const MessageCircle = iconFor("whatsapp");
 const PackageSearch = iconFor("search");
@@ -53,6 +54,44 @@ function RewardBanner({ reward }) {
         Use the same phone number at checkout and it comes off by itself, up to {formatPkr(reward.maxAmount)}. Valid until {until}.
       </Text>
     </LinearGradient>
+  );
+}
+
+const eventTime = (value) =>
+  value ? new Date(value).toLocaleString("en-PK", { timeZone: "Asia/Karachi", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) : "";
+
+/** Live courier steps, newest first. */
+function CourierJourney({ shipping }) {
+  const { c } = useTheme();
+  const tracking = shipping?.tracking;
+  if (!tracking) return null;
+  const events = [...(tracking.events || [])].reverse();
+  return (
+    <Card style={{ gap: 12 }}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+        <View style={{ width: 42, height: 42, borderRadius: 21, alignItems: "center", justifyContent: "center", backgroundColor: c.brandSoft }}>
+          <Truck size={20} color={c.brand} />
+        </View>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text style={[type.cardTitle, { fontSize: 16, lineHeight: 21, color: c.ink }]}>{tracking.label}</Text>
+          <Text selectable style={[type.caption, { fontSize: 13, color: c.muted }]}>
+            {shipping.courier} tracking number {shipping.trackingNumber}
+          </Text>
+        </View>
+      </View>
+      {events.map((event, index) => (
+        <View key={`${events.length - index}-${event.text}`} style={{ flexDirection: "row", alignItems: "flex-start", gap: 10 }}>
+          <View style={{ width: 8, height: 8, borderRadius: 4, marginTop: 6, backgroundColor: index === 0 ? c.brand : c.line }} />
+          <Text style={[index === 0 ? type.label : type.caption, { flex: 1, fontSize: 13, lineHeight: 19, color: index === 0 ? c.ink : c.muted }]}>{event.text}</Text>
+          {event.at ? <Text style={[type.caption, { color: c.muted }]}>{eventTime(event.at)}</Text> : null}
+        </View>
+      ))}
+      {tracking.updatedAt ? (
+        <Text style={[type.caption, { color: c.muted }]}>
+          Checked with {shipping.courier} {eventTime(tracking.updatedAt)}
+        </Text>
+      ) : null}
+    </Card>
   );
 }
 
@@ -122,6 +161,7 @@ export default function OrderScreen() {
         ) : (
           <>
             <OrderStatusTrack status={order.status} />
+            <CourierJourney shipping={order.shipping} />
             {reward ? <RewardBanner reward={reward} /> : null}
 
             <Card padded={false} style={{ overflow: "hidden" }}>

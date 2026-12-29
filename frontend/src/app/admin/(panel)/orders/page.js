@@ -160,7 +160,14 @@ function AdminOrdersPageInner() {
     status: (order, nextStatus) => patchOrder(order, { status: nextStatus }),
     advance: (order, nextAdvanceStatus) => patchOrder(order, { advanceStatus: nextAdvanceStatus }),
     paid: (order) => patchOrder(order, { paymentStatus: "paid" }),
-    reload: () => load(),
+    // Also refresh the open order's own copy: the change may have moved it out of the current filter.
+    reload: async () => {
+      await load();
+      if (!snapshot) return;
+      const fresh = await adminFetch(`/admin/orders?limit=50&q=${encodeURIComponent(snapshot.orderNumber)}`).catch(() => null);
+      const own = fresh?.items?.find((item) => item.id === snapshot.id);
+      if (own) setSnapshot((prev) => (prev?.id === own.id ? own : prev));
+    },
   };
 
   // The open order is read from the list, so it shows each change as soon as the list reloads. If a change
@@ -367,7 +374,7 @@ function AdminOrdersPageInner() {
       </Card>
 
       <Card className="mb-4 p-3">
-        <FilterBar value={q} onChange={setQ} onSubmit={search} placeholder="Search order #, phone, city…">
+        <FilterBar value={q} onChange={setQ} onSubmit={search} placeholder="Search order #, phone, city, tracking…">
           <AdminSelect className="lg:w-44" value={status} onChange={(e) => filterByStatus(e.target.value)} aria-label="Order status">
             <option value="">All statuses</option>
             {STATUSES.map((item) => (
