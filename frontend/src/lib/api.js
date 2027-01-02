@@ -5,6 +5,8 @@
 // during the build, so one call never takes longer than BUILD_BUDGET, waits included.
 const BUILD_WAITS = [2000, 4000, 6000, 8000, 10000];
 const BUILD_BUDGET = 40000;
+// One stuck request must leave time to ask again, or a single lost answer fails the whole deploy.
+const BUILD_TRY = 11000;
 // On live requests, try once more after a short pause.
 const LIVE_WAITS = [1500];
 const LIVE_BUDGET = 60000;
@@ -28,7 +30,7 @@ export async function apiGet(path) {
         // Rely on `"use cache"` + tags in data.js — don't keep a second Next fetch cache.
         cache: "no-store",
         // A hanging request must not use up the whole time.
-        signal: AbortSignal.timeout(Math.max(1000, deadline - Date.now())),
+        signal: AbortSignal.timeout(Math.max(1000, Math.min(building ? BUILD_TRY : LIVE_BUDGET, deadline - Date.now()))),
       });
     } catch (error) {
       // API not reachable yet (starting up), or it did not answer in time.
