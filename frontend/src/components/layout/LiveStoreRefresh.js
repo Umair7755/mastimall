@@ -8,7 +8,7 @@ export const ORDERS_UPDATED_EVENT = "mastimall:orders-updated";
 
 /**
  * Free alternative to websockets: poll tiny revision counters.
- * Catalog changes → router.refresh(). Order status changes → refresh + notify account UI.
+ * Catalog changes → router.refresh(). Order status changes → notify the account UI, and refresh pages that show orders.
  */
 export function LiveStoreRefresh() {
   const router = useRouter();
@@ -47,7 +47,8 @@ export function LiveStoreRefresh() {
         }
         if (orders !== ordersRef.current) {
           ordersRef.current = orders;
-          shouldRefresh = true;
+          // Any shopper's order moves this number, so only pages that show orders load again.
+          if (/^\/(order|account|track)(\/|$)/.test(pathname || "")) shouldRefresh = true;
           window.dispatchEvent(new Event(ORDERS_UPDATED_EVENT));
         }
         if (shouldRefresh) router.refresh();

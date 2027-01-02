@@ -8,7 +8,7 @@ function CategoryCard({ href, name, image, color }) {
   return (
     <Link
       href={href}
-      prefetch={true}
+      prefetch={false}
       className="group flex w-[9.5rem] shrink-0 flex-col items-center gap-3 rounded-[1.75rem] bg-white p-3 shadow-soft transition hover:-translate-y-1 hover:shadow-lift sm:w-[11rem] sm:p-4 lg:w-[12rem]"
     >
       <span

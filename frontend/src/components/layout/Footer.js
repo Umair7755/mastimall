@@ -63,7 +63,7 @@ const LEGAL_LINKS = [
 
 function FootLink({ href, icon: Icon, children }) {
   return (
-    <Link href={href} className="inline-flex min-h-10 items-center gap-2 text-white/85 transition hover:text-sun lg:min-h-9">
+    <Link href={href} prefetch={false} className="inline-flex min-h-10 items-center gap-2 text-white/85 transition hover:text-sun lg:min-h-9">
       <Icon aria-hidden="true" size={15} className="text-sun/90" />
       {children}
     </Link>
@@ -258,7 +258,7 @@ export function Footer({ departments = [], whatsapp = "" }) {
             </p>
             <nav aria-label="Policies" className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 sm:mr-40">
               {LEGAL_LINKS.map(([href, label]) => (
-                <Link key={href} href={href} className="underline-offset-2 transition hover:text-sun hover:underline">
+                <Link key={href} href={href} prefetch={false} className="underline-offset-2 transition hover:text-sun hover:underline">
                   {label}
                 </Link>
               ))}

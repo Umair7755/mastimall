@@ -312,7 +312,7 @@ export function Header({ nav = [], departments = [] }) {
             <span>Menu</span>
           </button>
 
-          <Link href="/" className="min-w-0 flex-1 overflow-visible lg:flex-none" aria-label="Masti Mall home">
+          <Link href="/" prefetch={false} className="min-w-0 flex-1 overflow-visible lg:flex-none" aria-label="Masti Mall home">
             <MastiLogo
               height={96}
               priority
@@ -469,6 +469,7 @@ export function Header({ nav = [], departments = [] }) {
                   >
                     <Link
                       href={`/${department.slug}`}
+                      prefetch={false}
                       title={`Open ${label}`}
                       onClick={() => setOpenSlug("")}
                       className="inline-flex cursor-pointer items-center gap-1.5 py-0 pl-2.5 pr-2 transition hover:brightness-[1.04] xl:gap-2 xl:pl-3.5 xl:pr-2.5"
@@ -517,6 +518,7 @@ export function Header({ nav = [], departments = [] }) {
                         </div>
                         <Link
                           href={`/${department.slug}`}
+                      prefetch={false}
                           className="cursor-pointer rounded-full bg-ink px-3 py-1.5 text-sm font-semibold text-white hover:bg-brand"
                           onClick={() => setOpenSlug("")}
                         >
@@ -529,6 +531,7 @@ export function Header({ nav = [], departments = [] }) {
                             <PictureTile
                               key={category.id}
                               href={`/${department.slug}/${category.slug}`}
+                              prefetch={false}
                               title={category.name}
                               image={category.image?.url}
                               emoji={category.emoji || ""}

@@ -12,11 +12,27 @@ const GATE_COOKIE = "mm_gate";
 const GATE_SECONDS = 30 * 24 * 60 * 60;
 const ENTER_PREFIX = "/enter/";
 
-async function gateSignature(key) {
+async function sign(key, text) {
   const data = new TextEncoder();
   const hmac = await crypto.subtle.importKey("raw", data.encode(key), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-  const signature = await crypto.subtle.sign("HMAC", hmac, data.encode("mastimall-admin-gate-v1"));
+  const signature = await crypto.subtle.sign("HMAC", hmac, data.encode(text));
   return [...new Uint8Array(signature)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+const gateSignature = (key) => sign(key, "mastimall-admin-gate-v1");
+
+/**
+ * Tell the API which shopper is calling, so its request limits count each person and not this whole server.
+ * The host's edge sets cf-connecting-ip itself; a shopper cannot choose it. Anything they send as x-mm-shopper-* is dropped.
+ */
+async function passShopperAddress(request, headers) {
+  headers.delete("x-mm-shopper-ip");
+  headers.delete("x-mm-shopper-sig");
+  const ip = request.headers.get("cf-connecting-ip") || "";
+  const secret = process.env.REVALIDATE_SECRET || "";
+  if (!ip || !secret) return;
+  headers.set("x-mm-shopper-ip", ip);
+  headers.set("x-mm-shopper-sig", await sign(secret, `mastimall-shopper-ip:${ip}`));
 }
 
 /** Same answer time whether the first or the last character differs. */
@@ -75,6 +91,7 @@ export async function middleware(request) {
   const { pathname } = request.nextUrl;
   const headers = new Headers(request.headers);
   headers.set("x-pathname", pathname);
+  if (pathname.startsWith("/api/")) await passShopperAddress(request, headers);
   // Vercel knows the shopper's rough location; pass it on to the API (visitor tracking shows the city).
   for (const name of ["city", "country-region", "country"]) {
     const value = request.headers.get(`x-vercel-ip-${name}`);

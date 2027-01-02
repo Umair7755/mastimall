@@ -36,6 +36,7 @@ export function Breadcrumbs({ items }) {
               {item.href && !current ? (
                 <Link
                   href={item.href}
+                  prefetch={false}
                   className="inline-flex items-center gap-1 rounded-full bg-white/70 px-2 py-1 font-medium text-ink-muted ring-1 ring-line/60 transition hover:text-brand sm:bg-transparent sm:px-0 sm:py-0 sm:ring-0 sm:hover:underline"
                 >
                   {first ? <House aria-hidden="true" size={13} className="shrink-0" /> : null}

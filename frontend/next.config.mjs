@@ -28,6 +28,10 @@ const nextConfig = {
       },
     },
   },
+  // Each in-memory page cache may hold this much (the default is 50 MB). The server has 512 MB in all, and robots
+  // trying endless new addresses filled the caches until it ran out of memory. Measured: 520 MB before, about 350 MB and level with this and the 256 MB heap limit in "npm start".
+  poweredByHeader: false,
+  cacheMaxMemorySize: 8 * 1024 * 1024,
   images: {
     dangerouslyAllowSVG: true,
     contentDispositionType: "attachment",
@@ -42,7 +46,19 @@ const nextConfig = {
     return [{ source: "/api/:path*", destination: `${api}/:path*` }];
   },
   async headers() {
+    const keepADay = [{ key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=604800" }];
     return [
+      {
+        source: "/:path*",
+        headers: [
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "X-Frame-Options", value: "SAMEORIGIN" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          { key: "Strict-Transport-Security", value: "max-age=31536000" },
+        ],
+      },
+      // Banners and logos: without this, every visit asked for each of them again.
+      { source: "/:folder(banners|brand|posters|trust)/:file*", headers: keepADay },
       {
         source: "/robots.txt",
         headers: [
