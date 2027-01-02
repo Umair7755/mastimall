@@ -87,22 +87,34 @@ import {
   checkAccessStatus,
   BLACKLIST_MESSAGE,
 } from './lib/blocklist.js';
+import { shopperKey } from './lib/shopperKey.js';
 
 const mall = Router();
 
-const writeLimit = rateLimit({ windowMs: 15 * 60 * 1000, limit: 40 });
-const trackLimit = rateLimit({ windowMs: 15 * 60 * 1000, limit: 30 });
-const analyticsLimit = rateLimit({ windowMs: 15 * 60 * 1000, limit: 120 });
-// Keyed by the visitor cookie: every shopper reaches us through the same store proxy address.
+// Each shopper has their own count (see shopperKey). Orders and sign-ins are counted apart, so a run of
+// wrong passwords on a shared mobile network never blocks an order.
+const perShopper = (limit) =>
+  rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit,
+    keyGenerator: shopperKey,
+    message: { error: 'Too many tries. Please wait a few minutes and try again.' },
+  });
+const writeLimit = perShopper(40);
+const orderLimit = perShopper(60);
+const signInLimit = perShopper(40);
+const trackLimit = perShopper(60);
+const analyticsLimit = perShopper(300);
+// Keyed by the visitor cookie: people on one mobile network can share an address.
 const eventsLimit = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 300,
-  keyGenerator: (req) => String(req.cookies?.mall_vid || req.ip),
+  keyGenerator: (req) => String(req.cookies?.mall_vid || shopperKey(req)),
   validate: false,
 });
-const resumeLimit = rateLimit({ windowMs: 15 * 60 * 1000, limit: 40 });
+const resumeLimit = perShopper(40);
 /** Game rounds: plenty for real play, too few for a script. */
-const gameLimit = rateLimit({ windowMs: 15 * 60 * 1000, limit: 90 });
+const gameLimit = perShopper(90);
 
 const VISITOR_COOKIE = 'mall_vid';
 const GUEST_CART_COOKIE = 'mall_gid';
@@ -1098,7 +1110,7 @@ mall.post(
 
 mall.post(
   '/orders',
-  writeLimit,
+  orderLimit,
   optionalMallAuth,
   validate(orderSchema),
   asyncHandler(async (req, res) => {
@@ -1424,7 +1436,7 @@ mall.post(
 
 mall.post(
   '/auth/login',
-  writeLimit,
+  signInLimit,
   validate(loginSchema),
   asyncHandler(async (req, res) => {
     const identifier = String(req.body.identifier || req.body.email || '').trim();
@@ -1480,7 +1492,7 @@ mall.post(
  */
 mall.post(
   '/auth/google',
-  writeLimit,
+  signInLimit,
   asyncHandler(async (req, res) => {
     const profile = await verifyGoogleCredential(String(req.body?.credential || ''));
     let customer = await MallCustomer.findOne({ googleId: profile.sub });

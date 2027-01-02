@@ -2,6 +2,7 @@ import { Router } from 'express';
 import bcrypt from 'bcryptjs';
 import mongoose from 'mongoose';
 import rateLimit from 'express-rate-limit';
+import { shopperKey } from './lib/shopperKey.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { HttpError } from '../utils/httpError.js';
 import { validate } from '../middleware/validate.js';
@@ -166,7 +167,7 @@ const ON_SALE_EXPR = {
 };
 
 const admin = Router();
-const writeLimit = rateLimit({ windowMs: 15 * 60 * 1000, limit: 80 });
+const writeLimit = rateLimit({ windowMs: 15 * 60 * 1000, limit: 80, keyGenerator: shopperKey });
 
 function escapeRegex(value) {
   return String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
