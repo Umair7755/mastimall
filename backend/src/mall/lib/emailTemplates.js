@@ -3,7 +3,8 @@
  * and they stay readable when pictures are blocked.
  */
 const SITE = 'https://www.mastimall.pk';
-const LOGO = `${SITE}/brand/email-logo.png`;
+/** The white plate is part of the picture: dark mode changes the email's colours but never the picture's. */
+const LOGO = `${SITE}/brand/email-logo.png?v=2`;
 const FONT = "'Nunito','Segoe UI',Roboto,Helvetica,Arial,sans-serif";
 
 const escapeHtml = (value) =>
@@ -34,7 +35,7 @@ function layout({ preview, eyebrow, title, intro, hello, code, minutes, ending, 
 <tr><td align="center" style="padding:28px 12px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:520px">
 <tr><td align="center" style="padding:0 0 18px">
-<a href="${SITE}" style="text-decoration:none;color:#4f46e5;font:800 26px ${FONT}"><img src="${LOGO}" width="178" alt="Masti Mall" style="display:block;border:0;width:178px;height:auto;color:#4f46e5;font:800 26px ${FONT}"></a>
+<a href="${SITE}" style="text-decoration:none;color:#4f46e5;font:800 26px ${FONT}"><img src="${LOGO}" width="206" alt="Masti Mall" style="display:block;border:0;width:206px;height:auto;color:#4f46e5;font:800 26px ${FONT}"></a>
 </td></tr>
 <tr><td bgcolor="#ffffff" style="background:#ffffff;border-radius:22px;overflow:hidden;border:1px solid #e5e1f5">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
