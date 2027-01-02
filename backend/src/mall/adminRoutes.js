@@ -254,6 +254,7 @@ function presentAdminCustomer(customer) {
     phone: doc.phone || '',
     role: doc.role || 'customer',
     blocked: Boolean(doc.blocked),
+    emailVerified: doc.emailStatus === 'verified' || Boolean(doc.googleId),
     wishlistCount: Array.isArray(doc.wishlist) ? doc.wishlist.length : 0,
     orderCount: Number(doc.orderCount) || 0,
     cancelledCount: Number(doc.cancelledCount) || 0,
@@ -1475,6 +1476,9 @@ admin.get(
     const limit = Math.min(50, Math.max(1, Number(req.query.limit) || 20));
     const query = {};
     if (req.query.role) query.role = String(req.query.role);
+    // Did they prove their email (code or Google)?
+    if (req.query.verified === 'yes') query.$and = [{ $or: [{ emailStatus: 'verified' }, { googleId: { $gt: '' } }] }];
+    if (req.query.verified === 'no') Object.assign(query, { emailStatus: { $ne: 'verified' }, googleId: null, role: { $ne: 'admin' } });
     // Joined between these dates.
     Object.assign(query, dateMatch(req.query));
     if (req.query.q) {
@@ -1545,6 +1549,8 @@ admin.get(
               phone: 1,
               role: 1,
               blocked: 1,
+              emailStatus: 1,
+              googleId: 1,
               wishlist: 1,
               createdAt: 1,
               updatedAt: 1,

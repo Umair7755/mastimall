@@ -38,6 +38,10 @@ import { RewardEntry } from './models/RewardEntry.js';
 import {
   gameFinishSchema,
   gameStartSchema,
+  codeSchema,
+  forgotSchema,
+  resendSchema,
+  resetSchema,
   loginSchema,
   orderSchema,
   notifySchema,
@@ -59,6 +63,7 @@ import { karachiDayKey, newTrackingId } from './lib/analyticsDay.js';
 import { refreshForShopper } from './lib/postex.js';
 import { linkVisitor, logServerEvent, looksLikeBot, saveEvents } from './lib/tracking.js';
 import { verifyGoogleCredential } from './lib/googleAuth.js';
+import { CodeNotSent, assertCanEmail, requestCode, resendCode, useCode } from './lib/emailCodes.js';
 import {
   findUsableReward,
   loyaltyAmountFor,
@@ -103,6 +108,9 @@ const perShopper = (limit) =>
 const writeLimit = perShopper(40);
 const orderLimit = perShopper(60);
 const signInLimit = perShopper(40);
+/** Asking for an emailed code, and typing one in. */
+const sendCodeLimit = perShopper(20);
+const checkCodeLimit = perShopper(40);
 const trackLimit = perShopper(60);
 const analyticsLimit = perShopper(300);
 // Keyed by the visitor cookie: people on one mobile network can share an address.
@@ -1343,6 +1351,7 @@ function publicCustomer(customer) {
     role: customer.role,
     hasPassword: Boolean(customer.passwordHash),
     avatar: customer.avatar || '',
+    emailVerified: customer.emailStatus === 'verified' || Boolean(customer.googleId),
   };
 }
 
@@ -1364,7 +1373,7 @@ function startSession(req, res, customer) {
  *   just because they typed a phone number.
  */
 async function attachGuestOrderToAccount(res, order, { name, phone, email }) {
-  const existing = await MallCustomer.findOne({ phone }).sort({ createdAt: -1 });
+  const existing = await MallCustomer.findOne({ phone, emailStatus: { $ne: 'pending' } }).sort({ createdAt: -1 });
   if (existing) {
     await MallOrder.updateOne({ _id: order._id, user: null }, { $set: { user: existing._id } });
     return;
@@ -1383,6 +1392,44 @@ async function attachGuestOrderToAccount(res, order, { name, phone, email }) {
   return { token, customer };
 }
 
+/**
+ * Which account a sign-up belongs to. A sign-up that never entered its code holds nothing, so its email
+ * and phone stay free. An account made at checkout has no password yet: signing up with its phone completes it.
+ */
+async function signupTarget({ email, phone }) {
+  const [byEmail, byPhone] = await Promise.all([
+    MallCustomer.findOne({ email }),
+    MallCustomer.find({ phone, emailStatus: { $ne: 'pending' } }).sort({ createdAt: -1 }),
+  ]);
+  const pending = byEmail?.emailStatus === 'pending' ? byEmail : null;
+  const unclaimed = byPhone.length && byPhone.every((item) => !item.passwordHash && !item.googleId) ? byPhone[0] : null;
+  if (byEmail && !pending && (!unclaimed || String(byEmail._id) !== String(unclaimed._id))) {
+    throw new HttpError(409, 'Email already registered. Log in, or use "Forgot password?".', 'EMAIL_TAKEN');
+  }
+  if (byPhone.length && !unclaimed) {
+    throw new HttpError(409, 'Phone number already registered. Log in, or use "Forgot password?".', 'PHONE_TAKEN');
+  }
+  return { pending, unclaimed };
+}
+
+/** An unconfirmed sign-up is about to become usable: it may not keep a phone that belongs to somebody else. */
+async function releaseTakenPhone(customer) {
+  if (customer.emailStatus !== 'pending' || !customer.phone) return;
+  const taken = await MallCustomer.exists({ _id: { $ne: customer._id }, phone: customer.phone, emailStatus: { $ne: 'pending' } });
+  if (taken) customer.phone = undefined;
+}
+
+/** Make the account ready to use. `verified` = the emailed code was right. */
+async function finishSignup({ name, email, phone, passwordHash }, verified) {
+  const { pending, unclaimed } = await signupTarget({ email, phone });
+  // The email can belong to one account only: the checkout account (with its orders) wins.
+  if (pending && unclaimed) await MallCustomer.deleteOne({ _id: pending._id, emailStatus: 'pending' });
+  const customer = unclaimed || pending || new MallCustomer({ role: 'customer' });
+  customer.set({ name: String(name).trim(), email, phone, passwordHash, emailStatus: verified ? 'verified' : '' });
+  await customer.save();
+  return customer;
+}
+
 mall.post(
   '/auth/register',
   writeLimit,
@@ -1399,38 +1446,131 @@ mall.post(
       phone,
       email,
     });
-    const [byEmail, byPhone] = await Promise.all([
-      MallCustomer.findOne({ email }).select('_id passwordHash'),
-      MallCustomer.find({ phone }).select('_id passwordHash').sort({ createdAt: -1 }),
-    ]);
-    // An account made at checkout has no password yet: signing up with its phone completes it.
-    const unclaimed = byPhone.length && byPhone.every((item) => !item.passwordHash) ? byPhone[0] : null;
-    if (byEmail && (!unclaimed || String(byEmail._id) !== String(unclaimed._id))) {
-      throw new HttpError(409, 'Email already registered.', 'EMAIL_TAKEN');
-    }
-    if (byPhone.length && !unclaimed) {
-      throw new HttpError(409, 'Phone number already registered.', 'PHONE_TAKEN');
-    }
+    const { pending, unclaimed } = await signupTarget({ email, phone });
+    if (req.body.emailCode) await assertCanEmail(email);
+    const name = String(req.body.name).trim();
     const passwordHash = await bcrypt.hash(req.body.password, 10);
-    let customer;
-    if (unclaimed) {
-      customer = await MallCustomer.findById(unclaimed._id);
-      customer.name = String(req.body.name).trim();
-      customer.email = email;
-      customer.passwordHash = passwordHash;
-      await customer.save();
-    } else {
-      customer = await MallCustomer.create({
-        name: req.body.name,
-        email,
-        phone,
-        passwordHash,
-        role: 'customer',
-      });
+    if (req.body.emailCode) {
+      try {
+        const verify = await requestCode({ purpose: 'signup', email, name, signup: { name, phone, passwordHash } });
+        // Keep the sign-up even if they never enter the code, so admin sees it as "Not verified".
+        if (!pending && !unclaimed) {
+          await MallCustomer.create({ name, email, phone, passwordHash, role: 'customer', emailStatus: 'pending' });
+        }
+        return res.status(202).json({ verify });
+      } catch (error) {
+        // No email could go out: never lose a customer over that. They join as "Not verified".
+        if (!(error instanceof CodeNotSent)) throw error;
+      }
     }
+    const customer = await finishSignup({ name, email, phone, passwordHash }, false);
     const session = startSession(req, res, customer);
     await noteSignIn(req, customer, 'Created account');
     res.status(201).json({ customer: publicCustomer(customer), ...session });
+  })
+);
+
+/** The code from the sign-up email: opens the account and signs this device in. */
+mall.post(
+  '/auth/verify',
+  checkCodeLimit,
+  validate(codeSchema),
+  asyncHandler(async (req, res) => {
+    const row = await useCode(req.body.ticket, 'signup', req.body.code);
+    let customer;
+    if (row.customer) {
+      // Signed in with the right password before confirming the email.
+      customer = await MallCustomer.findById(row.customer);
+      if (!customer) throw new HttpError(404, 'This account no longer exists. Please sign up again.', 'ACCOUNT_NOT_FOUND');
+      await releaseTakenPhone(customer);
+      customer.emailStatus = 'verified';
+      await customer.save();
+    } else {
+      customer = await finishSignup({ ...row.signup, email: row.email }, true);
+    }
+    await assertNotBlocked({ userId: customer._id, phone: customer.phone || undefined, email: customer.email || undefined });
+    const session = startSession(req, res, customer);
+    await noteSignIn(req, customer, 'Created account');
+    res.status(201).json({ customer: publicCustomer(customer), ...session });
+  })
+);
+
+const CANNOT_EMAIL = () =>
+  new HttpError(503, 'We cannot send emails right now. Please try again later, or WhatsApp us on 0323-4008282.', 'EMAIL_DOWN');
+
+mall.post(
+  '/auth/code/resend',
+  sendCodeLimit,
+  validate(resendSchema),
+  asyncHandler(async (req, res) => {
+    try {
+      res.json({ verify: await resendCode(req.body.ticket, req.body.purpose) });
+    } catch (error) {
+      if (error instanceof CodeNotSent) throw CANNOT_EMAIL();
+      throw error;
+    }
+  })
+);
+
+/** Forgot password, step 1: email a code to the account's address. */
+mall.post(
+  '/auth/forgot',
+  sendCodeLimit,
+  validate(forgotSchema),
+  asyncHandler(async (req, res) => {
+    const { identifier } = req.body;
+    const byEmail = identifier.includes('@');
+    if (!byEmail && !isPkMobile(identifier)) {
+      throw new HttpError(400, 'Enter a valid email or a phone number like 03XX-XXXXXXX.', 'BAD_IDENTIFIER');
+    }
+    const found = await MallCustomer.find({
+      role: { $ne: 'admin' },
+      ...(byEmail ? { email: identifier.toLowerCase() } : { phone: normalizePhone(identifier), emailStatus: { $ne: 'pending' } }),
+    })
+      .sort({ createdAt: -1 })
+      .limit(5);
+    if (!found.length) {
+      throw new HttpError(
+        404,
+        byEmail
+          ? 'No account found with this email. Please create an account.'
+          : 'No account found with this phone number. Please create an account.',
+        'ACCOUNT_NOT_FOUND'
+      );
+    }
+    const customer = found.find((item) => item.email);
+    if (!customer) {
+      throw new HttpError(400, 'This account has no email. WhatsApp us on 0323-4008282 and we will help you.', 'NO_EMAIL');
+    }
+    await assertNotBlocked({ userId: customer._id, phone: customer.phone || undefined, email: customer.email });
+    await assertCanEmail(customer.email);
+    try {
+      res.json({ verify: await requestCode({ purpose: 'reset', email: customer.email, name: customer.name, customer: customer._id }) });
+    } catch (error) {
+      if (error instanceof CodeNotSent) throw CANNOT_EMAIL();
+      throw error;
+    }
+  })
+);
+
+/** Forgot password, step 2: the code and the new password. Signs this device in and every other one out. */
+mall.post(
+  '/auth/reset',
+  checkCodeLimit,
+  validate(resetSchema),
+  asyncHandler(async (req, res) => {
+    const row = await useCode(req.body.ticket, 'reset', req.body.code);
+    const customer = await MallCustomer.findOne({ _id: row.customer, email: row.email, role: { $ne: 'admin' } });
+    if (!customer) throw new HttpError(404, 'This account no longer exists. Please sign up again.', 'ACCOUNT_NOT_FOUND');
+    customer.passwordHash = await bcrypt.hash(req.body.password, 10);
+    customer.passwordChangedAt = new Date();
+    await releaseTakenPhone(customer);
+    customer.emailStatus = 'verified';
+    await customer.save();
+    await assertNotBlocked({ userId: customer._id, phone: customer.phone || undefined, email: customer.email });
+    const session = startSession(req, res, customer);
+    await noteSignIn(req, customer, 'Reset password');
+    res.json({ customer: publicCustomer(customer), ...session });
   })
 );
 
@@ -1460,7 +1600,7 @@ mall.post(
     if (candidates.every((candidate) => !candidate.passwordHash)) {
       throw new HttpError(
         401,
-        'No password set yet for this account. Tap "Create account" with the same phone number to set one.',
+        'No password set yet for this account. Use "Forgot password?" to set one, or create an account with the same phone number.',
         'NO_PASSWORD'
       );
     }
@@ -1480,6 +1620,21 @@ mall.post(
       guestId: String(req.cookies?.[GUEST_CART_COOKIE] || '').trim() || undefined,
       visitorId: String(req.cookies?.[VISITOR_COOKIE] || '').trim() || undefined,
     });
+    if (customer.emailStatus === 'pending') {
+      if (!req.body.emailCode) {
+        throw new HttpError(403, 'Please confirm your email first. Log in on www.mastimall.pk to get a code.', 'EMAIL_PENDING');
+      }
+      await assertCanEmail(customer.email);
+      try {
+        const verify = await requestCode({ purpose: 'signup', email: customer.email, name: customer.name, customer: customer._id });
+        return res.status(202).json({ verify });
+      } catch (error) {
+        if (!(error instanceof CodeNotSent)) throw error;
+        await releaseTakenPhone(customer);
+        customer.emailStatus = '';
+        await customer.save();
+      }
+    }
     const session = startSession(req, res, customer);
     await noteSignIn(req, customer, 'Signed in');
     res.json({ customer: publicCustomer(customer), ...session });
@@ -1515,10 +1670,17 @@ mall.post(
         googleId: profile.sub,
         avatar: profile.picture,
         source: 'google',
+        emailStatus: 'verified',
         role: 'customer',
       });
       created = true;
     } else {
+      // Somebody signed up with this email but never confirmed it: the real owner is here now, so that password goes.
+      if (customer.emailStatus === 'pending') {
+        customer.passwordHash = undefined;
+        await releaseTakenPhone(customer);
+      }
+      if (customer.email === profile.email) customer.emailStatus = 'verified';
       if (!customer.googleId) customer.googleId = profile.sub;
       if (!customer.name) customer.name = profile.name;
       // Keep a photo the customer uploaded; otherwise use (or refresh) the Google photo.

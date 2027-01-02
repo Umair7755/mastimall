@@ -7,6 +7,12 @@ const customerSchema = new Schema(
     name: { type: String, trim: true, default: '' },
     phone: { type: String, index: true },
     email: { type: String, unique: true, sparse: true, lowercase: true, trim: true },
+    /**
+     * 'pending' = signed up but has not entered the emailed code yet: cannot be used, and does not hold its
+     * email or phone against anybody else. 'verified' = the code was right, or Google confirmed the email.
+     * Empty = made before codes existed, at checkout, or when the code could not be emailed.
+     */
+    emailStatus: { type: String, enum: ['', 'pending', 'verified'], default: '' },
     passwordHash: String,
     /** Set when the password changes: sessions made before it stop working (admin). */
     passwordChangedAt: Date,

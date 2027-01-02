@@ -12,7 +12,20 @@ export const registerSchema = z.object({
   email: z.string().trim().email().max(120),
   phone: z.string().trim().min(10).max(20),
   password: z.string().min(8).max(80),
+  /** Sent by clients that can show the "enter the code" step. Older app versions sign in straight away. */
+  emailCode: z.boolean().optional(),
 });
+
+const ticket = z.string().min(20).max(64);
+const code = z
+  .string()
+  .transform((value) => value.replace(/\D/g, ''))
+  .refine((value) => value.length === 6, { message: 'Enter the 6 numbers from the email.' });
+
+export const codeSchema = z.object({ ticket, code });
+export const resendSchema = z.object({ ticket, purpose: z.enum(['signup', 'reset']) });
+export const forgotSchema = z.object({ identifier: z.string().trim().min(1).max(120) });
+export const resetSchema = z.object({ ticket, code, password: z.string().min(8).max(80) });
 
 /** Sign in with email or phone. `email` is kept for older clients. */
 export const loginSchema = z
@@ -20,6 +33,7 @@ export const loginSchema = z
     identifier: z.string().trim().max(120).optional(),
     email: z.string().trim().max(120).optional(),
     password: z.string().min(1).max(200),
+    emailCode: z.boolean().optional(),
   })
   .refine((data) => Boolean(data.identifier || data.email), {
     message: 'Enter your email or phone number.',

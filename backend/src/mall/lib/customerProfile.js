@@ -83,6 +83,7 @@ export async function customerProfile(customer) {
     account: {
       source: customer.source || 'signup',
       google: Boolean(customer.googleId),
+      emailVerified: customer.emailStatus === 'verified' || Boolean(customer.googleId),
       hasPassword: Boolean(customer.passwordHash),
       addresses: (customer.addresses || []).map((a) => ({ label: a.label || '', city: a.city || '', address: a.address || '' })),
       createdAt: customer.createdAt,

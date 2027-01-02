@@ -64,10 +64,18 @@ export function requireMallAuth(req, res, next) {
     req.mallUserId = payload.sub;
     req.mallRole = payload.role;
     req.mallTokenIssuedAt = payload.iat ? payload.iat * 1000 : 0;
-    next();
   } catch {
-    res.status(401).json({ error: 'Session expired. Log in again.' });
+    return res.status(401).json({ error: 'Session expired. Log in again.' });
   }
+  // Admin sessions are checked in requireMallAdmin. A shopper's new password signs their old devices out.
+  if (req.mallRole === 'admin') return next();
+  MallCustomer.exists({ _id: req.mallUserId, passwordChangedAt: { $gt: new Date(req.mallTokenIssuedAt + 1000) } })
+    .then((changed) => {
+      if (!changed) return next();
+      clearMallCookie(res);
+      return res.status(401).json({ error: 'Session expired. Log in again.' });
+    })
+    .catch(next);
 }
 
 export function requireMallAdmin(req, res, next) {
