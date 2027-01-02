@@ -339,6 +339,9 @@ export default function AdminUserDetailPage() {
               <h1 className="break-words text-xl font-semibold tracking-tight text-slate-900 sm:text-2xl">{customer.name || "Customer"}</h1>
               <Badge tone={customer.role === "admin" ? "indigo" : "slate"}>{customer.role}</Badge>
               {customer.blocked ? <Badge tone="rose">Blocked</Badge> : <Badge tone="green">Active</Badge>}
+              {customer.role !== "admin" ? (
+                <Badge tone={account.emailVerified ? "green" : "amber"}>{account.emailVerified ? "Email verified" : "Email not verified"}</Badge>
+              ) : null}
               {account.google ? <Badge tone="indigo">Google</Badge> : null}
             </div>
             <p className="mt-0.5 text-sm text-slate-500">

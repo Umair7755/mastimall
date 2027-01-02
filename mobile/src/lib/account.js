@@ -117,13 +117,43 @@ export function acceptSession(data) {
   return data.customer;
 }
 
+/** Sign-up and sign-in can answer with "we emailed a code" instead of a session: { verify }. */
+function sessionOrCode(data) {
+  if (data?.verify) return { verify: data.verify };
+  acceptSession(data);
+  return {};
+}
+
+/** Step 2 of sign-up: the 6 numbers from the email. */
+export async function confirmEmailCode(ticket, code) {
+  return acceptSession(await api("/auth/verify", { method: "POST", body: JSON.stringify({ ticket, code }) }));
+}
+
+export async function resendEmailCode(ticket, purpose) {
+  return (await api("/auth/code/resend", { method: "POST", body: JSON.stringify({ ticket, purpose }) })).verify;
+}
+
+/** Forgot password: email a code, then send it back with the new password. */
+export async function askPasswordCode(identifier) {
+  const id = String(identifier || "").trim();
+  const data = await api("/auth/forgot", {
+    method: "POST",
+    body: JSON.stringify({ identifier: id.includes("@") ? id.toLowerCase() : normalizePhone(id) }),
+  });
+  return data.verify;
+}
+
+export async function resetPassword(ticket, code, password) {
+  return acceptSession(await api("/auth/reset", { method: "POST", body: JSON.stringify({ ticket, code, password }) }));
+}
+
 export async function signInWithPassword(identifier, password) {
   const id = String(identifier || "").trim();
   const data = await api("/auth/login", {
     method: "POST",
-    body: JSON.stringify({ identifier: id.includes("@") ? id.toLowerCase() : normalizePhone(id), password }),
+    body: JSON.stringify({ identifier: id.includes("@") ? id.toLowerCase() : normalizePhone(id), password, emailCode: true }),
   });
-  return acceptSession(data);
+  return sessionOrCode(data);
 }
 
 export async function registerAccount({ name, email, phone, password }) {
@@ -134,9 +164,10 @@ export async function registerAccount({ name, email, phone, password }) {
       email: String(email).trim().toLowerCase(),
       phone: normalizePhone(phone),
       password,
+      emailCode: true,
     }),
   });
-  return acceptSession(data);
+  return sessionOrCode(data);
 }
 
 export async function signInWithGoogleToken(credential) {

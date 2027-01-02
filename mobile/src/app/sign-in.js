@@ -10,6 +10,7 @@ import { type } from "../theme/tokens";
 import { IconButton, Logo, Tap } from "../components/ui";
 import { ActionButton, Field, Notice } from "../components/account/kit";
 import { GoogleButton } from "../components/account/GoogleButton";
+import { CodeSteps } from "../components/account/CodeSteps";
 import { AUTH_ERROR_FIELDS, EMAIL_RE, isPkMobile, leaveSignIn, registerAccount, signInWithPassword } from "../lib/account";
 
 // Phosphor icons (duotone) with lucide-style props.
@@ -38,6 +39,8 @@ export default function SignInScreen() {
   const [error, setError] = useState("");
   const [errorCode, setErrorCode] = useState("");
   const [busy, setBusy] = useState(false);
+  /** null, or waiting for an emailed code: { purpose: "signup" | "reset", verify } (reset starts without verify). */
+  const [step, setStep] = useState(null);
   const scroll = useRef(null);
   const passwordRef = useRef(null);
 
@@ -93,8 +96,12 @@ export default function SignInScreen() {
     if (Object.values(found).some(Boolean)) return;
     setBusy(true);
     try {
-      if (mode === "login") await signInWithPassword(form.identifier, form.password);
-      else await registerAccount(form);
+      const result = mode === "login" ? await signInWithPassword(form.identifier, form.password) : await registerAccount(form);
+      if (result.verify) {
+        setStep({ purpose: "signup", verify: result.verify });
+        scroll.current?.scrollTo({ y: 0, animated: true });
+        return;
+      }
       setForm(EMPTY);
       done();
     } catch (err) {
@@ -129,9 +136,9 @@ export default function SignInScreen() {
             </View>
             <IconButton icon={X} label="Close" tone="glass" size={38} onPress={() => (router.canGoBack() ? router.back() : router.replace("/(tabs)/account"))} />
           </View>
-          <Text style={[type.screenTitle, { color: "#fff", marginTop: 18 }]}>{login ? "Welcome back!" : "Join Masti Mall"}</Text>
+          <Text style={[type.screenTitle, { color: "#fff", marginTop: 18 }]}>{step ? (step.purpose === "reset" ? "Reset your password" : "Check your email") : login ? "Welcome back!" : "Join Masti Mall"}</Text>
           <Text style={[type.body, { color: "rgba(255,255,255,0.85)", marginTop: 4 }]}>
-            {login ? "Sign in to see your orders, rewards and saved details." : "Create your account in a minute. Same account as the website."}
+            {step ? "We email you a 6-digit code to keep your account safe." : login ? "Sign in to see your orders, rewards and saved details." : "Create your account in a minute. Same account as the website."}
           </Text>
           <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 14, rowGap: 6, marginTop: 12 }}>
             <Perk icon={Package} text="Track orders" />
@@ -142,136 +149,156 @@ export default function SignInScreen() {
 
         <View style={{ paddingHorizontal: 16, marginTop: -36, width: "100%", maxWidth: 520, alignSelf: "center" }}>
           <View style={[styles.card, { backgroundColor: c.surface, borderColor: c.line, borderRadius: radius.xl }]}>
-            <View style={[styles.segment, { backgroundColor: c.sunken }]}>
-              {[
-                ["login", "Sign in"],
-                ["register", "Create account"],
-              ].map(([id, label]) => {
-                const active = mode === id;
-                return (
-                  <Tap
-                    key={id}
-                    onPress={() => switchMode(id)}
-                    haptic={false}
-                    accessibilityRole="tab"
-                    accessibilityState={{ selected: active }}
-                    style={[styles.segmentItem, active ? { backgroundColor: c.surface, borderColor: c.line, borderWidth: isDark ? 1 : 0 } : null]}
-                  >
-                    <Text style={[type.label, { fontSize: 13.5, color: active ? c.ink : c.muted }]}>{label}</Text>
-                  </Tap>
-                );
-              })}
-            </View>
-
-            <GoogleButton onSignedIn={done} />
-
-            <View style={styles.orRow}>
-              <View style={[styles.orLine, { backgroundColor: c.line }]} />
-              <Text style={[type.badge, { color: c.muted, letterSpacing: 1 }]}>OR</Text>
-              <View style={[styles.orLine, { backgroundColor: c.line }]} />
-            </View>
-
-            {login ? (
-              <>
-                <Field
-                  label="Email or phone"
-                  value={form.identifier}
-                  onChangeText={set("identifier")}
-                  error={errors.identifier}
-                  placeholder="you@email.com or 03XX-XXXXXXX"
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                  keyboardType="email-address"
-                  autoComplete="username"
-                  textContentType="username"
-                  returnKeyType="next"
-                  onSubmitEditing={() => passwordRef.current?.focus()}
-                />
-                <Field
-                  label="Password"
-                  value={form.password}
-                  onChangeText={set("password")}
-                  error={errors.password}
-                  secure
-                  inputRef={passwordRef}
-                  autoComplete="current-password"
-                  textContentType="password"
-                  returnKeyType="go"
-                  onSubmitEditing={submit}
-                />
-              </>
+            {step ? (
+              <CodeSteps
+                step={step}
+                identifier={form.identifier}
+                onDone={done}
+                onBack={() => setStep(null)}
+                onRegister={() => {
+                  setStep(null);
+                  switchMode("register");
+                }}
+              />
             ) : (
               <>
-                <Field label="Name" value={form.name} onChangeText={set("name")} error={errors.name} autoComplete="name" textContentType="name" placeholder="Your name" />
-                <Field
-                  label="Phone"
-                  value={form.phone}
-                  onChangeText={set("phone")}
-                  error={errors.phone}
-                  hint="03XX-XXXXXXX"
-                  keyboardType="phone-pad"
-                  autoComplete="tel"
-                  textContentType="telephoneNumber"
-                  placeholder="03XX-XXXXXXX"
-                />
-                <Field
-                  label="Email"
-                  value={form.email}
-                  onChangeText={set("email")}
-                  error={errors.email}
-                  keyboardType="email-address"
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                  autoComplete="email"
-                  textContentType="emailAddress"
-                  placeholder="you@email.com"
-                />
-                <Field
-                  label="Password"
-                  value={form.password}
-                  onChangeText={set("password")}
-                  error={errors.password}
-                  hint="At least 8 characters."
-                  secure
-                  autoComplete="new-password"
-                  textContentType="newPassword"
-                />
-                <Field
-                  label="Confirm password"
-                  value={form.confirm}
-                  onChangeText={set("confirm")}
-                  error={errors.confirm}
-                  secure
-                  autoComplete="new-password"
-                  textContentType="newPassword"
-                  returnKeyType="go"
-                  onSubmitEditing={submit}
-                />
+                <View style={[styles.segment, { backgroundColor: c.sunken }]}>
+                  {[
+                    ["login", "Sign in"],
+                    ["register", "Create account"],
+                  ].map(([id, label]) => {
+                    const active = mode === id;
+                    return (
+                      <Tap
+                        key={id}
+                        onPress={() => switchMode(id)}
+                        haptic={false}
+                        accessibilityRole="tab"
+                        accessibilityState={{ selected: active }}
+                        style={[styles.segmentItem, active ? { backgroundColor: c.surface, borderColor: c.line, borderWidth: isDark ? 1 : 0 } : null]}
+                      >
+                        <Text style={[type.label, { fontSize: 13.5, color: active ? c.ink : c.muted }]}>{label}</Text>
+                      </Tap>
+                    );
+                  })}
+                </View>
+
+                <GoogleButton onSignedIn={done} />
+
+                <View style={styles.orRow}>
+                  <View style={[styles.orLine, { backgroundColor: c.line }]} />
+                  <Text style={[type.badge, { color: c.muted, letterSpacing: 1 }]}>OR</Text>
+                  <View style={[styles.orLine, { backgroundColor: c.line }]} />
+                </View>
+
+                {login ? (
+                  <>
+                    <Field
+                      label="Email or phone"
+                      value={form.identifier}
+                      onChangeText={set("identifier")}
+                      error={errors.identifier}
+                      placeholder="you@email.com or 03XX-XXXXXXX"
+                      autoCapitalize="none"
+                      autoCorrect={false}
+                      keyboardType="email-address"
+                      autoComplete="username"
+                      textContentType="username"
+                      returnKeyType="next"
+                      onSubmitEditing={() => passwordRef.current?.focus()}
+                    />
+                    <Field
+                      label="Password"
+                      value={form.password}
+                      onChangeText={set("password")}
+                      error={errors.password}
+                      secure
+                      inputRef={passwordRef}
+                      autoComplete="current-password"
+                      textContentType="password"
+                      returnKeyType="go"
+                      onSubmitEditing={submit}
+                    />
+                    <Tap onPress={() => setStep({ purpose: "reset" })} haptic={false} hitSlop={10} style={{ alignSelf: "flex-start" }}>
+                      <Text style={[type.caption, { fontSize: 13, fontFamily: "Nunito_700Bold", color: c.brand }]}>Forgot password?</Text>
+                    </Tap>
+                  </>
+                ) : (
+                  <>
+                    <Field label="Name" value={form.name} onChangeText={set("name")} error={errors.name} autoComplete="name" textContentType="name" placeholder="Your name" />
+                    <Field
+                      label="Phone"
+                      value={form.phone}
+                      onChangeText={set("phone")}
+                      error={errors.phone}
+                      hint="03XX-XXXXXXX"
+                      keyboardType="phone-pad"
+                      autoComplete="tel"
+                      textContentType="telephoneNumber"
+                      placeholder="03XX-XXXXXXX"
+                    />
+                    <Field
+                      label="Email"
+                      value={form.email}
+                      onChangeText={set("email")}
+                      error={errors.email}
+                      keyboardType="email-address"
+                      autoCapitalize="none"
+                      autoCorrect={false}
+                      autoComplete="email"
+                      textContentType="emailAddress"
+                      placeholder="you@email.com"
+                    />
+                    <Field
+                      label="Password"
+                      value={form.password}
+                      onChangeText={set("password")}
+                      error={errors.password}
+                      hint="At least 8 characters."
+                      secure
+                      autoComplete="new-password"
+                      textContentType="newPassword"
+                    />
+                    <Field
+                      label="Confirm password"
+                      value={form.confirm}
+                      onChangeText={set("confirm")}
+                      error={errors.confirm}
+                      secure
+                      autoComplete="new-password"
+                      textContentType="newPassword"
+                      returnKeyType="go"
+                      onSubmitEditing={submit}
+                    />
+                  </>
+                )}
+
+                <Notice text={error} />
+                {errorCode === "ACCOUNT_NOT_FOUND" || errorCode === "NO_PASSWORD" ? (
+                  <Tap onPress={() => switchMode("register")} haptic={false} style={{ alignSelf: "flex-start" }}>
+                    <Text style={[type.caption, { fontSize: 13, color: c.muted }]}>
+                      New to Masti Mall? <Text style={{ fontFamily: "Nunito_700Bold", color: c.brand }}>Create an account</Text>
+                    </Text>
+                  </Tap>
+                ) : null}
+
+                <ActionButton label={login ? "Sign in" : "Create account"} busy={busy} onPress={submit} style={{ marginTop: 4 }} />
+
+                <Text style={[type.caption, { color: c.muted, textAlign: "center" }]}>
+                  {login ? "No account yet? " : "Already have an account? "}
+                  <Text onPress={() => switchMode(login ? "register" : "login")} style={{ fontFamily: "Nunito_700Bold", color: c.brand }}>
+                    {login ? "Create one" : "Sign in"}
+                  </Text>
+                </Text>
               </>
             )}
-
-            <Notice text={error} />
-            {errorCode === "ACCOUNT_NOT_FOUND" || errorCode === "NO_PASSWORD" ? (
-              <Tap onPress={() => switchMode("register")} haptic={false} style={{ alignSelf: "flex-start" }}>
-                <Text style={[type.caption, { fontSize: 13, color: c.muted }]}>
-                  New to Masti Mall? <Text style={{ fontFamily: "Nunito_700Bold", color: c.brand }}>Create an account</Text>
-                </Text>
-              </Tap>
-            ) : null}
-
-            <ActionButton label={login ? "Sign in" : "Create account"} busy={busy} onPress={submit} style={{ marginTop: 4 }} />
-
-            <Text style={[type.caption, { color: c.muted, textAlign: "center" }]}>
-              {login ? "No account yet? " : "Already have an account? "}
-              <Text onPress={() => switchMode(login ? "register" : "login")} style={{ fontFamily: "Nunito_700Bold", color: c.brand }}>
-                {login ? "Create one" : "Sign in"}
-              </Text>
-            </Text>
           </View>
 
-          <Text style={[type.caption, { color: c.muted, textAlign: "center", marginTop: 16, paddingHorizontal: 20 }]}>
-            Ordered before without an account? Tap Create account with the same phone number to set a password.
-          </Text>
+          {step ? null : (
+            <Text style={[type.caption, { color: c.muted, textAlign: "center", marginTop: 16, paddingHorizontal: 20 }]}>
+              Ordered before without an account? Tap Create account with the same phone number to set a password.
+            </Text>
+          )}
         </View>
       </ScrollView>
     </KeyboardAvoidingView>

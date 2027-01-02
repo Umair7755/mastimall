@@ -14,7 +14,7 @@ export class ApiError extends Error {
 }
 
 // Sign-in calls answer 401 for a wrong password; that must not end an existing session.
-const SIGN_IN_PATHS = /^\/auth\/(login|register|google)\b/;
+const SIGN_IN_PATHS = /^\/auth\/(login|register|verify|reset|google)\b/;
 
 /** mall_token from a Set-Cookie header (native fetch exposes it; older servers send no token in the body). */
 function tokenFromCookie(res) {

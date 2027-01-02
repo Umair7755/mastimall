@@ -14,6 +14,7 @@ import { cn } from "@/lib/cn";
 import { scrollToFirstError } from "@/lib/scrollToError";
 import { GoogleButton } from "@/components/auth/GoogleButton";
 import { AvatarEditor } from "@/components/account/MenuAccount";
+import { CodeStep, ForgotStep, readCodeStep, saveCodeStep, toCodeStep } from "@/components/account/EmailCode";
 
 const ORDER_PAGE_SIZE = 4;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -71,6 +72,8 @@ function CreditsCard() {
 
 export function AccountPanel() {
   const [mode, setMode] = useState("login");
+  /** Waiting for the emailed code (sign-up or forgot password). */
+  const [codeStep, setCodeStepState] = useState(null);
   const [customer, setCustomer] = useState(null);
   const [orders, setOrders] = useState([]);
   const [ready, setReady] = useState(false);
@@ -123,6 +126,8 @@ export function AccountPanel() {
         setCustomer(null);
         setOrders([]);
         setOrderPage(1);
+        // Back from the email app and the page reloaded: carry on with the code.
+        setCodeStepState(readCodeStep());
         // "Create my free account" links open the sign-up form straight away.
         if (new URLSearchParams(window.location.search).get("new") === "1") setMode("register");
       })
@@ -176,6 +181,28 @@ export function AccountPanel() {
     });
   }
 
+  function setCodeStep(step) {
+    saveCodeStep(step);
+    setCodeStepState(step);
+  }
+
+  /** Signed in: go back to the page that needed it (e.g. /play), or show the account. */
+  async function afterSignIn(isNew) {
+    if (isNew) {
+      trackPixel("CompleteRegistration");
+      // The page may change right after this: give the event a moment to leave.
+      await new Promise((resolve) => setTimeout(resolve, 300));
+    }
+    const next = new URLSearchParams(window.location.search).get("next") || "";
+    if (next.startsWith("/") && !next.startsWith("//") && !next.startsWith("/\\")) {
+      window.location.assign(next);
+      return;
+    }
+    await loadAccount();
+    setCodeStepState(null);
+    setMode("login");
+  }
+
   function validateForm() {
     const errors = {};
     if (mode === "login") {
@@ -205,37 +232,36 @@ export function AccountPanel() {
     }
     setSubmitting(true);
     try {
+      let data;
       if (mode === "login") {
         const id = form.identifier.trim();
-        await apiFetch("/auth/login", {
+        data = await apiFetch("/auth/login", {
           method: "POST",
           body: JSON.stringify({
             identifier: id.includes("@") ? id.toLowerCase() : normalizePhone(id),
             password: form.password,
+            emailCode: true,
           }),
         });
       } else {
-        await apiFetch("/auth/register", {
+        data = await apiFetch("/auth/register", {
           method: "POST",
           body: JSON.stringify({
             name: form.name.trim(),
             email: form.email.trim().toLowerCase(),
             phone: normalizePhone(form.phone),
             password: form.password,
+            emailCode: true,
           }),
         });
-        trackPixel("CompleteRegistration");
-        // The page may change right after this: give the event a moment to leave.
-        await new Promise((resolve) => setTimeout(resolve, 300));
       }
-      setForm({ identifier: "", name: "", email: "", phone: "", password: "", confirm: "" });
-      // Came from a page that needs sign-in (e.g. /play)? Go back there.
-      const next = new URLSearchParams(window.location.search).get("next") || "";
-      if (next.startsWith("/") && !next.startsWith("//") && !next.startsWith("/\\")) {
-        window.location.assign(next);
+      if (data.verify) {
+        // What they typed stays, so "Use a different email" does not start from an empty form.
+        setCodeStep(toCodeStep("signup", data.verify));
         return;
       }
-      await loadAccount();
+      setForm({ identifier: "", name: "", email: "", phone: "", password: "", confirm: "" });
+      await afterSignIn(mode === "register");
     } catch (err) {
       const field = AUTH_ERROR_FIELDS[err.code];
       if (field) setFieldErrors({ [field]: err.message });
@@ -306,6 +332,34 @@ export function AccountPanel() {
 
   if (!ready) return <div className="skeleton mx-auto mt-8 h-40 max-w-5xl rounded-card px-4" />;
 
+  if (!customer && codeStep) {
+    return (
+      <CodeStep
+        step={codeStep}
+        onStep={setCodeStep}
+        onDone={async (purpose) => {
+          setForm({ identifier: "", name: "", email: "", phone: "", password: "", confirm: "" });
+          await afterSignIn(purpose === "signup");
+        }}
+        onBack={() => {
+          switchMode(codeStep.purpose === "reset" ? "login" : "register");
+          setCodeStep(null);
+        }}
+      />
+    );
+  }
+
+  if (!customer && mode === "forgot") {
+    return (
+      <ForgotStep
+        identifier={form.identifier}
+        onStep={setCodeStep}
+        onBack={() => switchMode("login")}
+        onRegister={() => switchMode("register")}
+      />
+    );
+  }
+
   if (!customer) {
     return (
       <div className="mx-auto max-w-md px-4 py-6 sm:py-8">
@@ -363,6 +417,13 @@ export function AccountPanel() {
                   aria-invalid={Boolean(fieldErrors.password)}
                 />
               </Field>
+              <button
+                type="button"
+                onClick={() => switchMode("forgot")}
+                className="-my-1.5 min-h-11 w-fit cursor-pointer text-sm font-semibold text-brand hover:underline"
+              >
+                Forgot password?
+              </button>
             </>
           ) : (
             <>

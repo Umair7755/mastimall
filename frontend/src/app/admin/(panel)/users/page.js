@@ -34,6 +34,7 @@ function AdminUsersPageInner() {
   const searchParams = useSearchParams();
   const [q, setQ] = useState("");
   const [role, setRole] = useState(() => (["customer", "admin"].includes(searchParams.get("role")) ? searchParams.get("role") : ""));
+  const [verified, setVerified] = useState("");
   const [range, setRange] = useState(() => rangeFromSearch(searchParams, ALL_TIME));
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(10);
@@ -42,7 +43,7 @@ function AdminUsersPageInner() {
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState("");
 
-  async function load({ nextQ = q, nextRole = role, nextRange = range, nextPage = page, nextLimit = limit } = {}) {
+  async function load({ nextQ = q, nextRole = role, nextVerified = verified, nextRange = range, nextPage = page, nextLimit = limit } = {}) {
     setLoading(true);
     const params = new URLSearchParams({
       page: String(nextPage),
@@ -51,6 +52,7 @@ function AdminUsersPageInner() {
     });
     if (nextQ) params.set("q", nextQ);
     if (nextRole) params.set("role", nextRole);
+    if (nextVerified) params.set("verified", nextVerified);
     applyRange(params, nextRange);
     try {
       setData(await adminFetch(`/admin/customers?${params}`));
@@ -117,6 +119,11 @@ function AdminUsersPageInner() {
       key: "phone",
       label: "Phone",
       render: (row) => <span className="tabular-nums text-slate-600">{row.phone || "—"}</span>,
+    },
+    {
+      key: "email",
+      label: "Email",
+      render: (row) => <EmailBadge row={row} />,
     },
     {
       key: "status",
@@ -202,6 +209,9 @@ function AdminUsersPageInner() {
           </div>
           <div className="shrink-0 text-right">
             {row.blocked ? <Badge tone="rose">Blocked</Badge> : <Badge tone="green">Active</Badge>}
+            <div className="mt-1">
+              <EmailBadge row={row} />
+            </div>
             <p className="mt-1 text-xs text-slate-500">
               {row.orderCount || 0} order{row.orderCount === 1 ? "" : "s"}
             </p>
@@ -313,6 +323,20 @@ function AdminUsersPageInner() {
             <option value="customer">Customers</option>
             <option value="admin">Admins</option>
           </AdminSelect>
+          <AdminSelect
+            className="lg:w-44"
+            aria-label="Email"
+            value={verified}
+            onChange={(e) => {
+              setVerified(e.target.value);
+              setPage(1);
+              load({ nextVerified: e.target.value, nextPage: 1 });
+            }}
+          >
+            <option value="">All emails</option>
+            <option value="yes">Verified</option>
+            <option value="no">Not verified</option>
+          </AdminSelect>
         </FilterBar>
       </Card>
 
@@ -339,6 +363,12 @@ function AdminUsersPageInner() {
       </Card>
     </div>
   );
+}
+
+/** Proved with the emailed code or Google. Nobody was asked before codes existed. */
+function EmailBadge({ row }) {
+  if (row.role === "admin") return <span className="text-slate-400">—</span>;
+  return row.emailVerified ? <Badge tone="green">Verified</Badge> : <Badge tone="amber">Not verified</Badge>;
 }
 
 function RoleBadge({ role }) {
