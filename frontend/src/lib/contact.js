@@ -22,5 +22,6 @@ export const SOCIAL_LINKS = [
   { id: "facebook", label: "Facebook", href: "https://web.facebook.com/mastimall.pk" },
   { id: "threads", label: "Threads", href: "https://www.threads.com/@mastimall.pk" },
   { id: "tiktok", label: "TikTok", href: "https://www.tiktok.com/@mastimall.pk" },
+  { id: "youtube", label: "YouTube", href: "https://www.youtube.com/@mastimall.pk30" },
   { id: "whatsapp", label: "WhatsApp Channel", href: "https://whatsapp.com/channel/0029VbE1Z6KBVJl5WJYU8b1F" },
 ];

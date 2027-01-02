@@ -7,6 +7,7 @@ import { Button, ButtonLink } from "@/components/ui/Button";
 import { Field, Input } from "@/components/ui/Input";
 import { OrderStatusTrack } from "@/components/order/OrderStatusTrack";
 import { apiFetch } from "@/lib/browser";
+import { trackPixel } from "@/lib/metaPixel";
 import { formatPkr } from "@/lib/format";
 import { isPkMobile, normalizePhone } from "@/lib/phone";
 import { cn } from "@/lib/cn";
@@ -122,6 +123,8 @@ export function AccountPanel() {
         setCustomer(null);
         setOrders([]);
         setOrderPage(1);
+        // "Create my free account" links open the sign-up form straight away.
+        if (new URLSearchParams(window.location.search).get("new") === "1") setMode("register");
       })
       .finally(() => setReady(true));
   }, []);
@@ -221,6 +224,9 @@ export function AccountPanel() {
             password: form.password,
           }),
         });
+        trackPixel("CompleteRegistration");
+        // The page may change right after this: give the event a moment to leave.
+        await new Promise((resolve) => setTimeout(resolve, 300));
       }
       setForm({ identifier: "", name: "", email: "", phone: "", password: "", confirm: "" });
       // Came from a page that needs sign-in (e.g. /play)? Go back there.
@@ -303,9 +309,11 @@ export function AccountPanel() {
   if (!customer) {
     return (
       <div className="mx-auto max-w-md px-4 py-6 sm:py-8">
-        <h1 className="font-display text-[28px] font-semibold sm:text-[32px]">Account</h1>
+        <h1 className="font-display text-[28px] font-semibold sm:text-[32px]">{mode === "register" ? "Create your account" : "Account"}</h1>
         <p className="mt-1.5 text-sm text-ink-muted">
-          Log in to see order history, update your details, and keep your wishlist.
+          {mode === "register"
+            ? "It’s free. Keep your orders, rewards and wishlist in one place."
+            : "Log in to see order history, update your details, and keep your wishlist."}
         </p>
         <form
           ref={authFormRef}

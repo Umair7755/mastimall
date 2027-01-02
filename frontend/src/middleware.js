@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { PRELAUNCH_PATH, openInPrelaunch, prelaunchOn } from "@/lib/prelaunch";
 
 const VISITOR_COOKIE = "mall_vid";
 const TRACKING_COOKIE_SECONDS = 400 * 24 * 60 * 60;
@@ -78,6 +79,31 @@ async function adminGate(request) {
   return passed ? null : notFound(request, pathname.startsWith("/api/"));
 }
 
+/**
+ * Pre-launch mode (see lib/prelaunch.js). Returns "" (nothing to do), "show" (the launch page in place of home),
+ * "slim" (an open page, without the store around it) or a redirect to home.
+ * The redirect is temporary (307) so search engines keep the store's own addresses for launch day.
+ */
+async function prelaunchStep(request) {
+  const { pathname } = request.nextUrl;
+  const isFile = /\.[a-z0-9]{2,5}$/i.test(pathname);
+  if (pathname.startsWith("/api/") || isAdminPath(pathname) || isFile) return "";
+  const on = prelaunchOn();
+  const asked = pathname === PRELAUNCH_PATH;
+  if (!on && !asked) return "";
+
+  const key = process.env.ADMIN_GATE_KEY || "";
+  const owner = Boolean(key) && sameText(request.cookies.get(GATE_COOKIE)?.value, await gateSignature(key));
+  if (asked && (on || owner)) return "show";
+  if (on && owner) return "";
+  if (on && pathname === "/") return "show";
+  if (on && openInPrelaunch(pathname)) return "slim";
+
+  const home = new URL("/", request.url);
+  home.search = request.nextUrl.search; // keep the ad's own tags (fbclid, utm_…)
+  return NextResponse.redirect(home, { status: 307, headers: { "cache-control": "no-store" } });
+}
+
 /** Same shape as the API's tracking ids (v_<time>_<random>). */
 function newVisitorId() {
   const random = crypto.randomUUID().replace(/-/g, "").slice(0, 10);
@@ -88,9 +114,14 @@ export async function middleware(request) {
   const gated = await adminGate(request);
   if (gated) return gated;
 
+  const step = await prelaunchStep(request);
+  if (step && typeof step !== "string") return step;
+
   const { pathname } = request.nextUrl;
   const headers = new Headers(request.headers);
   headers.set("x-pathname", pathname);
+  if (step === "slim") headers.set("x-prelaunch", "1");
+  else headers.delete("x-prelaunch");
   if (pathname.startsWith("/api/")) await passShopperAddress(request, headers);
   // Vercel knows the shopper's rough location; pass it on to the API (visitor tracking shows the city).
   for (const name of ["city", "country-region", "country"]) {
@@ -108,7 +139,8 @@ export async function middleware(request) {
     headers.set("cookie", `${cookieHeader ? `${cookieHeader}; ` : ""}${VISITOR_COOKIE}=${newId}`);
   }
 
-  const response = NextResponse.next({ request: { headers } });
+  const response =
+    step === "show" ? NextResponse.rewrite(new URL(PRELAUNCH_PATH, request.url), { request: { headers } }) : NextResponse.next({ request: { headers } });
   if (newId) {
     response.cookies.set(VISITOR_COOKIE, newId, {
       httpOnly: true,

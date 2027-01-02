@@ -8,6 +8,7 @@ import { Header } from "@/components/layout/Header";
 import { ShopSheet } from "@/components/layout/ShopSheet";
 import { CartDrawer } from "@/components/cart/CartDrawer";
 import { FirstLandRefresh } from "@/components/layout/FirstLandRefresh";
+import { SlimChrome } from "@/components/layout/SlimChrome";
 import { KeyboardWatcher } from "@/components/layout/KeyboardWatcher";
 import { LiveStoreRefresh } from "@/components/layout/LiveStoreRefresh";
 import { StoreAnalytics } from "@/components/analytics/StoreAnalytics";
@@ -56,10 +57,13 @@ export const viewport = {
 };
 
 async function StorefrontChrome({ children }) {
-  const pathname = (await headers()).get("x-pathname") || "";
+  const requestHeaders = await headers();
+  const pathname = requestHeaders.get("x-pathname") || "";
   if (pathname.startsWith("/admin")) {
     return children;
   }
+  // Before launch: no menus, cart or search around the few open pages (set in middleware.js).
+  if (requestHeaders.get("x-prelaunch")) return <SlimChrome>{children}</SlimChrome>;
 
   const { home, departments } = await loadShell();
   const shopHref = departments[0] ? `/${departments[0].slug}` : "/";

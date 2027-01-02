@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { readyGoogle, signInWithCredential } from "@/lib/googleSignIn";
+import { trackPixel } from "@/lib/metaPixel";
 
 /** "Continue with Google" button for the sign-in page. Hidden when Google sign-in is not set up. */
 export function GoogleButton({ onSignedIn }) {
@@ -19,7 +20,11 @@ export function GoogleButton({ onSignedIn }) {
       if (!credential) return;
       setProblem("");
       try {
-        await signInWithCredential(credential);
+        const result = await signInWithCredential(credential);
+        if (result?.created) {
+          trackPixel("CompleteRegistration");
+          await new Promise((resolve) => setTimeout(resolve, 300));
+        }
         done.current?.();
       } catch (error) {
         setProblem(error.message);
